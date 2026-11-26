@@ -79,7 +79,7 @@ describe('withFormFieldSettings', () => {
   it('adds the settings a block lacks, before its display conditions', () => {
     const text = withFormConditions({ slug: 'text', fields: [{ type: 'row', fields: [{ name: 'name', type: 'text' }, { name: 'defaultValue', type: 'text' }] }] } as never)
     const out = withFormFieldSettings(text as { slug: string; fields: never[] })
-    assert.deepEqual(names(out.fields as Loose[]), ['name', 'defaultValue', 'description', 'placeholder', 'labelVisibility', 'cssClass', 'partClasses', 'conditions'])
+    assert.deepEqual(names(out.fields as Loose[]), ['name', 'defaultValue', 'description', 'placeholder', 'labelVisibility', 'errorMessage', 'cssClass', 'partClasses', 'conditions'])
   })
 
   it("hides the plugin's width, also on a block that lacks no setting", () => {
@@ -91,9 +91,9 @@ describe('withFormFieldSettings', () => {
 
   it('keeps settings a block has and adds only what its type uses', () => {
     const select = withFormFieldSettings({ slug: 'select', fields: [{ name: 'placeholder', type: 'text' }] } as never) as { fields: Loose[] }
-    assert.deepEqual(names(select.fields), ['placeholder', 'description', 'labelVisibility', 'cssClass', 'partClasses'])
+    assert.deepEqual(names(select.fields), ['placeholder', 'description', 'labelVisibility', 'errorMessage', 'cssClass', 'partClasses'])
     const labelled = withFormFieldSettings({ slug: 'radio', fields: [{ type: 'row', fields: [{ name: 'name', type: 'text' }, { name: 'label', type: 'text' }] }, { name: 'options', type: 'array' }] } as never) as { fields: Loose[] }
-    assert.deepEqual(names(labelled.fields), ['name', 'label', 'description', 'options', 'labelVisibility', 'display', 'cssClass', 'partClasses'])
+    assert.deepEqual(names(labelled.fields), ['name', 'label', 'description', 'options', 'labelVisibility', 'display', 'errorMessage', 'cssClass', 'partClasses'])
     const radio = withFormFieldSettings({ slug: 'radio', fields: [] } as never) as { fields: Loose[] }
     assert.ok(names(radio.fields).includes('display'))
     assert.ok(!names(radio.fields).includes('placeholder'))
@@ -130,7 +130,7 @@ describe('formFieldBlocks tabs', () => {
       tabs.tabs?.map((t) => [t.label, names(t.fields)]),
       [
         ['Field', ['name', 'label', 'description', 'width', 'defaultValue', 'placeholder', 'labelVisibility']],
-        ['Validation', ['required']],
+        ['Validation', ['required', 'errorMessage']],
         ['Conditions', ['conditions']],
       ],
     )

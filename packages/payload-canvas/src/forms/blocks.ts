@@ -6,7 +6,7 @@ import type { Block as PayloadBlockConfig } from 'payload'
 import { fromPayloadBlocks } from '../blocks/payload'
 import type { BlockDefinition, PartDefinition } from '../core/types'
 import { FORM_CONDITIONS_FIELD } from './conditions'
-import { FORM_FIELD_WIDTH_CLASSES, withHiddenWidth, withWidthClass } from './fieldSettings'
+import { FORM_FIELD_ERROR_MESSAGE_KEY, FORM_FIELD_WIDTH_CLASSES, withHiddenWidth, withWidthClass } from './fieldSettings'
 
 /** `admin.custom.builderFieldName` on a field's `name`: the builder warns when a form with submissions renames it. */
 export const FIELD_NAME_MARKER = 'builderFieldName'
@@ -91,6 +91,7 @@ export function formFieldParts(slug: string): Record<string, PartDefinition> | u
  */
 const TAB_OF: Record<string, 'Validation' | 'Conditions'> = {
   required: 'Validation',
+  [FORM_FIELD_ERROR_MESSAGE_KEY]: 'Validation',
   accept: 'Validation',
   maxSize: 'Validation',
   multiple: 'Validation',

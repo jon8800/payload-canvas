@@ -16,6 +16,7 @@ import {
   normalizeClasses,
   type Stylesheet,
   stylesheetKey,
+  withoutInlineSources,
 } from './shared'
 import { buildStyleTokens, parseSiteClasses, siteClassRules } from './tokens'
 import { compileClassSheet, type ClassSheet } from './classes'
@@ -173,9 +174,12 @@ const staticUtilityLayers = new WeakMap<CanvasCssData, number>()
  * `onMissing`: called for each `@plugin` id missing from `plugins`, which then loads as an empty
  * plugin (the startup check lists every missing id). Left out: a missing id throws.
  */
-async function recordInput(entryFile: string, entryCss: string, plugins?: TailwindPlugins, onMissing?: (id: string) => void): Promise<CanvasCssData> {
+async function recordInput(entryFile: string, rawEntryCss: string, plugins?: TailwindPlugins, onMissing?: (id: string) => void): Promise<CanvasCssData> {
   const entryDir = path.dirname(entryFile)
   const toVirtual = (real: string) => path.relative(entryDir, real).replaceAll('\\', '/') || ENTRY_BASE
+  // Inline sources are for the site's own build (`withoutInlineSources`): the recorded input, and
+  // so the canvas compile in the browser too, leaves them out.
+  const entryCss = withoutInlineSources(rawEntryCss)
   const data: CanvasCssData = { version: 1, entry: entryCss, stylesheets: {}, plugins: [] }
 
   const compiler = await compile(entryCss, {
@@ -188,7 +192,7 @@ async function recordInput(entryFile: string, entryCss: string, plugins?: Tailwi
       } catch {
         throw new Error(`Cannot read stylesheet "${id}" (resolved to ${file})`)
       }
-      const sheet: Stylesheet = { path: toVirtual(file), base: toVirtual(path.dirname(file)), content }
+      const sheet: Stylesheet = { path: toVirtual(file), base: toVirtual(path.dirname(file)), content: withoutInlineSources(content) }
       data.stylesheets[stylesheetKey(id, base)] = sheet
       return sheet
     },

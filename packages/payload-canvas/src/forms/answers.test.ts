@@ -1,18 +1,73 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { formAnswerProblem, isDateText, isPhoneNumber, isWebAddress } from './answers'
+import { formAnswerProblem, formProblemWithLabel, isDateText, isPhoneNumber, isWebAddress } from './answers'
 import { acceptPatterns, fileProblem, fileTypeAllowed, maxFileBytes } from './files'
 import { applyFormConditions } from './submission'
+
+/** The message of a required field left empty. */
+const missing = (blockType: string, label: string, name = 'field') => formAnswerProblem({ blockType, name, label, required: true }, '')
 
 describe('formAnswerProblem', () => {
   it('checks required fields by type', () => {
     assert.equal(formAnswerProblem({ blockType: 'text', name: 'name', label: 'Name', required: true }, '  '), 'Enter your name.')
-    assert.equal(formAnswerProblem({ blockType: 'radio', name: 'size', label: 'Size', required: true }, ''), 'Choose a size.')
-    assert.equal(formAnswerProblem({ blockType: 'file', name: 'cv', label: 'CV', required: true }, undefined), 'Choose a file for cv.')
+    assert.equal(formAnswerProblem({ blockType: 'radio', name: 'size', label: 'Size', required: true }, ''), 'Choose an option.')
+    assert.equal(formAnswerProblem({ blockType: 'file', name: 'cv', label: 'CV', required: true }, undefined), 'Choose a file.')
     assert.equal(formAnswerProblem({ blockType: 'consent', name: 'privacy', required: true }, false), 'Tick this box to continue.')
     assert.equal(formAnswerProblem({ blockType: 'consent', name: 'privacy', required: true }, true), '')
     assert.equal(formAnswerProblem({ blockType: 'phone', name: 'phone' }, ''), '')
+  })
+
+  it('reads well for questions, plural nouns and long labels', () => {
+    // The three labels a live site showed badly ("Choose a tattoos.", "Enter your how did you find our shop?.").
+    assert.equal(missing('radio', 'Tattoos'), 'Choose an option.')
+    assert.equal(missing('radio', 'Have you worked in retail before?'), 'Choose an option.')
+    assert.equal(missing('text', 'How did you find our shop?'), 'Please answer this question.')
+    assert.equal(missing('select', 'How did you hear about us?'), 'Choose an option.')
+    assert.equal(missing('textarea', 'Tell us about yourself'), 'Please fill in this field.')
+    assert.equal(missing('text', 'The name on your card'), 'Please fill in this field.')
+    assert.equal(missing('text', 'Name of your business, if any'), 'Please fill in this field.')
+    // Plain noun phrases keep the friendly message. Title case goes, acronyms stay, "Your" is not doubled.
+    assert.equal(missing('text', 'First Name'), 'Enter your first name.')
+    assert.equal(missing('text', 'first name'), 'Enter your first name.')
+    assert.equal(missing('text', 'Your email'), 'Enter your email.')
+    assert.equal(missing('text', 'ABN'), 'Enter your ABN.')
+    assert.equal(missing('text', 'Name *'), 'Enter your name.')
+    assert.equal(missing('country', 'Where do you live?'), 'Choose a country.')
+    assert.equal(missing('state', 'State'), 'Choose a state.')
+    // No label: the name in words.
+    assert.equal(formAnswerProblem({ blockType: 'text', name: 'first_name', required: true }, ''), 'Enter your first name.')
+    assert.equal(formAnswerProblem({ blockType: 'text', name: 'phoneNumber', required: true }, ''), 'Enter your phone number.')
+    // Never a period after a question mark, never "a" or "your" in front of a question.
+    for (const blockType of ['text', 'textarea', 'email', 'number', 'select', 'radio', 'date', 'file', 'phone', 'url']) {
+      const message = missing(blockType, 'Have you worked in retail before?')
+      assert.doesNotMatch(message, /\?\.|\b(a|your) have\b/i, `${blockType}: ${message}`)
+    }
+    assert.equal(formAnswerProblem({ blockType: 'number', name: 'n', label: 'How many guests?' }, 'lots'), 'Enter a number.')
+    const options = [{ value: 'yes' }, { value: 'no' }]
+    assert.equal(formAnswerProblem({ blockType: 'radio', name: 'worked', label: 'Worked before?', options }, 'maybe'), 'Choose one of the options.')
+  })
+
+  it('uses the field\'s own error message for a missing answer only', () => {
+    const field = { blockType: 'radio', name: 'tattoos', label: 'Tattoos', required: true, errorMessage: ' Tell us if you have tattoos. ', options: [{ value: 'yes' }] }
+    assert.equal(formAnswerProblem(field, ''), 'Tell us if you have tattoos.')
+    assert.equal(formAnswerProblem(field, 'yes'), '')
+    // A wrong format keeps its own message.
+    assert.equal(formAnswerProblem(field, 'many'), 'Choose one of the options for tattoos.')
+    assert.equal(formAnswerProblem({ blockType: 'consent', name: 'terms', required: true, errorMessage: 'Accept the terms to apply.' }, false), 'Accept the terms to apply.')
+    // Empty or spaces: the message from the type.
+    assert.equal(formAnswerProblem({ ...field, errorMessage: '  ' }, ''), 'Choose an option.')
+    assert.equal(formAnswerProblem({ ...field, errorMessage: null }, ''), 'Choose an option.')
+    // Not required: no message, also with an error message.
+    assert.equal(formAnswerProblem({ ...field, required: false }, ''), '')
+  })
+
+  it('puts the field in front of a message for a list of problems', () => {
+    assert.equal(formProblemWithLabel({ label: 'Tattoos' }, 'Choose an option.'), 'Tattoos: Choose an option.')
+    assert.equal(formProblemWithLabel({ label: 'Have you worked in retail before?' }, 'Choose an option.'), 'Have you worked in retail before? Choose an option.')
+    assert.equal(formProblemWithLabel({ label: 'Email:' }, 'Enter your email.'), 'Email: Enter your email.')
+    assert.equal(formProblemWithLabel({ name: 'company' }, 'Enter your company.'), 'company: Enter your company.')
+    assert.equal(formProblemWithLabel({}, 'Enter your company.'), 'Enter your company.')
   })
 
   it('checks the format of phone, web address, date, email and number answers', () => {

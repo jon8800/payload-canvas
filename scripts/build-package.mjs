@@ -8,7 +8,8 @@
 //    `payload run`, tsx) can load the output, not only bundlers.
 // 3. Copies `.scss` and `.css` files next to the JS. The app's Next.js compiles them, the same way
 //    it compiles the SCSS that `@payloadcms/ui` ships.
-// 4. Checks that `publishConfig.exports` maps every `exports` entry to the matching `dist` file.
+// 4. Checks that `publishConfig.exports` maps every `exports` entry to the matching `dist` file
+//    (a stylesheet export to the copied stylesheet).
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -78,7 +79,9 @@ for (const file of walk(srcDir)) {
 
 // 4. Exports check -------------------------------------------------------------------------------
 
+// A stylesheet export (`./forms/widths.css`) maps to the copied file itself (step 3).
 function distEntry(sourcePath) {
+  if (ASSET_EXTENSIONS.includes(path.extname(sourcePath))) return sourcePath.replace(/^\.\/src\//, './dist/')
   const rel = sourcePath.replace(/^\.\/src\//, '').replace(/\.tsx?$/, '')
   return { types: `./dist/${rel}.d.ts`, default: `./dist/${rel}.js` }
 }
@@ -91,7 +94,7 @@ if (JSON.stringify(expected) !== JSON.stringify(actual)) {
   )
 }
 for (const entry of Object.values(expected)) {
-  for (const file of Object.values(entry)) {
+  for (const file of typeof entry === 'string' ? [entry] : Object.values(entry)) {
     if (!fs.existsSync(path.join(pkgDir, file))) fail(`export target ${file} was not emitted`)
   }
 }

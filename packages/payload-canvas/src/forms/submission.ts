@@ -6,7 +6,7 @@
 
 import { ValidationError, type CollectionBeforeValidateHook } from 'payload'
 
-import { formAnswerProblem, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
+import { formAnswerProblem, formProblemWithLabel, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
 import { hiddenFormFields, isEmptyFormValue, isFormFieldShown, type FormFieldLike, type FormValue } from './conditions'
 
 /** One answer, as the plugin stores it in `submissionData`. */
@@ -89,8 +89,9 @@ export function formSubmissionConditions(options: FormSubmissionConditionsOption
         collection: collection.slug,
         req,
         errors: [
-          ...missing.map((field) => ({ path: 'submissionData', message: `${field.label || field.name} is required.` })),
-          ...invalid.map(({ field, message }) => ({ path: 'submissionData', message: `${field.label || field.name}: ${message}` })),
+          // The same messages as the site's form (`formAnswerProblem`), with the field they are about.
+          ...missing.map((field) => ({ path: 'submissionData', message: formProblemWithLabel(field, formAnswerProblem(field, undefined)) })),
+          ...invalid.map(({ field, message }) => ({ path: 'submissionData', message: formProblemWithLabel(field, message) })),
         ],
       })
     }

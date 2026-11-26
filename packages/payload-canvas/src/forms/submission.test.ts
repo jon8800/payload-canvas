@@ -5,6 +5,9 @@ import { ValidationError } from 'payload'
 
 import { applyFormConditions, formSubmissionConditions } from './submission'
 
+/** The messages of a refused submission. */
+const messagesOf = (error: unknown) => ((error as ValidationError).data as { errors: Array<{ message: string }> }).errors.map((e) => e.message)
+
 const fields = [
   { blockType: 'select', name: 'topic', label: 'Topic', required: true },
   { blockType: 'text', name: 'company', label: 'Company', required: true, conditions: { rules: [{ field: 'topic', operator: 'equals' as const, value: 'sales' }] } },
@@ -86,10 +89,22 @@ describe('formSubmissionConditions', () => {
     assert.equal((reads.at(-1) as { id: unknown }).id, 8)
   })
 
-  it('refuses a shown required field left empty', async () => {
+  it('refuses a shown required field left empty, with the messages of the site\'s form', async () => {
     await assert.rejects(
-      run({ form: 7, submissionData: [{ field: 'topic', value: 'sales' }, { field: 'terms', value: 'true' }] }),
-      (error: unknown) => error instanceof ValidationError && /Company is required/.test(JSON.stringify((error as ValidationError).data)),
+      run({ form: 7, submissionData: [{ field: 'topic', value: 'sales' }, { field: 'terms', value: 'false' }] }),
+      (error: unknown) => error instanceof ValidationError && assert.deepEqual(messagesOf(error), ['Company: Enter your company.', 'Terms: Tick this box to continue.']) === undefined,
+    )
+    // A question label and the field's own error message.
+    const questions = formSubmissionConditions()
+    const asked = [
+      { blockType: 'radio', name: 'worked', label: 'Have you worked in retail before?', required: true },
+      { blockType: 'radio', name: 'tattoos', label: 'Tattoos', required: true, errorMessage: 'Tell us if you have tattoos.' },
+    ]
+    const askedReq = { payload: { findByID: async () => ({ id: 9, fields: asked }) } }
+    await assert.rejects(
+      questions({ collection: { slug: 'form-submissions' }, data: { form: 9, submissionData: [] }, operation: 'create', req: askedReq, context: {} } as never),
+      (error: unknown) =>
+        assert.deepEqual(messagesOf(error), ['Have you worked in retail before? Choose an option.', 'Tattoos: Tell us if you have tattoos.']) === undefined,
     )
   })
 

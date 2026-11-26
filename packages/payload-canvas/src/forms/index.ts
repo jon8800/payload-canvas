@@ -20,7 +20,7 @@ export {
   type FormValue,
 } from './conditions'
 export { FORM_FIELD_CATEGORY, FORM_SETTINGS_REGION, FORM_FIELD_PREFIX, formFieldBlocks, formFieldSlug, formFieldType } from './blocks'
-export { formAnswerProblem, isDateText, isPhoneNumber, isWebAddress, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
+export { formAnswerProblem, formLabelNoun, formProblemWithLabel, isDateText, isPhoneNumber, isWebAddress, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
 export {
   addressLine,
   ALL_ANSWERS_TAG,
@@ -66,6 +66,7 @@ export {
   FORM_FIELD_WIDTH_CLASSES,
   FORM_FIELD_WIDTH_KEY,
   formFieldWidthClass,
+  formFieldWidthSourceClasses,
   isLabelShown,
   MAX_FILES_LIMIT,
   maxFileCount,
@@ -159,7 +160,7 @@ export {
   type FormSource,
 } from './pageSync'
 export { FIELD_NAME_MARKER } from './blocks'
-export { FORM_FIELD_CLASS_KEY, FORM_FIELD_PARTS_KEY } from './fieldSettings'
+export { FORM_FIELD_CLASS_KEY, FORM_FIELD_ERROR_MESSAGE_KEY, FORM_FIELD_PARTS_KEY } from './fieldSettings'
 export {
   FORM_RESULT_PARAM,
   formResultAnchor,

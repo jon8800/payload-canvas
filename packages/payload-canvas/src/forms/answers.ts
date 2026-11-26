@@ -9,6 +9,8 @@ import { isEmptyFormValue } from './conditions'
 export type FormAnswerField = FormFieldLike & {
   label?: string | null
   options?: ReadonlyArray<{ value?: string | null }> | null
+  /** The field's own message for a missing answer (the "Error message" setting). Empty: a message from the type and label. */
+  errorMessage?: string | null
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -50,27 +52,75 @@ export function isDateText(text: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
+/** Field types where the visitor picks one option of a list. */
+const CHOICE_TYPES: ReadonlySet<string> = new Set(['select', 'radio', 'country', 'state'])
+
+/** First words that make a label a question, a sentence or an instruction, not a thing: "How did you…", "Tell us…", "The…". */
+const NOT_A_NOUN: ReadonlySet<string> = new Set(
+  [
+    'how what why when where who whom whose which',
+    'do does did are is was were have has had can could will would should may might',
+    'please tell describe enter choose select pick list write give share provide upload add any',
+    'i we you if a an the my our their his her its this that these those',
+  ]
+    .join(' ')
+    .split(' '),
+)
+
+/** Longest label, in words, that still reads as a thing after "Enter your". */
+const MAX_NOUN_WORDS = 5
+
+/**
+ * The label as a noun phrase that fits after "Enter your" or "for": "First Name" -> "first name",
+ * "Your email" -> "email", "CV" -> "CV". Null when the label cannot take "your": a question, a
+ * sentence, an instruction, or a label that starts with "a", "the", "my" and so on. Without a
+ * label, the field's name in words ("first_name" -> "first name").
+ */
+export function formLabelNoun(field: Pick<FormAnswerField, 'label' | 'name'>): string | null {
+  const label = field.label?.trim()
+  const raw = label || (field.name ?? '').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim()
+  // A trailing "*" or ":" is decoration ("Name *", "Email:").
+  const text = raw.replace(/[\s*:]+$/, '')
+  if (!text || /[?!.,;:"]/.test(text)) return null
+  const words = text.split(/\s+/)
+  if (words[0].toLowerCase() === 'your') words.shift()
+  if (words.length === 0 || words.length > MAX_NOUN_WORDS || NOT_A_NOUN.has(words[0].toLowerCase())) return null
+  // "First Name" -> "first name". Acronyms and mixed case stay: "CV", "ABN", "iPhone".
+  return words.map((word) => (/^[A-Z][a-z]*$/.test(word) ? word.toLowerCase() : word)).join(' ')
+}
+
+/** The message for a required field left empty, or a box left unticked. */
+function missingAnswer(field: FormAnswerField, type: string): string {
+  const own = field.errorMessage?.trim()
+  if (own) return own
+  if (TICK_FIELD_TYPES.has(type)) return 'Tick this box to continue.'
+  if (type === 'country') return 'Choose a country.'
+  if (type === 'state') return 'Choose a state.'
+  if (CHOICE_TYPES.has(type)) return 'Choose an option.'
+  if (type === 'file') return 'Choose a file.'
+  const noun = formLabelNoun(field)
+  if (noun) return `Enter your ${noun}.`
+  return field.label?.trim().endsWith('?') ? 'Please answer this question.' : 'Please fill in this field.'
+}
+
 /**
  * The message for an answer, or '' when it is fine. `value` is what the visitor entered: text,
- * or a boolean for a checkbox or consent box. A file field's value is the file name.
+ * or a boolean for a checkbox or consent box. A file field's value is the file name. A required
+ * field left empty gets its own `errorMessage` when it has one. The messages read well for any
+ * label: "Enter your first name.", "Choose an option.", "Please answer this question.".
  */
 export function formAnswerProblem(field: FormAnswerField, value: FormValue): string {
   const type = field.blockType ?? 'text'
   if (NO_ANSWER.has(type)) return ''
-  const label = String(field.label || field.name || 'this field').toLowerCase()
-  if (TICK_FIELD_TYPES.has(type)) return field.required && value !== true ? 'Tick this box to continue.' : ''
+  if (TICK_FIELD_TYPES.has(type)) return field.required && value !== true ? missingAnswer(field, type) : ''
   const text = value === null || value === undefined || typeof value === 'boolean' ? '' : String(value).trim()
-  if (isEmptyFormValue(text)) {
-    if (!field.required) return ''
-    if (type === 'select' || type === 'radio' || type === 'country' || type === 'state') return `Choose a ${label}.`
-    if (type === 'file') return `Choose a file for ${label}.`
-    return `Enter your ${label}.`
-  }
+  if (isEmptyFormValue(text)) return field.required ? missingAnswer(field, type) : ''
+  const noun = formLabelNoun(field)
   switch (type) {
     case 'email':
       return EMAIL.test(text) ? '' : 'Enter an email address like name@example.com.'
     case 'number':
-      return Number.isFinite(Number(text)) ? '' : `Enter a number for ${label}.`
+      return Number.isFinite(Number(text)) ? '' : noun ? `Enter a number for ${noun}.` : 'Enter a number.'
     case 'phone':
       return isPhoneNumber(text) ? '' : 'Enter a phone number, for example +1 555 123 4567.'
     case 'url':
@@ -80,9 +130,20 @@ export function formAnswerProblem(field: FormAnswerField, value: FormValue): str
     case 'select':
     case 'radio': {
       const options = (field.options ?? []).map((o) => o?.value).filter((v): v is string => typeof v === 'string')
-      return options.length === 0 || options.includes(text) ? '' : `Choose one of the options for ${label}.`
+      return options.length === 0 || options.includes(text) ? '' : noun ? `Choose one of the options for ${noun}.` : 'Choose one of the options.'
     }
     default:
       return ''
   }
+}
+
+/**
+ * A message with the field it is about, for a list of problems away from the fields (the
+ * submissions hook, the no-JavaScript result): "Tattoos: Choose an option.", and after a question
+ * "Have you worked here before? Choose an option.". No label: the field's name.
+ */
+export function formProblemWithLabel(field: Pick<FormAnswerField, 'label' | 'name'>, message: string): string {
+  const label = (field.label?.trim() || field.name || '').replace(/[\s:]+$/, '')
+  if (!label) return message
+  return /[?!.]$/.test(label) ? `${label} ${message}` : `${label}: ${message}`
 }

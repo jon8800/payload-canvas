@@ -784,6 +784,10 @@ export interface Form {
             width?: number | null;
             required?: boolean | null;
             defaultValue?: boolean | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -833,6 +837,10 @@ export interface Form {
             placeholder?: string | null;
             defaultValue?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -882,6 +890,10 @@ export interface Form {
             placeholder?: string | null;
             defaultValue?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -981,6 +993,10 @@ export interface Form {
              */
             placeholder?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1034,6 +1050,10 @@ export interface Form {
               | null;
             required?: boolean | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1083,6 +1103,10 @@ export interface Form {
             placeholder?: string | null;
             defaultValue?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1132,6 +1156,10 @@ export interface Form {
              */
             placeholder?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1181,6 +1209,10 @@ export interface Form {
              */
             placeholder?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1237,6 +1269,10 @@ export interface Form {
              * List: one option per line. Inline: on one line. Buttons: joined buttons. Cards: a box per option.
              */
             display?: ('list' | 'inline' | 'buttons' | 'cards') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1282,6 +1318,10 @@ export interface Form {
             required?: boolean | null;
             defaultValue?: string | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1331,6 +1371,10 @@ export interface Form {
             placeholder?: string | null;
             required?: boolean | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1380,6 +1424,10 @@ export interface Form {
             placeholder?: string | null;
             required?: boolean | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1484,6 +1532,10 @@ export interface Form {
             } | null;
             width?: number | null;
             required?: boolean | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -1544,6 +1596,10 @@ export interface Form {
              */
             maxFiles?: number | null;
             labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
             cssClass?: string | null;
             partClasses?:
               | {
@@ -3069,6 +3125,7 @@ export interface FormsSelect<T extends boolean = true> {
               width?: T;
               required?: T;
               defaultValue?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3098,6 +3155,7 @@ export interface FormsSelect<T extends boolean = true> {
               placeholder?: T;
               defaultValue?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3127,6 +3185,7 @@ export interface FormsSelect<T extends boolean = true> {
               placeholder?: T;
               defaultValue?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3178,6 +3237,7 @@ export interface FormsSelect<T extends boolean = true> {
               required?: T;
               placeholder?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3214,6 +3274,7 @@ export interface FormsSelect<T extends boolean = true> {
                   };
               required?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3243,6 +3304,7 @@ export interface FormsSelect<T extends boolean = true> {
               placeholder?: T;
               defaultValue?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3272,6 +3334,7 @@ export interface FormsSelect<T extends boolean = true> {
               required?: T;
               placeholder?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3301,6 +3364,7 @@ export interface FormsSelect<T extends boolean = true> {
               required?: T;
               placeholder?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3337,6 +3401,7 @@ export interface FormsSelect<T extends boolean = true> {
               required?: T;
               labelVisibility?: T;
               display?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3365,6 +3430,7 @@ export interface FormsSelect<T extends boolean = true> {
               required?: T;
               defaultValue?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3394,6 +3460,7 @@ export interface FormsSelect<T extends boolean = true> {
               placeholder?: T;
               required?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3423,6 +3490,7 @@ export interface FormsSelect<T extends boolean = true> {
               placeholder?: T;
               required?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3472,6 +3540,7 @@ export interface FormsSelect<T extends boolean = true> {
               text?: T;
               width?: T;
               required?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:
@@ -3503,6 +3572,7 @@ export interface FormsSelect<T extends boolean = true> {
               multiple?: T;
               maxFiles?: T;
               labelVisibility?: T;
+              errorMessage?: T;
               cssClass?: T;
               partClasses?: T;
               conditions?:

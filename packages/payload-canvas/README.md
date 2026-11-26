@@ -1593,7 +1593,7 @@ Edit the forms of the official [`@payloadcms/plugin-form-builder`](https://paylo
 
 - **Left:** the form's fields in Layers. Drag to reorder. The Blocks tab adds a field of any type the form-builder plugin offers. Duplicate and delete work as for blocks.
 - **Centre:** a live preview of the form alone, rendered by your app's own form component, so it matches the site. A click on a field selects it.
-- **Right:** the selected field's settings with Payload's own inputs, on up to three tabs: **Field** (name, label, description, placeholder, default value, options, label visibility, radio display), **Validation** (required, file types, size and number of files) and **Conditions** (display conditions). The settings hold only content and behaviour. Looks, the width too, are the field's classes in the **Styles** panel, as for any block: see [Field width](#field-width). With no field selected, the panel shows the form's settings in sections that fold: **General** (title, submit button label), **After submit** (confirmation type, message, redirect) and **Mail** (the emails). Any other top-level `group` field of the forms collection (for example spam protection settings) gets a section of its own.
+- **Right:** the selected field's settings with Payload's own inputs, on up to three tabs: **Field** (name, label, description, placeholder, default value, options, label visibility, radio display), **Validation** (required, error message, file types, size and number of files) and **Conditions** (display conditions). The settings hold only content and behaviour. Looks, the width too, are the field's classes in the **Styles** panel, as for any block: see [Field width](#field-width). With no field selected, the panel shows the form's settings in sections that fold: **General** (title, submit button label), **After submit** (confirmation type, message, redirect) and **Mail** (the emails). Any other top-level `group` field of the forms collection (for example spam protection settings) gets a section of its own.
 - **No sections:** form fields are not page sections, so the form builder has no Sections tab and no "Save as section…".
 - **Top bar:** title, save state, undo and redo, and **All fields** for Payload's own edit screen. Each change saves at once (forms have no drafts).
 - **Styles:** a field's looks (its box, label, input, help text, error, options) are edited in the Styles panel, as on pages. They are stored in the field's hidden `cssClass` and `partClasses`.
@@ -1662,6 +1662,53 @@ The form's `fields` stay a Payload `blocks` field: the builder edits it in place
 
    `LayoutOutlet` (from `payload-canvas/react`) is where the fields go. Its `className` styles their box, so fields with a width share a line as on the site. The submit button is the form settings region: a click on it selects the settings. In the preview, inputs should take no clicks (`pointer-events: none`), so a click selects the field. The starter's `FormParts.tsx`, `FormFieldBlock.tsx` and `FormFrame.tsx` are a complete example: the site's `FormView` and the preview render the same field component.
 
+### Add it to a site with its own form components
+
+A site that already renders forms with its own components (blocks-field mode, its own Tailwind build) needs these steps.
+
+1. **Register a component per field type** in the canvas client. Give each type the component the site uses for that field. The field types are `formFieldType(slug)`: `formText`, `formEmail`, `formMessage`, and so on.
+
+   ```tsx
+   // CanvasClient.tsx ('use client')
+   import { formFieldType } from 'payload-canvas/forms'
+
+   const formComponents = {
+     [formFieldType('text')]: TextFieldBlock,
+     [formFieldType('email')]: EmailFieldBlock,
+     [formFieldType('message')]: MessageFieldBlock,
+     // one entry for each field type of the forms collection
+   }
+   <BuilderCanvas components={{ ...blockComponents, ...formComponents }} /* … */ />
+   ```
+
+   Each component puts the canvas `attributes` on its root element, so a click selects the field.
+
+2. **Add a frame for forms** in `createCanvasServer`. The frame renders the form around the fields. `LayoutOutlet` is where the fields go. Put the submit button in the form settings region, so a click on it opens the form's settings.
+
+   ```tsx
+   import { FORM_SETTINGS_REGION } from 'payload-canvas/forms'
+   import { LayoutOutlet } from 'payload-canvas/react'
+
+   createCanvasServer({
+     /* … */
+     frame: ({ document, doc, region }) =>
+       document.collection === 'forms' ? (
+         <form className="flex flex-col gap-5">
+           <LayoutOutlet className="flex flex-wrap gap-x-4 gap-y-5" />
+           {region(FORM_SETTINGS_REGION, <SubmitButton label={doc.submitButtonLabel} />)}
+         </form>
+       ) : null,
+   })
+   ```
+
+3. **Add the width classes** to the site's CSS: `@import "payload-canvas/forms/widths.css";` after `@import "tailwindcss";` (see [Field width](#field-width)). Other classes from the Styles panel need the same care (see "No stored CSS" in the form builder's [Limits](#limits)).
+
+4. **Render the rich text of `message` fields.** The plugin stores a message as Lexical JSON, not as a string. Render it with Payload's `RichText` from `@payloadcms/richtext-lexical/react` (`<RichText data={field.message} />`), or turn it into text first.
+
+5. **Keep shared layout constants in a plain module.** The frame is a server component. When a server component imports a constant from a `'use client'` module, it gets a client reference, not the value. So a class string imported that way is not a string. Put the constants that the frame and the client components share (for example the classes of the fields' box) in a module without `'use client'`. Import that module from both.
+
+A custom upload block that keeps `blockType: 'upload'` works in the builder unchanged. The builder shows it as **File upload**.
+
 ### Forms on pages
 
 Build a form right on a page, like in Webflow: the fields are blocks inside a **Form** block, in Layers, the Blocks tab, the inspector and the Styles panel. There is no trip to the Forms collection.
@@ -1715,12 +1762,13 @@ A form must send when JavaScript is off or failed to load. The starter's form is
 `withFormConditions(block)` adds a **Display conditions** group to a field block. **Show when** is "all rules match" or "any rule matches". Each rule is *field*, *test*, *value*. Tests: equals, does not equal, contains, is empty, is not empty. Text compares without case; a ticked checkbox equals `true`. In the builder, the rule's field is a list of the form's other fields, and the preview notes each field's conditions under it ("Shows when topic equals “website”"). The preview always shows every field.
 
 - **On the site:** `hiddenFormFields(fields, values)` from `payload-canvas/forms` returns the names of the fields the current answers hide. Do not render, check or send those fields. A rule that reads a hidden field sees it as empty, so chains of conditions work.
-- **On submission:** `formSubmissionConditions()` (a `beforeValidate` hook for the submissions collection) reads the form and drops the answers of hidden fields. It refuses a submission that leaves a shown required field empty (400, "Company is required.") or gives an answer in the wrong format (400, "Web address: Enter a web address like https://example.com."). The form-builder plugin has no server checks of its own; this hook adds them. `formAnswerProblem(field, value)` in `payload-canvas/forms` is the same check for the site's form, so both show the same messages.
+- **On submission:** `formSubmissionConditions()` (a `beforeValidate` hook for the submissions collection) reads the form and drops the answers of hidden fields. It refuses a submission that leaves a shown required field empty (400, "Company: Enter your company.") or gives an answer in the wrong format (400, "Web address: Enter a web address like https://example.com."). Each message starts with the field's label. After a label that is a question there is no colon: "Have you worked here before? Choose an option." (`formProblemWithLabel`). The form-builder plugin has no server checks of its own; this hook adds them. `formAnswerProblem(field, value)` in `payload-canvas/forms` is the same check for the site's form, so both show the same messages.
+- **Messages for an empty required field** fit any label. A plain noun gets "Enter your first name." (title case goes, "CV" and "ABN" stay). A dropdown or radio buttons get "Choose an option.". Country and state get "Choose a country." and "Choose a state.". A file field gets "Choose a file.", and a box "Tick this box to continue.". A label that is a question gets "Please answer this question.". A sentence or an instruction ("Tell us about yourself") gets "Please fill in this field.". The field's own **Error message** replaces these (see [Field settings](#field-settings)).
 - `applyFormConditions(fields, submissionData)` (pure, in `payload-canvas`) is the same rule without Payload, for your own handlers.
 
 ### Field settings
 
-`withFormFieldSettings(block)` adds the Gravity Forms style settings a field block lacks. It keeps the settings a block has already. The form-builder plugin stores form fields as JSON, so no migration is needed.
+`withFormFieldSettings(block)` adds the Gravity Forms style settings a field block lacks. It keeps the settings a block has already. A new setting needs no migration when the database stores blocks as JSON: `blocksAsJSON: true` on the Postgres or SQLite adapter (the starter sets it), or MongoDB. Without `blocksAsJSON`, each setting is a column of the block's table, and production needs a migration (`pnpm payload migrate:create`).
 
 | Setting | Field types | On the site |
 |---|---|---|
@@ -1729,6 +1777,7 @@ A form must send when JavaScript is off or failed to load. The starter's form is
 | **Placeholder** (`placeholder`) | text, email, long text, number, phone, web address, dropdown, country, state | grey text in the empty input; a dropdown's empty choice |
 | **Default value** (`defaultValue`) | email, country and state (the others have it already) | the starting answer |
 | **Display** (`display`: `list`, `inline`, `buttons`, `cards`) | radio | one option per line, on one line, joined buttons, or a box per option. Real radio inputs underneath, so arrow keys and screen readers work |
+| **Error message** (`errorMessage`) | all but hidden and message. It shows when **Required** is ticked, on the Validation tab | the message for an empty answer or an unticked box, on the site and from `formSubmissionConditions`. Empty: the message from the type and label |
 | **Classes** (hidden `cssClass` and `partClasses`) | all but hidden | the field's box and its parts, edited in the builder's Styles panel. Older "CSS class" values show there as the field's classes |
 
 `withFormFieldSettings` also hides the plugin's `width` (see [Field width](#field-width)). `radioDisplay`, `isLabelShown` and `maxFileCount` read the settings. The starter's `FormParts.tsx` renders every setting; its dropdown is the project's shadcn Select (Base UI, with a hidden input that submits the value).
@@ -1751,6 +1800,14 @@ Forms from before keep their look. The plugin's `width` (a percentage) becomes c
 - **When the builder opens** a form or a page (editor, MCP tools), each field with a stored `width` gets these classes (`withWidthClass`, the field blocks' `upgrade`), unless its classes set a width already. Its `width` becomes `null`, so the next save stores the classes and clears the plugin's value. Clearing it means the classes alone decide the width: remove the width class and the field is full width. A number kept next to the classes could not hold a grid span or a different width per breakpoint, and it would bring the old width back.
 - **Until that save** the site draws a stored `width` with the same classes (`withStoredWidth(className, width)`, in the starter's `FormParts.tsx`), so nothing moves. The generated CSS has these classes wherever there are form fields or a Form block (their definitions' `classes`). The field's box needs the `builder-css` class for them.
 - `withFormFieldSettings` and `formFieldBlocks` hide the plugin's `width` field, in Payload's own form too. MCP and the assistant set the width with `className`, never `width`.
+- **A site with its own form components** renders the classes itself, so its own Tailwind build must have them. Without them the widths break, and nothing shows an error. Import the list after Tailwind in the site's CSS:
+
+  ```css
+  @import "tailwindcss";
+  @import "payload-canvas/forms/widths.css";
+  ```
+
+  The file is one `@source inline(...)` line (Tailwind v4.1 or later). It holds each class of `FORM_FIELD_WIDTH_CLASSES` without a breakpoint and at each breakpoint of the Styles panel (`sm` to `2xl`): 30 classes. `formFieldWidthSourceClasses()` returns the same list. The builder's own compile ignores `@source inline` lines, so the file can go in the `css.entry` file too.
 
 ### More field types
 
@@ -1874,6 +1931,7 @@ formBuilderPlugin({
 - A setting that needs another field (choosing **Redirect** needs a page or a URL) waits until that field has a value, then both save together.
 - Labels that the form-builder plugin writes as translation functions show as words from the field name in the builder ("Submit Button Label").
 - The AI assistant edits a form's fields, not its settings. It tells people where the settings are.
+- **No stored CSS for forms of the Forms collection.** A form's `fields` is a Payload blocks field, so the plugin stores no generated CSS for it (pages store theirs in `<field>Css`). The canvas compiles the Styles panel's classes while you edit, so the preview shows them. The site has only the classes in its own CSS. So a site that renders these forms with its own components needs the width classes (`payload-canvas/forms/widths.css`) and every other class people type in the Styles panel. Use only classes the site's CSS has, or list the extra classes with `@source inline(...)` in the site's CSS. Forms built on a page are not affected: the page's generated CSS has their classes.
 
 ## Sections
 

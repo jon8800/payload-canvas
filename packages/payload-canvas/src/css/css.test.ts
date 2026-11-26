@@ -217,6 +217,21 @@ describe('getStyleTokens', () => {
     assert.deepEqual(fallback.classList, [])
   })
 
+  test('an entry with @source inline (forms/widths.css) still compiles the classes of the data', async () => {
+    const dir = path.join(here, '../../node_modules/.cache/payload-canvas-test')
+    await mkdir(dir, { recursive: true })
+    const widths = path.join(here, '../forms/widths.css').replaceAll('\\', '/')
+    await writeFile(path.join(dir, 'inline-sources.css'), `@import "tailwindcss";\n@import "${widths}";\n@source inline("underline");\n`)
+    const fixture = { entry: path.join(dir, 'inline-sources.css') }
+    const css = await compileClasses(['p-4', 'sm:w-[calc(50%-0.5rem)]'], fixture)
+    assert.match(css, /\.p-4/)
+    assert.match(css, /calc\(50% - 0\.5rem\)/)
+    // Only the data's classes: the inline sources are for the site's own build.
+    assert.doesNotMatch(css, /calc\(25% - 0\.75rem\)|text-decoration-line: underline/)
+    const input = (await getCanvasCssInput(fixture)) as CanvasCssData
+    assert.ok(!JSON.stringify(input).includes('@source inline'))
+  })
+
   test("lists the entry's own static @utility classes with their @canvas labels", async () => {
     // Written at test time (not in src, so the build never ships it), inside the package so
     // `@import "tailwindcss"` resolves.

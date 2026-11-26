@@ -50,6 +50,8 @@ export type FormField = {
   multiple?: boolean | null
   maxFiles?: number | null
   conditions?: FormFieldConditions | null
+  /** The message for an empty required answer (`formAnswerProblem` shows it). Empty: one from the type and label. */
+  errorMessage?: string | null
 }
 
 /** The form's settings the site reads: from the Form block (built on the page) or the saved form. */

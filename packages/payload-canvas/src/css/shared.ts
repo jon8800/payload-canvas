@@ -62,6 +62,19 @@ export function compileFromInput(input: CanvasCssInput, plugins?: TailwindPlugin
   })
 }
 
+const INLINE_SOURCE = /@source\s+(?:not\s+)?inline\(\s*(?:"[^"]*"|'[^']*')\s*\)\s*;?/g
+
+/**
+ * The stylesheet without its `@source inline("…")` and `@source not inline("…")` lines. The
+ * builder compiles only the classes of the data: inline sources would put the same utilities in
+ * every build, and an empty build would no longer tell the entry's own utilities apart from the
+ * generated ones. The site's own Tailwind build keeps them (for example
+ * `payload-canvas/forms/widths.css`).
+ */
+export function withoutInlineSources(css: string): string {
+  return css.includes('@source') ? css.replace(INLINE_SOURCE, '') : css
+}
+
 /** Splits a stylesheet into its top-level statements (rules and at-rules). Comments are dropped. */
 export function splitTopLevel(css: string): string[] {
   const out: string[] = []

@@ -1,15 +1,17 @@
 // Gravity Forms style settings for the field blocks of `@payloadcms/plugin-form-builder`:
-// description, placeholder, default value, label visibility, the display of radio buttons, and
-// several files for a file field, plus the hidden fields that store the field's classes (the
-// builder's Styles panel). Only settings that change the content, the markup or the behaviour:
-// looks, the width too, are classes. `withFormFieldSettings` adds the settings a block lacks and
-// hides the plugin's `width`; the builder sorts them into its Field / Validation tabs. Client-safe
-// and pure: the site's form renderer reads the same helpers.
+// description, placeholder, default value, label visibility, the display of radio buttons,
+// several files for a file field, and an error message for a missing answer, plus the hidden
+// fields that store the field's classes (the builder's Styles panel). Only settings that change
+// the content, the markup or the behaviour: looks, the width too, are classes.
+// `withFormFieldSettings` adds the settings a block lacks and hides the plugin's `width`; the
+// builder sorts them into its Field / Validation tabs. Client-safe and pure: the site's form
+// renderer reads the same helpers.
 
 import type { Field } from 'payload'
 
 import type { Block } from '../core/types'
 import { BLOCK_KEY_MARKER } from '../blocks/payload'
+import { BREAKPOINTS } from '../core/styles/types'
 import { FORM_CONDITIONS_FIELD } from './conditions'
 
 /** The row key of a field's own classes (the box around label and input). Older forms typed them as "CSS class". */
@@ -17,6 +19,9 @@ export const FORM_FIELD_CLASS_KEY = 'cssClass'
 
 /** The row key of a field's part classes (label, input, help text, error, options). */
 export const FORM_FIELD_PARTS_KEY = 'partClasses'
+
+/** The row key of a field's own message for a missing answer (`formAnswerProblem` shows it). */
+export const FORM_FIELD_ERROR_MESSAGE_KEY = 'errorMessage'
 
 /** The plugin's `width` setting: a percentage of the row. The builder sets a field's width with classes instead. */
 export const FORM_FIELD_WIDTH_KEY = 'width'
@@ -33,6 +38,17 @@ export const FORM_FIELD_WIDTH_CLASSES = {
   33: 'sm:w-[calc(33.333%-0.667rem)]',
   25: 'sm:w-[calc(25%-0.75rem)]',
 } as const
+
+/**
+ * Every width class a form field can carry: each of `FORM_FIELD_WIDTH_CLASSES` without a
+ * breakpoint and at each breakpoint of the Styles panel (`w-[calc(50%-0.5rem)]`,
+ * `sm:w-[…]`, … `2xl:w-[…]`). `payload-canvas/forms/widths.css` lists them for a site's own
+ * Tailwind build.
+ */
+export function formFieldWidthSourceClasses(): string[] {
+  const widths = Object.values(FORM_FIELD_WIDTH_CLASSES).map((name) => name.slice(name.indexOf(':') + 1))
+  return BREAKPOINTS.flatMap((breakpoint) => widths.map((width) => (breakpoint === 'base' ? width : `${breakpoint}:${width}`)))
+}
 
 /**
  * The class of a stored width: the smallest preset that holds it (40 -> the 50% class). No width,
@@ -117,6 +133,7 @@ const SETTING_TYPES = {
   labelVisibility: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'country', 'state', 'date', 'file'],
   display: ['radio'],
   multiple: ['file'],
+  errorMessage: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'consent', 'country', 'state', 'date', 'file'],
   classes: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'consent', 'country', 'state', 'date', 'file', 'message'],
 } as const satisfies Record<string, readonly string[]>
 
@@ -180,6 +197,19 @@ const SETTINGS: Record<keyof typeof SETTING_TYPES, Field[]> = {
     },
   ],
   multiple: fileCountFields(),
+  errorMessage: [
+    {
+      name: FORM_FIELD_ERROR_MESSAGE_KEY,
+      type: 'text',
+      label: 'Error message',
+      localized: true,
+      admin: {
+        description: 'Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."',
+        condition: (_: unknown, siblings: { required?: unknown }) => siblings?.required === true,
+        custom: { builderCondition: { field: 'required', truthy: true } },
+      },
+    },
+  ],
   // Edited in the builder's Styles panel (`payload.classKeys`), hidden in Payload's own form.
   classes: [
     { name: FORM_FIELD_CLASS_KEY, type: 'text', label: 'CSS class', admin: { hidden: true, custom: { [BLOCK_KEY_MARKER]: 'className' } } },
@@ -227,12 +257,14 @@ function fieldNames(fields: readonly Field[]): Set<string> {
 
 /**
  * The block with the settings it lacks for its type: description, placeholder, default value,
- * label visibility, radio display, several files, and the hidden class fields (the field's classes
- * and part classes, edited in the builder's Styles panel; the old "CSS class" values stay). The
- * description goes right after the label; the other settings go before the display conditions.
- * The plugin's `width` is hidden (`withHiddenWidth`): the width is classes. Known types only; a
- * setting the block has already stays as it is. For the form-builder plugin's `fields` option:
- * `withFormFieldSettings(fields.text)`. The plugin stores form fields as JSON, so no migration is needed.
+ * label visibility, radio display, several files, error message, and the hidden class fields (the
+ * field's classes and part classes, edited in the builder's Styles panel; the old "CSS class"
+ * values stay). The description goes right after the label; the other settings go before the
+ * display conditions. The plugin's `width` is hidden (`withHiddenWidth`): the width is classes.
+ * Known types only; a setting the block has already stays as it is. For the form-builder plugin's
+ * `fields` option: `withFormFieldSettings(fields.text)`. A new setting needs no migration when the database stores
+ * blocks as JSON (`blocksAsJSON: true` on the Postgres or SQLite adapter, or MongoDB). Without it,
+ * each setting is a column of the block's table, and production needs a migration.
  */
 export function withFormFieldSettings<T extends BlockLike>(block: T): T {
   const have = fieldNames(block.fields)

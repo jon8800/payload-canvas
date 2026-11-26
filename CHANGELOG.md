@@ -4,6 +4,23 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.9] - 2026-11-26
+
+`payload-canvas` only. Fixes from adding the form builder to a site that renders forms with its own components.
+
+### Added
+
+- **Error message setting for form fields.** `withFormFieldSettings` adds **Error message** (`errorMessage`) to every field type that takes an answer. It shows on the Validation tab when **Required** is ticked. When it is set, `formAnswerProblem` and `formSubmissionConditions` show it for an empty answer or an unticked box. A database that stores blocks as JSON (`blocksAsJSON: true`) needs no migration.
+- **`payload-canvas/forms/widths.css`** for sites with their own Tailwind build. It is one `@source inline(...)` line with every width class the form builder writes, without a breakpoint and at each breakpoint from `sm` to `2xl`. Import it after `@import "tailwindcss"`. Without it, field widths on such a site break and show no error. A test keeps the file in sync with `FORM_FIELD_WIDTH_CLASSES`. `formFieldWidthSourceClasses()` returns the same list.
+- **README: "Add it to a site with its own form components"** in the form builder section. It covers the field components, the frame, the width classes, rich text in `message` fields, and constants shared between a server frame and `'use client'` modules.
+
+### Fixed
+
+- **Validation messages read well for any label.** The "missing answer" message put the label after "Choose a" or "Enter your". Labels that are questions or plural nouns gave "Choose a tattoos." and "Enter your how did you find our shop?.". Now dropdowns and radio buttons say "Choose an option.", a question label gets "Please answer this question.", and a sentence gets "Please fill in this field.". Plain nouns keep "Enter your first name.". There is never a period after a "?".
+- **The submissions hook uses the same messages as the site's form.** `formSubmissionConditions` refused an empty field with "Company is required.". It now sends the `formAnswerProblem` message after the label: "Company: Enter your company.", or "Have you worked here before? Choose an option." after a question.
+- **A form's message fields have names in Layers.** Each one showed only "Message". Now a message shows the start of its rich text, for example "Message · Personal details", as other fields show their label.
+- **An `@source inline(...)` line in `css.entry` no longer empties the generated CSS.** The builder's compile counted the inline classes as the entry's own utilities, so every page's generated CSS came out empty. The compile now ignores `@source inline` lines. The site's own Tailwind build still uses them.
+
 ## [0.6.8] - 2026-11-18
 
 `payload-canvas` only.
