@@ -7,9 +7,11 @@
 //   'payload-canvas/client#TemplateConditionsField' — a template's conditions as condition rows
 //   'payload-canvas/client#AiKeyField' — an API key in the AI settings global ("Set, ends in …4f2a", Replace, Clear)
 //   'payload-canvas/client#ArrayRowLabel' — a row label for any array field, from the row's own values (core `rowLabel`)
+//   'payload-canvas/client#BulkStatusActions' — Publish and Unpublish for the rows selected in a builder collection's list
 export { AiKeyField } from './AiKeyField'
 export { ArrayRowLabel } from './ArrayRowLabel'
 export { BuilderTab } from './BuilderTab'
+export { BulkStatusActions } from './list/BulkStatusActions'
 export { DocumentEditView } from './DocumentEditView'
 export { PublishButton } from './editor/topbar/settingsDrawer'
 export { LayoutField } from './LayoutField'

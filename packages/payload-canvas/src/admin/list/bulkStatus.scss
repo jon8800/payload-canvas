@@ -1,0 +1,22 @@
+// Publish and Unpublish in a builder collection's list. Payload CSS variables only, no Tailwind.
+// The buttons use Payload's own `list-selection` classes, so they look like Delete beside them.
+@layer payload-default {
+  // Our element inside Payload's selection bar: its children lay out as the bar's own.
+  .canvas-bulk-status__host {
+    display: contents;
+  }
+
+  // The bar of our own, when Payload shows none: right-aligned above the table, like Payload's.
+  .canvas-bulk-status {
+    display: flex;
+  }
+
+  // The documents that were not saved, in the error toast.
+  .canvas-bulk-status__failures {
+    margin: calc(var(--base) * 0.25) 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: calc(var(--base) * 8);
+    overflow-y: auto;
+  }
+}

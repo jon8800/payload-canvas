@@ -291,6 +291,17 @@ const BUILDER_VIEW_COMPONENT = 'payload-canvas/rsc#BuilderView'
 const BUILDER_REDIRECT_COMPONENT = 'payload-canvas/rsc#BuilderRedirect'
 const LAYOUT_DIFF_COMPONENT = 'payload-canvas/rsc#LayoutDiff'
 const NO_DIFF_COMPONENT = 'payload-canvas/rsc#NoDiff'
+/** Publish and Unpublish for the rows selected in a builder collection's list (admin/list/BulkStatusActions.tsx). */
+export const BULK_STATUS_COMPONENT = 'payload-canvas/client#BulkStatusActions'
+
+/**
+ * The collection's `beforeListTable` components with the list's Publish and Unpublish. The
+ * component shows nothing for a collection without drafts or a user who may not update.
+ */
+function withBulkStatus<T>(components: T[] | undefined): Array<T | typeof BULK_STATUS_COMPONENT> {
+  const list = components ?? []
+  return list.some((component) => component === BULK_STATUS_COMPONENT) ? list : [...list, BULK_STATUS_COMPONENT]
+}
 /** Key of the full-screen builder view in `admin.components.views`. */
 export const BUILDER_VIEW_KEY = 'websiteBuilder'
 /** Path of the full-screen builder view below the admin route. */
@@ -987,6 +998,7 @@ function addBuilder(collection: CollectionConfig, args: AddBuilderArgs): Collect
   return {
     ...collection,
     // The write gate refuses bulk updates (live/writeGate.ts): the list view does not offer them.
+    // Publish and Unpublish come back through BULK_STATUS_COMPONENT, which saves each document by ID.
     disableBulkEdit: true,
     fields: [...fields, layoutField, generatedCssField, ...(richText ? [richText] : [])],
     // Payload's document lock stays on: it protects the other fields in the Edit view and the
@@ -1016,6 +1028,7 @@ function addBuilder(collection: CollectionConfig, args: AddBuilderArgs): Collect
         : {}),
       components: {
         ...collection.admin?.components,
+        beforeListTable: withBulkStatus(collection.admin?.components?.beforeListTable),
         // The builder's settings drawer must not show a second Publish (see settingsDrawer.tsx).
         // A collection with its own Publish button keeps it.
         edit: {
@@ -1066,6 +1079,7 @@ function addPayloadBlocksBuilder(collection: CollectionConfig, args: AddBuilderA
   return {
     ...collection,
     // The write gate refuses bulk updates (live/writeGate.ts): the list view does not offer them.
+    // Publish and Unpublish come back through BULK_STATUS_COMPONENT, which saves each document by ID.
     disableBulkEdit: true,
     fields: [...collection.fields, configField, ...(richText ? [richText] : [])],
     hooks: {
@@ -1086,6 +1100,7 @@ function addPayloadBlocksBuilder(collection: CollectionConfig, args: AddBuilderA
         : {}),
       components: {
         ...collection.admin?.components,
+        beforeListTable: withBulkStatus(collection.admin?.components?.beforeListTable),
         edit: {
           ...collection.admin?.components?.edit,
           PublishButton: collection.admin?.components?.edit?.PublishButton ?? PUBLISH_BUTTON_COMPONENT,

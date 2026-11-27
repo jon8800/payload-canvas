@@ -2,7 +2,7 @@
 // (the revalidation imports next/cache).
 
 import { revalidatePath } from 'next/cache'
-import { clearAgainAfterResponse } from '../core/clearAgain.js'
+import { clearAgainAfterResponse } from '../core/clearAgain'
 import {
   APIError,
   type Access,

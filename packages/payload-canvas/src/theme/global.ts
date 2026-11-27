@@ -1,7 +1,7 @@
 // The theme global: colors, fonts, radius and spacing, with the plugin's color, font and slider
 // fields. Server-only (the revalidation hook imports next/cache).
 import { revalidatePath, revalidateTag } from 'next/cache'
-import { clearAgainAfterResponse } from '../core/clearAgain.js'
+import { clearAgainAfterResponse } from '../core/clearAgain'
 import type { ArrayField, Field, GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalConfig, TextField } from 'payload'
 
 import { deriveColors } from './colors'

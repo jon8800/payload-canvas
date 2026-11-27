@@ -35,6 +35,7 @@ import { LayoutField as LayoutField_1611a9327f20600aee6a9d537ba4315b } from 'pay
 import { LayoutDiff as LayoutDiff_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { NoDiff as NoDiff_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { StatusCell as StatusCell_96f146af655904b6156703b4fa72d20b } from '../../../admin/list/StatusCell'
+import { BulkStatusActions as BulkStatusActions_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { PublishButton as PublishButton_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { DocumentEditView as DocumentEditView_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { BuilderRedirect as BuilderRedirect_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
@@ -142,6 +143,7 @@ export const importMap = {
   "payload-canvas/rsc#LayoutDiff": LayoutDiff_57c6923ff8049349bee2a220c5ac4c2a,
   "payload-canvas/rsc#NoDiff": NoDiff_57c6923ff8049349bee2a220c5ac4c2a,
   "/admin/list/StatusCell#StatusCell": StatusCell_96f146af655904b6156703b4fa72d20b,
+  "payload-canvas/client#BulkStatusActions": BulkStatusActions_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/client#PublishButton": PublishButton_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/client#DocumentEditView": DocumentEditView_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/rsc#BuilderRedirect": BuilderRedirect_57c6923ff8049349bee2a220c5ac4c2a,

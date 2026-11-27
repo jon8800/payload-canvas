@@ -3168,10 +3168,22 @@ Saves of one document never overlap: Payload's update reads the newest version a
 Limits:
 
 - Sessions live in the memory of one server process. With more than one app server, route all requests for a document to the same server (sticky routing), or keep one app server.
-- Builder collections disable bulk editing. Bulk updates (`payload.update` with `where`) return 403 or 409. Update each document by ID. This keeps every update inside the write gate. Bulk publish, unpublish, trash changes and folder moves are unavailable; use the document's Edit view. Permanent bulk delete still works.
+- Builder collections disable bulk editing. Bulk updates (`payload.update` with `where`) return 403 or 409. Update each document by ID. This keeps every update inside the write gate. The list still offers Publish and Unpublish for the selected rows (see [Publish and Unpublish in the list](#publish-and-unpublish-in-the-list)). Bulk Edit, trash changes and folder moves are unavailable; use the document's Edit view. Permanent bulk delete still works.
 - Two people who change the same prop at the same time: the later change wins.
 - On SIGINT/SIGTERM the plugin saves unsaved session edits before the process exits. To make that possible, it holds back `process.exit` for at most 3 seconds, and only while unsaved edits exist. A hard kill (`SIGKILL`, a crash) can still lose the last 1–5 seconds of edits.
 - Two people typing in the same text field at the same moment: the later value wins for the whole field.
+
+### Publish and Unpublish in the list
+
+Tick rows in the list of a builder collection. The selection bar shows **Publish**, **Unpublish** and **Delete** ("3 selected — Publish Unpublish Delete"), in the place and with the confirm dialog of Payload's own buttons. The collection needs drafts, and the user needs update permission. Other collections do not change.
+
+- **Each document is saved by ID, one after the other.** Payload's own bulk Publish sends one update for all rows, which the write gate refuses. The plugin first finds the documents (the ticked rows, or the list's filter and search after "Select all"), with the user's own read access. Then it saves each one with the request Payload sends for a single document, so every save waits for that document's gate.
+- **Publish** makes the newest draft the published version, as the Publish button in the Edit view does. A row that is published already, with no newer draft, is skipped.
+- **Unpublish** sets the document back to draft, as the Unpublish button in the Edit view does. The newest draft stays the document's content. A row that is not published is skipped.
+- **One failure does not stop the rest.** A toast says how many documents were saved ("Updated 7 Pages successfully."). A second toast lists the ones that were not, each with the reason ("Unable to update 1 out of 8 Pages. Contact: The following field is invalid: Title"). It stays until you close it.
+- **Edit stays off.** Bulk Edit writes one field on many documents with one update. That update reads every document before it writes any, so it could write over a save that another editor makes in between. Open each document to edit it.
+
+The buttons are the admin component `payload-canvas/client#BulkStatusActions`, which the plugin adds to `admin.components.beforeListTable` of each builder collection. Run `payload generate:importmap` after you update the package. Payload has no slot inside its selection bar, so the component moves its buttons into Payload's bar. If a later Payload version has no such bar, the buttons show in a bar of their own above the table.
 
 ### Comments on the canvas
 
@@ -3292,7 +3304,7 @@ This is version 0.2. Before 1.0, a minor version can change the API. Known limit
 - **The canvas runtime runs only in the editor's iframe.** `payload-canvas/react/canvas` belongs on the canvas route and nowhere else.
 - **Tailwind CSS v4 only.** Styles are Tailwind classes, compiled from your Tailwind v4 entry CSS.
 - **One server process.** Live sessions live in memory. See [Multiplayer editing](#multiplayer-editing) and [Deploying](#deploying). Serverless platforms are not supported.
-- **Updates by ID.** Builder collections disable bulk editing and refuse bulk updates with 403 or 409. Update each document by ID to preserve the order of saves.
+- **Updates by ID.** Builder collections disable bulk editing and refuse bulk updates with 403 or 409. Update each document by ID to preserve the order of saves. The list's Publish and Unpublish do this for the selected rows.
 - **Tested databases.** Postgres is tested end to end. Other Payload adapters store the layout in a JSON field and should work, but are not tested.
 - **The editor's own labels are in English.** Payload's inputs inside it follow the admin language.
 

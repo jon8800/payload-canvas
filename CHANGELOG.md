@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.13] - 2026-11-27
+
+`payload-canvas` only.
+
+### Added
+
+- **Publish and Unpublish for the selected rows in the list of a builder collection.** Builder collections turn off Payload's bulk edit, because the write gate refuses a bulk update. Payload then hid Publish and Unpublish together with Edit, so an editor could only delete the ticked rows. The selection bar now shows Publish and Unpublish again, in the same place, with Payload's confirm dialog and toasts. Each document is saved by ID, one after the other, so every save goes through the write gate. "Select all" across pages works: the documents come from the list's filter and search, read with the user's own access. A document that fails (a validation error, a busy document, no access) does not stop the others; a toast lists the failures. Edit stays off. Collections without drafts and users without update permission see no change. Run `payload generate:importmap` after the update: the buttons are the new admin component `payload-canvas/client#BulkStatusActions`.
+
+### Fixed
+
+- **The package's source runs under Turbopack again.** Two imports of `core/clearAgain` had a `.js` ending (since 0.6.6), which an app that compiles the package source (`transpilePackages`, as the repo's starter does) could not resolve. The published build was not affected.
+
 ## [0.6.12] - 2026-11-27
 
 `payload-canvas` only.
