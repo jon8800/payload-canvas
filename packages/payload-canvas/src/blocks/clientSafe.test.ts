@@ -23,10 +23,10 @@ function resolveLocal(from: string, specifier: string): string {
   throw new Error(`Cannot resolve ${specifier} from ${from}`)
 }
 
-/** Every runtime import of a non-relative module, reached from `entry` through relative imports. */
-function runtimeImports(entry: string): string[] {
+/** The module graph of `entry`: the package files it reaches at runtime, and its imports from outside. */
+function moduleGraph(entry: string): { files: string[]; external: string[] } {
   const seen = new Set<string>()
-  const found: string[] = []
+  const external: string[] = []
   const visit = (file: string) => {
     if (seen.has(file)) return
     seen.add(file)
@@ -34,12 +34,15 @@ function runtimeImports(entry: string): string[] {
       const [, typeOnly, specifier = ''] = match
       if (typeOnly) continue
       if (specifier.startsWith('.')) visit(resolveLocal(file, specifier))
-      else found.push(`${path.relative(src, file)}: ${specifier}`)
+      else external.push(`${path.relative(src, file)}: ${specifier}`)
     }
   }
   visit(entry)
-  return found
+  return { files: [...seen].map((file) => path.relative(src, file).replaceAll(path.sep, '/')), external }
 }
+
+/** Every runtime import of a non-relative module, reached from `entry` through relative imports. */
+const runtimeImports = (entry: string): string[] => moduleGraph(entry).external
 
 describe('client-safe entries', () => {
   it('the check finds runtime imports (server code fails it)', () => {
@@ -48,9 +51,25 @@ describe('client-safe entries', () => {
     assert.ok(found.some((line) => line.endsWith(': payload')))
   })
 
-  for (const entry of ['blocks/index.ts', 'core/index.ts']) {
+  for (const entry of ['blocks/index.ts', 'blocks/client/index.ts', 'core/index.ts']) {
     it(`${entry} has no runtime imports outside the package`, () => {
       assert.deepEqual(runtimeImports(path.join(src, entry)), [])
     })
   }
+})
+
+describe('blocks/client: the entry for the client components of a site', () => {
+  it('reaches no block definition, so a client file that imports it stays small', () => {
+    const { files } = moduleGraph(path.join(src, 'blocks/client/index.ts'))
+    assert.deepEqual(files.toSorted(), ['blocks/client/filterLink.ts', 'blocks/client/index.ts', 'core/blockNames.ts'])
+    // The check works: the full entry reaches the block definitions.
+    const full = moduleGraph(path.join(src, 'blocks/index.ts')).files
+    assert.ok(full.includes('blocks/defaults.ts') && full.includes('blocks/builtins/filterLink.ts'))
+  })
+
+  it('has the same `filterHref` as `payload-canvas/blocks`', async () => {
+    const [client, blocks] = await Promise.all([import('./client'), import('./index')])
+    assert.equal(client.filterHref, blocks.filterHref)
+    assert.deepEqual(client.filterHref('/blog', { page: '2' }, { param: 'category', value: 'news' }), { href: '/blog?category=news', active: false })
+  })
 })

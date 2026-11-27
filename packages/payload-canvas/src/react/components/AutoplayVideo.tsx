@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useCanvasMode } from '../render/canvasMode'
-import { REDUCED_MOTION, startsPlaying, videoSources } from './videoPlayback'
+import { PHONE_MEDIA, REDUCED_MOTION, startsPlaying, videoFallback, videoSourceFor } from './videoPlayback'
 
 /** Plain data only: the server component `Video` renders this one. */
 export type AutoplayVideoProps = {
@@ -15,26 +15,86 @@ export type AutoplayVideoProps = {
   loop: boolean
   muted: boolean
   controls: boolean
-  preload: 'auto' | 'metadata'
   style?: CSSProperties
 }
 
+/** How long the browser may put off the idle callback before the video starts anyway. */
+const IDLE_TIMEOUT_MS = 2000
+
 /**
- * An autoplaying `<video>` that starts from script after mount, not with the `autoplay` attribute,
- * so it can ask first: it plays only when the visitor does not ask for less motion. Otherwise it
- * shows the poster and stays paused. A change of that setting plays or pauses it. A browser that
- * refuses to play (an unmuted video) keeps the poster too.
+ * Runs `run` once the page has loaded and the browser is idle, so the video's bytes do not compete
+ * with the page's own files. With `wait` false it runs on the next tick. Returns a cancel function.
  */
-export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, loop, muted, controls, preload, style }: AutoplayVideoProps) {
+function whenPageIsIdle(run: () => void, wait: boolean): () => void {
+  let cancelIdle: (() => void) | undefined
+  const idle = () => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+      cancelIdle = () => window.cancelIdleCallback(id)
+      return
+    }
+    // Safari has no idle callback.
+    const id = window.setTimeout(run, 200)
+    cancelIdle = () => window.clearTimeout(id)
+  }
+  if (!wait) {
+    const id = window.setTimeout(run, 0)
+    return () => window.clearTimeout(id)
+  }
+  if (document.readyState === 'complete') {
+    idle()
+    return () => cancelIdle?.()
+  }
+  window.addEventListener('load', idle, { once: true })
+  return () => {
+    window.removeEventListener('load', idle)
+    cancelIdle?.()
+  }
+}
+
+/**
+ * An autoplaying `<video>` that starts from script, not with the `autoplay` attribute, so it can
+ * ask first: it plays only when the visitor does not ask for less motion. Otherwise it shows the
+ * poster and stays paused. A change of that setting plays or pauses it. A browser that refuses to
+ * play (an unmuted video) keeps the poster too.
+ *
+ * The server HTML has the poster and no video file. The script sets one file as the `src`, the
+ * phone copy on a narrow screen, after the page has loaded and the browser is idle. So the poster
+ * paints first, and the browser never fetches both files. A video without a poster does not wait:
+ * it would be an empty box. A paused video without controls loads no file at all.
+ */
+export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, loop, muted, controls, style }: AutoplayVideoProps) {
   const ref = useRef<HTMLVideoElement>(null)
   const canvas = useCanvasMode() !== 'site'
+  const [source, setSource] = useState<string>()
 
+  // 1. Pick the file, once.
+  useEffect(() => {
+    if (canvas || source) return
+    const motion = window.matchMedia(REDUCED_MOTION)
+    let cancel: (() => void) | undefined
+    const start = () => {
+      cancel?.()
+      cancel = undefined
+      // Paused and without controls, the visitor only ever sees the poster.
+      if (motion.matches && !controls) return
+      cancel = whenPageIsIdle(() => setSource(videoSourceFor(src, phoneSrc, window.matchMedia(PHONE_MEDIA).matches)), Boolean(poster))
+    }
+    start()
+    motion.addEventListener('change', start)
+    return () => {
+      cancel?.()
+      motion.removeEventListener('change', start)
+    }
+  }, [canvas, controls, phoneSrc, poster, source, src])
+
+  // 2. Play or pause the file, now and when the visitor's motion setting changes.
   useEffect(() => {
     const video = ref.current
-    if (!video) return
-    const query = window.matchMedia(REDUCED_MOTION)
+    if (!video || !source) return
+    const motion = window.matchMedia(REDUCED_MOTION)
     const sync = () => {
-      if (!startsPlaying({ autoplay: true, canvas, reducedMotion: query.matches })) {
+      if (!startsPlaying({ autoplay: true, canvas, reducedMotion: motion.matches })) {
         video.pause()
         return
       }
@@ -43,29 +103,27 @@ export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, lo
       video.play().catch(() => {})
     }
     sync()
-    query.addEventListener('change', sync)
-    return () => query.removeEventListener('change', sync)
-  }, [canvas, muted])
+    motion.addEventListener('change', sync)
+    return () => motion.removeEventListener('change', sync)
+  }, [canvas, muted, source])
 
-  const sources = videoSources(src, phoneSrc)
   return (
     // oxlint-disable-next-line jsx-a11y/media-has-caption -- the block has no caption track field yet.
     <video
       ref={ref}
       {...attributes}
       className={className}
-      src={sources.length ? undefined : src}
+      src={source}
       poster={poster}
       loop={loop}
       muted={muted}
       controls={controls}
       playsInline
-      preload={preload}
+      // Nothing to load before the file is set. Playing loads what it needs.
+      preload={source ? 'metadata' : 'none'}
       style={style}
-    >
-      {sources.map((source) => (
-        <source key={source.src} media={source.media} src={source.src} />
-      ))}
-    </video>
+      // A phone copy that cannot play: the main file, as a `<source>` list would do.
+      onError={() => setSource((current) => (current ? (videoFallback(current, src) ?? current) : current))}
+    />
   )
 }

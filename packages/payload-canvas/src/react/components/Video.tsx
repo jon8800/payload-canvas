@@ -43,13 +43,17 @@ function InvalidUrl({ attributes, className }: { attributes: Record<string, stri
  * `<video>`. In the canvas the iframe ignores the pointer, so clicks select the block.
  *
  * - Autoplay: a `<video>` never gets the `autoplay` attribute. On the site a small client
- *   component (`AutoplayVideo`) starts it after mount, unless the visitor asks for less motion.
- *   On the canvas (and in section thumbnails) an autoplay video stays paused on its poster, and an
- *   embed gets no autoplay.
- * - `priority` (Load first): `preload="auto"`, and the poster preloads with high fetch priority.
+ *   component (`AutoplayVideo`) starts it, unless the visitor asks for less motion. The server
+ *   HTML of that video has the poster and no file: the script sets one file after the page has
+ *   loaded. On the canvas (and in section thumbnails) an autoplay video stays paused on its
+ *   poster, and an embed gets no autoplay.
+ * - `priority` (Load first): the poster preloads with high fetch priority, and a video that the
+ *   visitor starts gets `preload="auto"`.
  * - The poster's focal point sets `object-position`, with the image block's rule (`focalStyle`).
  * - `decorative`: `aria-hidden="true"`, no controls, no tab stop. For a background video.
  * - A phone video (`phoneVideo` or `phoneUrl`, a file): screens up to 767 px wide load it instead.
+ *   An autoplaying video loads only that one file (`videoSourceFor`); a video that the visitor
+ *   starts lists both as `<source>` elements.
  */
 export function Video({ props, className, attributes, mode, canvasMode }: BlockComponentProps) {
   const canvas = mode === 'canvas' || canvasMode !== undefined
@@ -116,7 +120,6 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
     loop: options.loop,
     muted: options.muted,
     controls: options.controls,
-    preload: videoPreload(settings.priority),
     style: focalStyle(posterDoc),
   }
   if (options.autoplay) return <AutoplayVideo {...video} />
@@ -132,7 +135,7 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
       muted={video.muted}
       controls={video.controls}
       playsInline
-      preload={video.preload}
+      preload={videoPreload(settings.priority)}
       style={video.style}
     >
       {sources.map((source) => (

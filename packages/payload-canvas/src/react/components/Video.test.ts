@@ -6,7 +6,7 @@ import type { BlockComponentProps } from '../render/types'
 import { AutoplayVideo } from './AutoplayVideo'
 import { focalStyle } from './Image'
 import { Video } from './Video'
-import { decorativeAttributes, startsPlaying, videoPreload, videoSettingsOf } from './videoPlayback'
+import { decorativeAttributes, startsPlaying, videoFallback, videoPreload, videoSettingsOf, videoSourceFor, videoSources } from './videoPlayback'
 import { isPlayableVideoUrl } from './videoUrl'
 
 const render = (url: string, mode: 'site' | 'canvas') =>
@@ -150,37 +150,50 @@ describe('Video with a phone copy', () => {
 })
 
 describe('AutoplayVideo', () => {
-  test('the server HTML has no autoplay attribute: the script starts it after mount', () => {
+  const props = { attributes: {}, src: '/media/clip.mp4', loop: true, muted: true, controls: false }
+
+  test('the server HTML has the poster and no file, and no autoplay attribute: the script starts it', () => {
     const html = renderToStaticMarkup(
       createElement(AutoplayVideo, {
+        ...props,
         attributes: { 'aria-hidden': 'true', tabIndex: -1 },
         className: 'size-full',
-        src: '/media/clip.mp4',
         poster: '/media/poster.jpg',
-        loop: true,
-        muted: true,
-        controls: false,
-        preload: 'auto',
         style: { objectPosition: '30% 70%' },
       }),
     )
-    assert.match(html, /^<video aria-hidden="true"[^>]*src="\/media\/clip.mp4" poster="\/media\/poster.jpg" loop="" muted="" playsInline="" preload="auto" style="object-position:30% 70%"><\/video>$/)
-    assert.doesNotMatch(html, /autoplay/i)
+    assert.match(html, /^<video aria-hidden="true"[^>]*class="size-full" poster="\/media\/poster.jpg" loop="" muted="" playsInline="" preload="none" style="object-position:30% 70%"><\/video>$/)
+    assert.doesNotMatch(html, /autoplay|src=/i)
   })
 
-  test('with a phone copy: two sources, no src attribute', () => {
-    const html = renderToStaticMarkup(
-      createElement(AutoplayVideo, {
-        attributes: {},
-        src: '/media/clip.mp4',
-        phoneSrc: '/media/clip-phone.mp4',
-        loop: true,
-        muted: true,
-        controls: false,
-        preload: 'auto',
-      }),
-    )
-    assert.match(html, /^<video loop="" muted="" playsInline="" preload="auto"><source media="\(max-width: 767px\)" src="\/media\/clip-phone.mp4"\/><source src="\/media\/clip.mp4"\/><\/video>$/)
+  test('with a phone copy the server HTML still names no file: the browser cannot fetch both', () => {
+    const html = renderToStaticMarkup(createElement(AutoplayVideo, { ...props, phoneSrc: '/media/clip-phone.mp4' }))
+    assert.equal(html, '<video loop="" muted="" playsInline="" preload="none"></video>')
+  })
+
+  test('the Video block with autoplay on the site: the poster preloads, and the HTML names no video file', () => {
+    // The static render stops at the lazy `AutoplayVideo` chunk, so only the preload link shows here.
+    const html = fileRender({ autoplay: true, muted: true, loop: true, decorative: true, priority: true, poster: poster(30, 70), phoneVideo: { id: 3, url: '/media/clip-phone.mp4' } })
+    assert.match(html, /<link rel="preload" href="\/media\/poster.jpg" as="image" fetchPriority="high"\/>/)
+    assert.doesNotMatch(html, /clip/)
+  })
+})
+
+describe('the file an autoplaying video loads', () => {
+  test('one file: the phone copy on a narrow screen, else the main file', () => {
+    assert.equal(videoSourceFor('/clip.mp4', '/clip-phone.mp4', true), '/clip-phone.mp4')
+    assert.equal(videoSourceFor('/clip.mp4', '/clip-phone.mp4', false), '/clip.mp4')
+    assert.equal(videoSourceFor('/clip.mp4', undefined, true), '/clip.mp4')
+  })
+
+  test('a phone copy that cannot play falls back to the main file, once', () => {
+    assert.equal(videoFallback('/clip-phone.mp4', '/clip.mp4'), '/clip.mp4')
+    assert.equal(videoFallback('/clip.mp4', '/clip.mp4'), undefined)
+  })
+
+  test('a video that the visitor starts keeps the source list', () => {
+    assert.deepEqual(videoSources('/clip.mp4', '/clip-phone.mp4'), [{ src: '/clip-phone.mp4', media: '(max-width: 767px)' }, { src: '/clip.mp4' }])
+    assert.deepEqual(videoSources('/clip.mp4'), [])
   })
 })
 

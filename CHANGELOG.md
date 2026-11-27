@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.11] - 2026-11-27
+
+`payload-canvas` only. Lighter public pages.
+
+### Changed
+
+- **An autoplaying video loads one file, after the page.** Before, a video with a phone copy listed both files as `<source>` elements with `preload="auto"`. A phone could download both: one site sent 0.7 MB and then 3.0 MB to a phone-size screen. Now the server HTML of an autoplaying video has the poster and no video file. A small script picks one file by screen width, sets it as the `src` when the page has loaded and the browser is idle, and plays it. The poster paints first, as before. If the phone file cannot play, the video falls back to the main file. A visitor who asks for less motion downloads only the poster (unless the video has controls). A video without a poster does not wait. Videos that the visitor starts, the canvas and embeds do not change. `AutoplayVideo` no longer takes a `preload` prop.
+
+### Added
+
+- **`payload-canvas/blocks/client`**: a small entry for the client components of a site. It holds `filterHref` and its types, and no block definitions. A `'use client'` file that imported `filterHref` from `payload-canvas/blocks` shipped every block definition to each visitor (about 11 KB gzipped on one site). Change that import to `payload-canvas/blocks/client`. `payload-canvas/blocks` keeps the export.
+
 ## [0.6.10] - 2026-11-27
 
 `payload-canvas` only.

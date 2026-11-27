@@ -552,7 +552,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'from script on the site, never on the editor canvas and never for visitors with reduced motion (they ' +
         'see the poster). For a background video behind a hero: put the video first in a stack with "relative isolate", ' +
         'set "autoplay", "muted", "loop" and "decorative": true (aria-hidden, no controls, no tab stop), "priority": ' +
-        'true when it is the first thing on the page (preload="auto", the poster preloads with high fetch priority), ' +
+        'true when it is the first thing on the page (the poster preloads with high fetch priority), ' +
         'a "poster", and className "absolute inset-0 -z-10 size-full object-cover". Optional "phoneVideo" (upload) or ' +
         '"phoneUrl" (a video file link): a smaller copy, for example an upright crop, that screens up to 767 px wide load instead.',
       example: {
