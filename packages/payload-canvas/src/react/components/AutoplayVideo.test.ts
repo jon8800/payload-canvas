@@ -171,14 +171,14 @@ describe('AutoplayVideo in the browser', () => {
     assert.equal(page.plays(), 0)
   })
 
-  it('a phone copy that cannot play falls back to the main file, once', async (t) => {
+  it('a file that cannot play keeps the poster: the other file is never fetched', async (t) => {
     const page = await mount(t, {}, { phone: true })
     await page.idle()
     assert.equal(page.src(), '/clip-phone.mp4')
     await act(async () => void page.video().dispatchEvent(new page.window.Event('error')))
-    assert.equal(page.src(), '/clip.mp4')
-    assert.equal(page.plays(), 2)
-    await act(async () => void page.video().dispatchEvent(new page.window.Event('error')))
-    assert.equal(page.src(), '/clip.mp4')
+    await page.idle()
+    assert.equal(page.src(), '/clip-phone.mp4')
+    assert.equal(page.video().getAttribute('poster'), '/poster.jpg')
+    assert.equal(page.plays(), 1)
   })
 })

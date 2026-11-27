@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useCanvasMode } from '../render/canvasMode'
-import { PHONE_MEDIA, REDUCED_MOTION, startsPlaying, videoFallback, videoSourceFor } from './videoPlayback'
+import { PHONE_MEDIA, REDUCED_MOTION, startsPlaying, videoSourceFor } from './videoPlayback'
 
 /** Plain data only: the server component `Video` renders this one. */
 export type AutoplayVideoProps = {
@@ -60,8 +60,9 @@ function whenPageIsIdle(run: () => void, wait: boolean): () => void {
  *
  * The server HTML has the poster and no video file. The script sets one file as the `src`, the
  * phone copy on a narrow screen, after the page has loaded and the browser is idle. So the poster
- * paints first, and the browser never fetches both files. A video without a poster does not wait:
- * it would be an empty box. A paused video without controls loads no file at all.
+ * paints first, and the browser never fetches both files, also when it cannot play the file (it
+ * keeps the poster then). A video without a poster does not wait: it would be an empty box. A
+ * paused video without controls loads no file at all.
  */
 export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, loop, muted, controls, style }: AutoplayVideoProps) {
   const ref = useRef<HTMLVideoElement>(null)
@@ -122,8 +123,6 @@ export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, lo
       // Nothing to load before the file is set. Playing loads what it needs.
       preload={source ? 'metadata' : 'none'}
       style={style}
-      // A phone copy that cannot play: the main file, as a `<source>` list would do.
-      onError={() => setSource((current) => (current ? (videoFallback(current, src) ?? current) : current))}
     />
   )
 }

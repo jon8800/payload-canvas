@@ -4,13 +4,21 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.12] - 2026-11-27
+
+`payload-canvas` only.
+
+### Fixed
+
+- **An autoplaying video never downloads its second file.** 0.6.11 tried the main file when the phone copy could not play. A browser that can play neither file then downloaded both: PageSpeed's test browser could not play the phone copy of one site, so it still fetched 0.7 MB and then 3.0 MB. Both files usually have the same format, so the second try could not help. Now a browser that cannot play the picked file keeps the poster and fetches nothing more.
+
 ## [0.6.11] - 2026-11-27
 
 `payload-canvas` only. Lighter public pages.
 
 ### Changed
 
-- **An autoplaying video loads one file, after the page.** Before, a video with a phone copy listed both files as `<source>` elements with `preload="auto"`. A phone could download both: one site sent 0.7 MB and then 3.0 MB to a phone-size screen. Now the server HTML of an autoplaying video has the poster and no video file. A small script picks one file by screen width, sets it as the `src` when the page has loaded and the browser is idle, and plays it. The poster paints first, as before. If the phone file cannot play, the video falls back to the main file. A visitor who asks for less motion downloads only the poster (unless the video has controls). A video without a poster does not wait. Videos that the visitor starts, the canvas and embeds do not change. `AutoplayVideo` no longer takes a `preload` prop.
+- **An autoplaying video loads one file, after the page.** Before, a video with a phone copy listed both files as `<source>` elements with `preload="auto"`. A phone could download both: one site sent 0.7 MB and then 3.0 MB to a phone-size screen. Now the server HTML of an autoplaying video has the poster and no video file. A small script picks one file by screen width, sets it as the `src` when the page has loaded and the browser is idle, and plays it. The poster paints first, as before. A visitor who asks for less motion downloads only the poster (unless the video has controls). A video without a poster does not wait. Videos that the visitor starts, the canvas and embeds do not change. `AutoplayVideo` no longer takes a `preload` prop.
 
 ### Added
 

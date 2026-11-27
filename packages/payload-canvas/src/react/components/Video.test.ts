@@ -6,7 +6,7 @@ import type { BlockComponentProps } from '../render/types'
 import { AutoplayVideo } from './AutoplayVideo'
 import { focalStyle } from './Image'
 import { Video } from './Video'
-import { decorativeAttributes, startsPlaying, videoFallback, videoPreload, videoSettingsOf, videoSourceFor, videoSources } from './videoPlayback'
+import { decorativeAttributes, startsPlaying, videoPreload, videoSettingsOf, videoSourceFor, videoSources } from './videoPlayback'
 import { isPlayableVideoUrl } from './videoUrl'
 
 const render = (url: string, mode: 'site' | 'canvas') =>
@@ -184,11 +184,6 @@ describe('the file an autoplaying video loads', () => {
     assert.equal(videoSourceFor('/clip.mp4', '/clip-phone.mp4', true), '/clip-phone.mp4')
     assert.equal(videoSourceFor('/clip.mp4', '/clip-phone.mp4', false), '/clip.mp4')
     assert.equal(videoSourceFor('/clip.mp4', undefined, true), '/clip.mp4')
-  })
-
-  test('a phone copy that cannot play falls back to the main file, once', () => {
-    assert.equal(videoFallback('/clip-phone.mp4', '/clip.mp4'), '/clip.mp4')
-    assert.equal(videoFallback('/clip.mp4', '/clip.mp4'), undefined)
   })
 
   test('a video that the visitor starts keeps the source list', () => {
