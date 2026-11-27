@@ -391,13 +391,16 @@ const nextConfig: NextConfig = {
       './src/app/\\(frontend\\)/globals.css',
       './node_modules/tailwindcss/package.json',
       './node_modules/tailwindcss/*.css',
+      // If the entry imports payload-canvas/forms/widths.css:
+      './node_modules/payload-canvas/package.json',
+      './node_modules/payload-canvas/dist/forms/*.css',
       // Add every package your CSS entry imports, e.g. './node_modules/tw-animate-css/dist/*.css'
     ],
   },
 }
 ```
 
-Escape `(` and `)` in route group names: the paths are globs.
+Escape `(` and `)` in route group names: the paths are globs. `tracingIncludes(entry)` from `payload-canvas/css` returns these globs for the starter's packages.
 
 ### 9. Turn off Next's compression
 
@@ -1807,7 +1810,7 @@ Forms from before keep their look. The plugin's `width` (a percentage) becomes c
   @import "payload-canvas/forms/widths.css";
   ```
 
-  The file is one `@source inline(...)` line (Tailwind v4.1 or later). It holds each class of `FORM_FIELD_WIDTH_CLASSES` without a breakpoint and at each breakpoint of the Styles panel (`sm` to `2xl`): 30 classes. `formFieldWidthSourceClasses()` returns the same list. The builder's own compile ignores `@source inline` lines, so the file can go in the `css.entry` file too.
+  The file is one `@source inline(...)` line (Tailwind v4.1 or later). It holds each class of `FORM_FIELD_WIDTH_CLASSES` without a breakpoint and at each breakpoint of the Styles panel (`sm` to `2xl`): 30 classes. `formFieldWidthSourceClasses()` returns the same list. The builder's own compile ignores `@source inline` lines, so the file can go in the `css.entry` file too. With standalone output, the compile must then find the file on disk: add `./node_modules/payload-canvas/package.json` and `./node_modules/payload-canvas/dist/forms/*.css` to `outputFileTracingIncludes` (step 8; `tracingIncludes()` has them). Without them every save and page compile fails with "Cannot find package payload-canvas" and falls back to the stored CSS.
 
 ### More field types
 

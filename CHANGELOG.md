@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.10] - 2026-11-27
+
+`payload-canvas` only.
+
+### Fixed
+
+- **The builder's compile finds `payload-canvas/forms/widths.css` in standalone output.** A `css.entry` that imports the file (as 0.6.9's README says) failed every runtime compile with "Cannot find package payload-canvas": Next's tracer left the package's `package.json` and CSS out of the image. The builder then kept the stored CSS, so new classes got no styles. `tracingIncludes()` now lists both, and step 8 and the form builder section of the README name them.
+
 ## [0.6.9] - 2026-11-26
 
 `payload-canvas` only. Fixes from adding the form builder to a site that renders forms with its own components.

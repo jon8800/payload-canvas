@@ -108,6 +108,9 @@ describe('tracingIncludes', () => {
     const globs = tracingIncludes('src/app/(frontend)/globals.css')
     assert.equal(globs[0], './src/app/\\(frontend\\)/globals.css')
     assert.ok(globs.includes('./node_modules/tailwindcss/*.css'))
+    // An entry that imports payload-canvas/forms/widths.css needs the package's own files.
+    assert.ok(globs.includes('./node_modules/payload-canvas/package.json'))
+    assert.ok(globs.includes('./node_modules/payload-canvas/dist/forms/*.css'))
     assert.equal(tracingIncludes('.\\src\\[x]\\a.css')[0], './src/\\[x\\]/a.css')
   })
 })

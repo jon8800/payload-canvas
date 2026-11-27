@@ -307,8 +307,9 @@ const escapeGlob = (value: string) => value.replace(/[()[\]{}]/g, '\\$&')
 /**
  * Globs for next.config `outputFileTracingIncludes['/*']`, so the compile works in standalone
  * output. The compile reads these files with fs at runtime, so Next's tracer cannot see them.
- * Covers the entry file and the CSS packages the starter imports (tailwindcss, tw-animate-css,
- * shadcn). Plugins are not listed: they come from the plugins map, so Next bundles them.
+ * Covers the entry file, the CSS packages the starter imports (tailwindcss, tw-animate-css,
+ * shadcn) and this package's own CSS (`payload-canvas/forms/widths.css`). Plugins are not listed:
+ * they come from the plugins map, so Next bundles them.
  */
 export function tracingIncludes(entryRelativeToApp: string): string[] {
   const entry = entryRelativeToApp.replaceAll('\\', '/').replace(/^(\.\/)?/, './')
@@ -320,6 +321,8 @@ export function tracingIncludes(entryRelativeToApp: string): string[] {
     './node_modules/tw-animate-css/dist/*.css',
     './node_modules/shadcn/package.json',
     './node_modules/shadcn/dist/tailwind.css',
+    './node_modules/payload-canvas/package.json',
+    './node_modules/payload-canvas/dist/forms/*.css',
   ]
 }
 
