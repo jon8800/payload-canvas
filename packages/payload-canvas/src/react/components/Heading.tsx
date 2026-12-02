@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react'
+import { accentAt } from '../../core/headings'
 import type { BlockComponentProps } from '../render/types'
 import { editableText } from '../render/editable'
 import { asText, PlaceholderText } from './placeholder'
@@ -11,9 +12,12 @@ function toTag(level: unknown): Tag {
   return `h${n}` as Tag
 }
 
-/** The text with the first `accent` phrase in `<em>`. The plain text when the phrase is not in it. */
+/**
+ * The text with the first `accent` phrase in `<em>`, matched as whole words (`accentAt`): the
+ * accent "our" never colours part of "Your". The plain text when the phrase is not in it.
+ */
 function withAccent(text: string, accent: string | undefined): ReactNode {
-  const at = accent ? text.indexOf(accent) : -1
+  const at = accentAt(text, accent)
   if (!accent || at < 0) return text
   return (
     <>

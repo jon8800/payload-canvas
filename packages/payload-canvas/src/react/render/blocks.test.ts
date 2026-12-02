@@ -52,6 +52,11 @@ describe('text-like blocks', () => {
     assert.equal(site({ type: 'text', props: { text: 'a\nb' }, className: 'x' }), '<p class="x builder-css">a<br/>b</p>')
   })
 
+  test('a heading highlights its accent as whole words only', () => {
+    assert.equal(site({ type: 'heading', props: { text: 'Your home, our roof', accent: 'our' } }), '<h2>Your home, <em>our</em> roof</h2>')
+    assert.equal(site({ type: 'heading', props: { text: 'Yours and ours', accent: 'our' } }), '<h2>Yours and ours</h2>')
+  })
+
   test('a stored block of a removed type (quote, spacer): nothing on the site, a note in the canvas', () => {
     for (const type of ['quote', 'spacer']) {
       assert.equal(site({ type, props: { quote: 'Great' } }), '', type)

@@ -2,9 +2,10 @@
 // position shows as a gap. Pure functions: no DOM, no React. They read the rects measured at the
 // start of the drag and the drop target from `core/dropTarget.ts`, and never change the layout.
 
+import { getBlockDefinition, orderedSlots } from '../../../core/blocks'
 import { applyOperation } from '../../../core/operations'
 import { DEFAULT_SLOT, indexLayout, type IndexedBlock } from '../../../core/tree'
-import type { Axis, Block, CanvasMeasurement, DragSource, DropTarget, Layout, Point, Rect } from '../../../core/types'
+import type { Axis, Block, BlockDefinition, CanvasMeasurement, DragSource, DropTarget, Layout, Point, Rect } from '../../../core/types'
 
 /** Offset of each moved block or row, by id. A block's offset adds to its parent's. */
 export type Offsets = Map<string, Point>
@@ -266,13 +267,17 @@ export type OutlinePreview = {
   gap: { top: number; depth: number; height: number } | null
 }
 
-/** Row order of the outline: depth first, children of collapsed blocks left out. */
-export function rowOrder(layout: Layout, collapsed: ReadonlySet<string>): RowOrder {
+/**
+ * Row order of the outline: depth first, children of collapsed blocks left out. Slots come in the
+ * order of their block's definition in `definitions`, as the outline lists them.
+ */
+export function rowOrder(layout: Layout, collapsed: ReadonlySet<string>, definitions: readonly BlockDefinition[] = []): RowOrder {
   const out: RowOrder = []
   const visit = (blocks: Block[], depth: number) => {
     for (const block of blocks) {
       out.push({ id: block.id, depth })
-      if (!collapsed.has(block.id)) visit(Object.values(block.slots ?? {}).flat(), depth + 1)
+      if (collapsed.has(block.id)) continue
+      for (const [, list] of orderedSlots(block, getBlockDefinition(definitions, block.type))) visit(list, depth + 1)
     }
   }
   visit(layout.blocks, 0)
@@ -283,7 +288,13 @@ export function rowOrder(layout: Layout, collapsed: ReadonlySet<string>): RowOrd
  * The outline's row order after the drop, with the dragged block collapsed (its children travel
  * inside it). A new block shows as the `DROP_ROW`. Null when the drop would not change the layout.
  */
-export function previewRowOrder(layout: Layout, collapsed: ReadonlySet<string>, source: DragSource, target: DropTarget | null): RowOrder | null {
+export function previewRowOrder(
+  layout: Layout,
+  collapsed: ReadonlySet<string>,
+  source: DragSource,
+  target: DropTarget | null,
+  definitions: readonly BlockDefinition[] = [],
+): RowOrder | null {
   if (!target || target.noop) return null
   const result =
     source.kind === 'block'
@@ -291,7 +302,7 @@ export function previewRowOrder(layout: Layout, collapsed: ReadonlySet<string>, 
       : applyOperation(layout, { type: 'insert', block: { id: DROP_ROW, type: source.blockType }, to: target.to })
   if (!result.ok) return null
   const closed = source.kind === 'block' ? new Set([...collapsed, source.id]) : collapsed
-  return rowOrder(result.layout, closed)
+  return rowOrder(result.layout, closed, definitions)
 }
 
 /** The dragged row's children rows: the rows right after it that are deeper. */

@@ -6,7 +6,8 @@ import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import type { Payload } from 'payload'
 import { SITE_CSS_KEY } from '../../plugin'
-import { defaultBlocks } from '../../blocks'
+import { defaultBlocks, sectionRefBlock } from '../../blocks'
+import { SAVED_SECTIONS_CONFIG_KEY } from '../../blocks/builtins/sectionRef'
 import type { Layout } from '../../core'
 import { compilePageCss } from '../server'
 
@@ -39,5 +40,27 @@ describe('compilePageCss', () => {
   })
   it('returns null when no layout has classes', async () => {
     assert.equal(await compilePageCss(fake({ [SITE_CSS_KEY]: { css: { entry, plugins }, blocks } }), [null, undefined]), null)
+  })
+  it('compiles the classes inside the saved sections a layout shows, nested ones too', async () => {
+    // Section 1 holds `mt-auto` and a ref to section 2, which holds `tracking-wide`.
+    const saved: Record<number, Record<string, unknown>> = {
+      1: { id: 1, blocks: [{ id: 'a', type: 'text', props: { text: 'x' }, className: 'm-0 mt-auto' }, { id: 'n', type: 'sectionRef', props: { section: 2 } }] },
+      2: { id: 2, blocks: [{ id: 'b', type: 'text', props: { text: 'y' }, className: 'tracking-wide' }] },
+    }
+    const finds: unknown[] = []
+    const payload = {
+      config: { custom: { [SITE_CSS_KEY]: { css: { entry, plugins }, blocks: [...blocks, sectionRefBlock()] }, [SAVED_SECTIONS_CONFIG_KEY]: { slug: 'builder-sections' } } },
+      logger: { error() {} },
+      find: async (args: { collection: string; where: { id: { in: number[] } } }) => {
+        finds.push(args.collection)
+        return { docs: args.where.id.in.map((id) => saved[id]).filter(Boolean) }
+      },
+    } as unknown as Payload
+    const page: Layout = { version: 1, blocks: [{ id: 'p', type: 'text', props: { text: 'z' }, className: 'm-0' }, { id: 'r', type: 'sectionRef', props: { section: 1 } }] }
+    const css = (await compilePageCss(payload, [{ layout: page }])) ?? ''
+    assert.match(css, /\.mt-auto:where\(\.builder-css\)/, 'the saved section class is compiled')
+    assert.match(css, /\.tracking-wide:where\(\.builder-css\)/, 'the nested saved section class is compiled')
+    assert.ok(css.indexOf('.mt-auto') > css.indexOf('.m-0'), '`mt-auto` comes after `m-0`, so it wins')
+    assert.deepEqual(finds, ['builder-sections', 'builder-sections'], 'one find per level of nesting')
   })
 })

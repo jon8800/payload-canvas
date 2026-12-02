@@ -246,3 +246,34 @@ describe('lifted copy', () => {
     assert.equal(copyScale({ width: 0, height: 40 }, 1, max), null)
   })
 })
+
+describe('outline slot order', () => {
+  // Postgres `jsonb` stores object keys sorted by length, so `content` comes back before `heading`.
+  const section: BlockDefinition = {
+    type: 'section',
+    label: 'Section',
+    fields: [],
+    slots: { heading: { label: 'Heading' }, intro: { label: 'Intro' }, content: { label: 'Content' } },
+  }
+  const stored: Layout = {
+    version: 1,
+    blocks: [
+      {
+        id: 's',
+        type: 'section',
+        slots: { intro: [{ id: 'i', type: 'text' }], content: [{ id: 'c', type: 'text' }], heading: [{ id: 'h', type: 'text' }] },
+      },
+    ],
+  }
+
+  it('lists slots in the order of the block definition, not the stored key order', () => {
+    assert.deepEqual(rowOrder(stored, new Set(), [section]).map((r) => r.id), ['s', 'h', 'i', 'c'])
+    // Without the definition the stored order stays.
+    assert.deepEqual(rowOrder(stored, new Set()).map((r) => r.id), ['s', 'i', 'c', 'h'])
+  })
+
+  it('previews a drop in the same order', () => {
+    const order = previewRowOrder(stored, new Set(), { kind: 'new', blockType: 'text' }, target('s', 'intro', 1), [section])
+    assert.deepEqual(order?.map((r) => r.id), ['s', 'h', 'i', DROP_ROW, 'c'])
+  })
+})

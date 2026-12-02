@@ -4,6 +4,16 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.14] - 2026-12-02
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.14`.
+
+### Fixed
+
+- **The page stylesheet has the classes of the saved sections on the page.** `compilePageCss` compiled only the classes of the page's own layouts. A class used only inside a live saved section (a `sectionRef` block) had no rule on that page, so `m-0 mt-auto` inside a saved section lost `mt-auto` when the page used `m-0` elsewhere. Now `compilePageCss` loads the saved sections each layout shows (nested ones too, one query per level of nesting) and compiles their classes with the rest. Nothing is cached by document, so the next compile after an edit has the new classes. A site that caches its pages should clear them when a saved section changes (`savedSections.hooks`, for example an `afterChange` hook).
+- **The Layers panel lists a block's slots in the order of its definition.** It used the stored key order. Postgres `jsonb` sorts object keys by length, so a block with `heading`, `intro` and `content` slots showed Intro, then Content, then Heading. The drag preview in Layers uses the same order. New export: `orderedSlots(block, definition)` from `payload-canvas/core`.
+- **A heading's highlighted words match whole words only.** The heading block put the first match of `accent` in `<em>`, also inside another word: the accent "our" coloured part of "Your". Now it matches only where the words stand alone (letters and digits of any script count as word characters). A heading whose accent is only inside other words shows no highlight. New export: `accentAt(text, accent)` from `payload-canvas/core`.
+
 ## [0.6.13] - 2026-11-27
 
 `payload-canvas` only.

@@ -249,6 +249,19 @@ export function slotNames(def: BlockDefinition | undefined): string[] {
   return def?.slots ? Object.keys(def.slots) : []
 }
 
+/**
+ * A block's slot lists in its definition's order, for lists people read (the Layers panel). The
+ * stored key order is not that order: Postgres `jsonb` sorts object keys by length. Stored slots
+ * the definition does not name (a runtime slot, a removed slot) come after, in stored order.
+ */
+export function orderedSlots(block: Pick<Block, 'slots'>, def: BlockDefinition | undefined): Array<[string, Block[]]> {
+  const stored = block.slots
+  if (!stored) return []
+  const declared = slotNames(def).filter((name) => Object.hasOwn(stored, name))
+  const rest = Object.keys(stored).filter((name) => !declared.includes(name))
+  return [...declared, ...rest].map((name) => [name, stored[name] ?? []])
+}
+
 /** The block's name for people: its own `label`, else the block type's label, else the type. */
 export function blockName(block: Pick<Block, 'type' | 'label'>, blocks: readonly BlockDefinition[]): string {
   return block.label?.trim() || getBlockDefinition(blocks, block.type)?.label || block.type

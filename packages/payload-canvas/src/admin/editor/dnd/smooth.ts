@@ -516,7 +516,7 @@ function applyPreview(runtime: Runtime, session: Session, target: DropTarget | n
   const outline = session.outline
   if (!outline) return
   const sourceId = source.kind === 'block' ? source.id : null
-  const order = previewRowOrder(layout, runtime.collapsed.get(), source, target)
+  const order = previewRowOrder(layout, runtime.collapsed.get(), source, target, runtime.config.blocks)
   const preview = outlinePreview(outline.rows, order, sourceId, OUTLINE_INDENT)
   // The dragged row moves only up and down; its gap shows the new depth by its indent.
   const sourceRow = sourceId ? outline.rows.find((r) => r.id === sourceId) : undefined

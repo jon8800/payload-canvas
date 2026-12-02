@@ -3,12 +3,14 @@
 
 import type { Payload } from 'payload'
 import { siteCssConfigOf } from '../plugin'
-import { collectClasses, type Layout } from '../core'
+import { collectClasses, type BlockDefinition, type Layout } from '../core'
 import { compileClasses } from '../css'
 import { withThemeVariables } from '../theme/server'
 import { loadClassesSheet } from './classes/ClassesStyle'
 import { builderConfigOf } from '../live/document'
 import { savedFormIds, savedFormsClasses } from '../forms/pageSync'
+import { savedSectionsSlugOf } from '../blocks/builtins/sectionRef'
+import { attachSections } from './render/sections'
 
 export { loadLayoutData, type LoadLayoutOptions } from './render/resolve'
 export { loadTemplate, type LoadedTemplate, type LoadTemplateArgs } from './render/templates'
@@ -30,6 +32,11 @@ export type PageCssPart = { layout: Layout; css?: string | null } | null | undef
  * Tailwind's order: a later sheet's `text-lg` beats an earlier sheet's `md:text-xl`. Compiling
  * the union of the classes once keeps every variant after its base class, as on the canvas.
  *
+ * The classes of the live saved sections a layout shows (`sectionRef`, nested ones too) count:
+ * their blocks are loaded the same way `loadLayoutData` loads them. Nothing here is cached by
+ * document, so a changed saved section shows in the next compile; a site that caches its pages
+ * clears them when a saved section changes (the `savedSections.hooks` option).
+ *
  * Uses the plugin's CSS options (the Tailwind entry and plugins) from the Payload config. The
  * result is cached by class set, so a page costs one compile per distinct set of classes.
  * Without the plugin, or when the compile fails, it returns the stored CSS of the parts joined.
@@ -40,10 +47,11 @@ export async function compilePageCss(payload: Payload, parts: readonly PageCssPa
   const stored = () => present.map((part) => part.css ?? '').filter(Boolean).join('\n') || null
   const config = siteCssConfigOf(payload)
   if (!config) return stored()
+  const layouts = await Promise.all(present.map((part) => withSavedSections(payload, part.layout, config.blocks)))
   const classes = new Set<string>()
-  for (const part of present) for (const name of collectClasses(part.layout, config.blocks)) classes.add(name)
+  for (const layout of layouts) for (const name of collectClasses(layout, config.blocks)) classes.add(name)
   // A Form block that shows a saved form renders that form's fields: their classes count too.
-  for (const name of await savedFormClasses(payload, present.map((part) => part.layout))) classes.add(name)
+  for (const name of await savedFormClasses(payload, layouts)) classes.add(name)
   if (classes.size === 0) return null
   try {
     // Editable classes come from their own stylesheet (`ClassesStyle`): the page leaves them out.
@@ -52,6 +60,24 @@ export async function compilePageCss(payload: Payload, parts: readonly PageCssPa
   } catch (error) {
     payload.logger.error({ err: error, msg: '[builder] Page CSS compile failed. Using the stored CSS of each layout.' })
     return stored()
+  }
+}
+
+/**
+ * The layout with the blocks of its live saved sections in their runtime slots (`attachSections`),
+ * so their classes are collected. The layout as it is when they cannot be loaded.
+ */
+async function withSavedSections(payload: Payload, layout: Layout, blocks: readonly BlockDefinition[]): Promise<Layout> {
+  const collection = savedSectionsSlugOf(payload.config)
+  if (!collection) return layout
+  try {
+    return await attachSections(layout, blocks, async (slug, ids) => {
+      const { docs } = await payload.find({ collection: slug as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { blocks: true } as never })
+      return new Map((docs as Array<Record<string, unknown>>).map((doc) => [doc.id as string | number, doc]))
+    }, collection)
+  } catch (error) {
+    payload.logger.error({ err: error, msg: '[builder] Could not load the saved sections of a layout for its CSS.' })
+    return layout
   }
 }
 

@@ -68,3 +68,16 @@ export function richTextHeadings(value: unknown): RichTextHeading[] {
   visit(root as LexicalNode)
   return out
 }
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Where a heading's highlighted words (`accent`) stand in its text, as whole words: "our" matches
+ * in "under our roof", never inside "Your" or "ours". The first such place, or -1 when the words
+ * are not in the text as whole words. Letters and digits of any script count as word characters.
+ */
+export function accentAt(text: string, accent: string | null | undefined): number {
+  if (!accent) return -1
+  const match = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(accent)}(?![\\p{L}\\p{N}])`, 'u').exec(text)
+  return match ? match.index : -1
+}

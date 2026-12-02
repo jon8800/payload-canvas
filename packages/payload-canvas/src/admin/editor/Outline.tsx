@@ -13,7 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
-import { describeMotion, findLocation, getBlockDefinition, slotNames, walkBlocks } from '../../core'
+import { describeMotion, findLocation, getBlockDefinition, orderedSlots, slotNames, walkBlocks } from '../../core'
 import type { Block, Layout } from '../../core/types'
 import { ancestors, renameBlock, storesBuilderData, toggleHidden } from './actions'
 import { countText } from './counts'
@@ -60,8 +60,8 @@ function visibleRows(runtime: Runtime, layout: Layout, collapsed: ReadonlySet<st
       const itemName = itemLabel ? `${itemLabel} ${i + 1}` : null
       out.push({ block, depth, container, open, childCount: children.length, text, itemName })
       if (!open) return
-      // Slot by slot, in the order `childrenOf` counts them, so each slot numbers its own items.
-      for (const [slot, list] of Object.entries(block.slots ?? {})) visit(list, depth + 1, preview, definition?.slots?.[slot]?.itemLabel)
+      // Slot by slot, in the definition's order (not the stored key order), so each slot numbers its own items.
+      for (const [slot, list] of orderedSlots(block, definition)) visit(list, depth + 1, preview, definition?.slots?.[slot]?.itemLabel)
     })
   }
   visit(layout.blocks, 0, '')

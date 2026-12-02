@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { defaultBlocks } from '../blocks'
 import { RenderLayout } from '../react'
-import { headingId, lexicalText, richTextHeadings } from './headings'
+import { accentAt, headingId, lexicalText, richTextHeadings } from './headings'
 import type { Layout } from './types'
 
 const text = (value: string) => ({ type: 'text', text: value, format: 0, version: 1 })
@@ -52,5 +52,19 @@ describe('heading ids', () => {
     assert.equal(html.match(/<h2 id="our-prices">Our prices<\/h2>/g)?.length, 2)
     assert.equal(html.match(/<h2 id="our-prices-2">/g)?.length, 2)
     assert.equal(html.match(/<h3 id="uber-uns-cafe">/g)?.length, 2)
+  })
+})
+
+describe('accentAt', () => {
+  it('finds the highlighted words only as whole words', () => {
+    assert.equal(accentAt('Your home, our roof', 'our'), 11)
+    assert.equal(accentAt('Yours and ours', 'our'), -1)
+    assert.equal(accentAt('We make and run.', 'make and run.'), 3)
+    assert.equal(accentAt('Remake it', 'make'), -1)
+    assert.equal(accentAt("Bear's way", 'Bear'), 0)
+    assert.equal(accentAt('Café au lait', 'Caf'), -1)
+    assert.equal(accentAt('Price (USD) here', '(USD)'), 6)
+    assert.equal(accentAt('anything', ''), -1)
+    assert.equal(accentAt('anything', undefined), -1)
   })
 })
