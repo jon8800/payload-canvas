@@ -132,6 +132,14 @@ const PATHS = {
       <path d="M2 12.25h11M11.25 10.75l1.75 1.5-1.75 1.5" />
     </>
   ),
+  // A tall track with a pinned box and a scroll arrow beside it.
+  runway: (
+    <>
+      <rect x="2" y="1.5" width="8" height="13" rx="1" opacity={0.45} />
+      <rect x="3.5" y="4" width="5" height="4" rx="0.75" />
+      <path d="M13 3v10M11.5 11.5 13 13l1.5-1.5" />
+    </>
+  ),
   // Back and forward between two documents.
   adjacentLinks: (
     <>

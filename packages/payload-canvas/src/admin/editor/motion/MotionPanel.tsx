@@ -5,7 +5,7 @@
 // kind), so undo, multiplayer and the AI see the same data. A slider drag is one undo step.
 
 import { CheckboxInput } from '@payloadcms/ui'
-import { memo, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useState, type ChangeEvent, type ReactNode } from 'react'
 
 import {
   DEFAULT_STAGGER,
@@ -14,10 +14,14 @@ import {
   getBlockDefinition,
   MOTION_EASING_INFO,
   MOTION_PRESET_INFO,
+  DEFAULT_PROGRESS_NAME,
+  PROGRESS_CURVE_INFO,
+  PROGRESS_NAME,
   type BlockMotion,
   type MotionKind,
   type MotionPatch,
 } from '../../../core'
+import { RUNWAY_BLOCK } from '../../../blocks/builtins/runway'
 import { Icon } from '../icons'
 import { useRuntime } from '../runtime'
 import { ChevronIcon, ResetIcon } from '../styles/icons'
@@ -25,7 +29,7 @@ import { stopEditorKeys } from '../styles/popover'
 import { Select, type SelectOption } from '../ui/Select'
 import { Slider } from '../ui/Slider'
 import { clamp, enterValues, fromPercent, hoverValue, loopValues, pressScale, scrollValue, toPercent, usesDistance, withPreset, withValue } from './model'
-import { previewMotion } from './play'
+import { previewMotion, scrubProgress } from './play'
 import '../styles/styles.scss'
 import './motion.scss'
 
@@ -35,6 +39,8 @@ const OPTIONS = {
   hover: presetOptions('hover'),
   scroll: presetOptions('scroll'),
   loop: presetOptions('loop'),
+  progress: presetOptions('progress'),
+  curve: PROGRESS_CURVE_INFO.map(({ value, label }) => ({ value, label })),
   easing: MOTION_EASING_INFO.map(({ value, label }) => ({ value, label })),
 }
 
@@ -432,6 +438,95 @@ function LoopSection({ loop, edit }: { loop: BlockMotion['loop']; edit: Edit }) 
   )
 }
 
+/** The custom property name, committed on Enter and on blur when it is valid. */
+function NameInput({ value, onChange }: { value: string | undefined; onChange: (name: string | undefined) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? value ?? ''
+  const bad = draft !== null && draft.trim() !== '' && !PROGRESS_NAME.test(draft.trim())
+  const commit = () => {
+    if (draft === null) return
+    const name = draft.trim()
+    setDraft(null)
+    if (name === '' || name === DEFAULT_PROGRESS_NAME) onChange(undefined)
+    else if (PROGRESS_NAME.test(name)) onChange(name)
+  }
+  return (
+    <input
+      className="builder-styles__input"
+      value={text}
+      placeholder={DEFAULT_PROGRESS_NAME}
+      aria-label="Custom property"
+      aria-invalid={bad || undefined}
+      data-tooltip={bad ? 'Two dashes, then lower-case letters, digits and "-"' : undefined}
+      spellCheck={false}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+        if (e.key === 'Escape') setDraft(null)
+      }}
+    />
+  )
+}
+
+/**
+ * Scroll progress: the range, the custom property, the curve, the start and end, and a slider
+ * that shows the canvas at any point of the progress (not stored). A sticky runway has a progress
+ * of its own while nothing is set here.
+ */
+function ProgressSection({ blockId, progress, runway, edit }: { blockId: string; progress: BlockMotion['progress']; runway: boolean; edit: Edit }) {
+  const runtime = useRuntime()
+  const [at, setAt] = useState<number | null>(null)
+  // Leaving the block hands the value back to the scroll.
+  useEffect(() => () => scrubProgress(runtime, blockId, null), [runtime, blockId])
+  const reset = (key: string) => () => edit.value('progress', key, undefined)
+  const scrub = (value: number) => {
+    setAt(value)
+    scrubProgress(runtime, blockId, value / 100)
+  }
+  const active = Boolean(progress) || runway
+  return (
+    <Section title="Scroll progress" set={Boolean(progress)} removeLabel="Remove the scroll progress" onRemove={() => edit.remove(['progress'])} startOpen={runway}>
+      <PresetRow label="Range" name="Scroll progress range" preset={progress?.preset} options={OPTIONS.progress} onChange={(p) => edit.preset('progress', p)} />
+      <Note>
+        {progress
+          ? describePreset('progress', progress.preset)
+          : runway
+            ? `This runway writes ${DEFAULT_PROGRESS_NAME} (0 to 1) while it is pinned. Pick a range to change it.`
+            : 'Writes a number from 0 to 1 to a CSS custom property while the page scrolls. Classes inside use it, for example scale-[calc(0.8+var(--scroll-progress,0)*0.2)].'}
+      </Note>
+      {progress && (
+        <>
+          <Row label="Property" isSet={progress.name !== undefined} onReset={reset('name')}>
+            <NameInput value={progress.name} onChange={(name) => edit.value('progress', 'name', name)} />
+          </Row>
+          <Row label="Curve" isSet={progress.curve !== undefined} onReset={reset('curve')}>
+            <Select size="compact" value={progress.curve ?? 'linear'} options={OPTIONS.curve} onValueChange={(value) => edit.value('progress', 'curve', value && value !== 'linear' ? value : undefined)} aria-label="Curve" />
+          </Row>
+          <NumberRow label="Start" value={progress.start ?? 0} min={-1000} max={1000} step={20} unit="px" isSet={progress.start !== undefined} onChange={(n) => edit.value('progress', 'start', n === 0 ? undefined : n)} onReset={reset('start')} />
+          <NumberRow label="End" value={progress.end ?? 0} min={-1000} max={1000} step={20} unit="px" isSet={progress.end !== undefined} onChange={(n) => edit.value('progress', 'end', n === 0 ? undefined : n)} onReset={reset('end')} />
+        </>
+      )}
+      {active && (
+        <>
+          <Row label="Preview at" isSet={at !== null} onReset={() => {
+            setAt(null)
+            scrubProgress(runtime, blockId, null)
+          }}>
+            <div className="builder-styles__slider">
+              <Slider value={at ?? 0} min={0} max={100} step={1} muted={at === null} aria-label="Preview the progress at" onValueChange={scrub} />
+              <span className="builder-styles__slider-value builder-motion__value" data-source={at === null ? 'none' : 'set'}>
+                {at ?? 0}%
+              </span>
+            </div>
+          </Row>
+          <Note>Drag to see the canvas at that point. Not saved. Play animations under the canvas follows the real scroll.</Note>
+        </>
+      )}
+    </Section>
+  )
+}
+
 // ---------------------------------------------------------------------------
 // The tab
 // ---------------------------------------------------------------------------
@@ -470,6 +565,7 @@ export const MotionPanel = memo(function MotionPanel({ blockId, blockType, motio
       <HoverSection blockId={blockId} hover={motion?.hover} press={motion?.press} edit={edit} />
       <ScrollSection scroll={motion?.scroll} edit={edit} />
       <LoopSection loop={motion?.loop} edit={edit} />
+      <ProgressSection blockId={blockId} progress={motion?.progress} runway={blockType === RUNWAY_BLOCK} edit={edit} />
       <p className="builder-motion__foot">The canvas shows blocks at rest. Use Preview, or turn on Play animations under the canvas.</p>
     </div>
   )

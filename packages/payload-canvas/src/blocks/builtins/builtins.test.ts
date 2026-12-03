@@ -74,10 +74,10 @@ describe('builtinBlocks', () => {
   })
 
   it('every block has its own editor icon, a category and a description', () => {
-    const glyphs = new Set(['icon', 'disclosure', 'accordion', 'popup', 'tabs', 'tab', 'carousel', 'marquee', 'tableOfContents', 'filter', 'adjacentLinks', 'embed'])
+    const glyphs = new Set(['icon', 'disclosure', 'accordion', 'popup', 'tabs', 'tab', 'carousel', 'marquee', 'tableOfContents', 'filter', 'adjacentLinks', 'embed', 'runway'])
     for (const def of builtinBlocks({ icons: ICONS, embed: {} })) {
       assert.ok(def.icon && glyphs.has(def.icon), `${def.type} icon "${def.icon}"`)
-      assert.ok(['Content', 'Media', 'Interactive', 'Dynamic'].includes(def.category ?? ''), `${def.type} category`)
+      assert.ok(['Content', 'Media', 'Interactive', 'Dynamic', 'Layout'].includes(def.category ?? ''), `${def.type} category`)
     }
     for (const type of ['popup', 'tabs', 'tab', 'marquee', 'adjacentLinks']) {
       const def = builtinBlocks().find((b) => b.type === type)

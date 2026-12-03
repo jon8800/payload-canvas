@@ -70,8 +70,8 @@ describe('style clipboard', () => {
   it('replaces the animations: copied kinds set, the others removed', () => {
     const ops = setStylesOps(layout, blocks, ['s', 'h'], { className: 'flex gap-4 md:flex-row', motion: { hover: { preset: 'grow' } } })
     assert.deepEqual(ops, [
-      { type: 'update', id: 's', motion: { enter: null, hover: { preset: 'grow' }, press: null, scroll: null, loop: null } },
-      { type: 'update', id: 'h', className: 'flex gap-4 md:flex-row', motion: { enter: null, hover: { preset: 'grow' }, press: null, scroll: null, loop: null } },
+      { type: 'update', id: 's', motion: { enter: null, hover: { preset: 'grow' }, press: null, scroll: null, loop: null, progress: null } },
+      { type: 'update', id: 'h', className: 'flex gap-4 md:flex-row', motion: { enter: null, hover: { preset: 'grow' }, press: null, scroll: null, loop: null, progress: null } },
     ])
   })
 

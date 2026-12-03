@@ -736,6 +736,9 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
           return
         case 'motionPreview':
           motion.preview(message.id)
+          break
+        case 'motionScrub':
+          motion.scrub(message.id, message.progress)
       }
     }
     const isEditing = (target: EventTarget | null) =>

@@ -60,6 +60,7 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
 12. [Styling](#styling)
    - [Editable classes](#editable-classes)
 13. [Animations](#animations)
+   - [Scroll progress and the sticky runway](#scroll-progress-and-the-sticky-runway)
 14. [Theme](#theme)
 15. [Templates and binding](#templates-and-binding)
 16. [References and Used in](#references-and-used-in)
@@ -1349,7 +1350,7 @@ Limits:
 
 ### Built-in blocks
 
-Some blocks most sites need come with the plugin, but they are off until you add them: `icon`, `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next) and `embed` (custom HTML). (The live saved section block, `sectionRef`, is not one of them: the plugin adds it, see [Live saved sections](#live-saved-sections-sectionref).) Add the definitions next to `defaultBlocks()`, and the components next to yours:
+Some blocks most sites need come with the plugin, but they are off until you add them: `icon`, `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next), `embed` (custom HTML) and `stickyRunway` (a pinned runway, see [Scroll progress and the sticky runway](#scroll-progress-and-the-sticky-runway)). (The live saved section block, `sectionRef`, is not one of them: the plugin adds it, see [Live saved sections](#live-saved-sections-sectionref).) Add the definitions next to `defaultBlocks()`, and the components next to yours:
 
 ```ts
 // src/builder.ts
@@ -2446,7 +2447,7 @@ Editors and the AI can add motion to any block without code: an entrance when th
 
 ### In the editor
 
-- Select a block and open the **Motion** tab in the inspector (next to Content and Styles). It has four sections: **Entrance**, **Hover and press**, **Scroll** and **Loop**. Pick a preset, then adjust its settings.
+- Select a block and open the **Motion** tab in the inspector (next to Content and Styles). It has five sections: **Entrance**, **Hover and press**, **Scroll**, **Loop** and **Scroll progress**. Pick a preset, then adjust its settings.
 - **Preview** plays the block's animation once on the canvas. Picking a preset also plays it.
 - The canvas shows every block at rest, so it never moves while you edit. **Play animations** (the icon button in the status bar under the canvas) plays the page as visitors see it: entrances on scroll, hover, parallax and loops.
 - Layers marks animated blocks with a small icon. Its tooltip names the animations.
@@ -2477,6 +2478,7 @@ A block stores its animations in `motion`. Every kind is optional. Times are mil
 | `press` | `shrink` | `scale` (0.97) |
 | `scroll` | `parallax`, `fade`, `zoom`, `recede` | `distance` (parallax, 60; negative moves with the scroll), `scale` (zoom start or recede end, 0.9) |
 | `loop` | `float`, `pulse` | `duration` (3000 float, 1500 pulse), `distance` (float, 8), `scale` (pulse, 1.04) |
+| `progress` | `contain`, `cover`, `enter`, `exit` (the range) | `name` (`--scroll-progress`), `start` and `end` px (0), `curve` (`linear`, `ease-in`, `ease-out`, `ease-in-out`). See [Scroll progress](#scroll-progress-and-the-sticky-runway). |
 
 - **Stagger.** `enter.stagger` is the gap in milliseconds between children. The block itself stays still, and its direct child blocks play the entrance one after another. Use it on grids and lists of cards, and on Collection lists. A child's own entrance does not play there (its hover, press, scroll and loop do).
 - **Stacked cards.** `scroll.recede` shrinks a card to `scale` and dims it to 70 % brightness while the next card scrolls over it. Give each card `sticky top-…` (and `origin-top` to shrink toward the top), and put `recede` on every card but the last. The effect follows the next sibling element from the window's bottom edge to its top edge, so `position: sticky` on the card does not stop it. A card with no next sibling does not recede.
@@ -2496,6 +2498,64 @@ A block stores its animations in `motion`. Every kind is optional. Times are mil
 - **Entrances on scroll: no flash, and nothing hidden without JavaScript.** The style hides these blocks until the runtime takes them over, only under `@media (scripting: enabled) and (prefers-reduced-motion: no-preference)`. Visitors and crawlers without JavaScript see every block. The hiding is a 1.2-second CSS animation, so if the runtime never starts (a script error), the blocks show after 1.2 seconds.
 - **Keep the largest element still.** Do not put an entrance on the page's main title or hero image: it is the page's Largest Contentful Paint. Animate the text and buttons around it. The starter's hero sections do this.
 - **Reduced motion.** When the visitor's system asks for less motion (`prefers-reduced-motion: reduce`), nothing is hidden and blocks in the window at load show at once. Blocks further down fade in briefly as they scroll into view. Hover, press, parallax, zoom, recede and loops do not run. The scroll fade stays.
+
+### Scroll progress and the sticky runway
+
+A section that pins while the page scrolls past it (a picture that grows to full screen, a deck of cards, a row that moves sideways) needs two things: a tall box with a sticky part, and a number that says how far the scroll has come. The plugin has both (0.6.20). The look stays in classes.
+
+**Scroll progress** (`motion.progress`) writes a number from 0 to 1 to a CSS custom property on the block while the page scrolls through a range. The block's children inherit it. Classes use it with a fallback:
+
+```json
+{ "type": "stack", "motion": { "progress": { "preset": "cover", "name": "--reveal", "curve": "ease-out" } },
+  "slots": { "children": [{ "type": "image", "className": "scale-[calc(0.8+var(--reveal,0)*0.2)] opacity-[var(--reveal,1)]" }] } }
+```
+
+| Range (`preset`) | 0 when | 1 when |
+| --- | --- | --- |
+| `contain` | the block's top reaches the window's top | the block's bottom reaches the window's bottom (a block shorter than the window: while all of it is in view) |
+| `cover` | the block's top reaches the window's bottom | the block's bottom reaches the window's top |
+| `enter` | the block's top reaches the window's bottom | all of the block is in view |
+| `exit` | the block's top reaches the window's top | all of the block has left |
+
+- `start` and `end` move the start and the end by pixels of scroll (positive: later). `curve` bends the value: `ease-in-out` is slow at both ends.
+- `name` is the custom property (default `--scroll-progress`). Give a progress block inside another one its own name, or it hides the outer value from its children.
+- Before the runtime starts, and without JavaScript, the property is not set: write a fallback (`var(--scroll-progress,0)`). Tailwind adds the spaces around `-` and `+` inside `calc()` in arbitrary values, so `calc(1-var(--scroll-progress,0)*2)` works.
+- **Reduced motion:** the value is 1, the readable end state, and nothing listens to the scroll.
+- **Cost:** one `requestAnimationFrame` loop for all progress blocks of the page, and only while the page scrolls or resizes. A frame reads one rect per block near the window (an `IntersectionObserver` turns blocks half a window away on and off), first all reads, then all writes, and writes a value only when it changed. On a test page in Edge one block's read and write took about 2.6 µs.
+
+**The sticky runway** (`stickyRunway`, a built-in block: `builtinBlocks({ include: ['stickyRunway'] })`, component in `builtinComponents()`) is the tall box. Its `children` slot sticks to the top of the window and is one window high, so its content stays on screen while the page scrolls the rest of the runway. It always reports its progress: `contain` on `--scroll-progress`, or the block's own `motion.progress`.
+
+- **Runway length** (`length`: `150vh` to `500vh`, default `200vh`): how long the content stays pinned. A class on the block (`h-[340vh]`) sets any other height.
+- **Sticky top** (`top`, for example `4rem` under a fixed header). The pinned part is the window height less the top.
+- Style the pinned part with its part classes (**Style target** → **Pinned content**, `partClassName.children`), for example `flex items-center justify-center bg-muted`. The plugin's own defaults use `:where()`, so classes win.
+- On the site it starts the motion runtime itself, so a page with a runway and no other animation still gets its progress.
+- **Reduced motion:** the runway is as tall as its content and nothing is pinned. The progress is 1.
+
+**In the editor.** The Motion tab's **Scroll progress** section sets the range, the property name, the curve, the start and the end. **Preview at** is a slider that shows the canvas at any point of the progress (it writes the value on the canvas only; nothing is saved). The canvas shows blocks at rest, so without a preview the fallbacks apply. **Play animations** under the canvas follows the real scroll of the canvas, pinned runways included.
+
+#### Example: a film that grows to full screen
+
+Bear's `Scale` move (a film that grows from a card to full screen, with a title that rises away and a caption that comes in at the end) is a runway with three blocks in it. The starter app has it as the ready-made section **Film to full screen** (`apps/starter/src/data/sections/scaleFilm.ts`, category Scroll).
+
+```json
+{
+  "type": "stickyRunway",
+  "props": { "length": "300vh" },
+  "partClassName": { "children": "bg-muted" },
+  "slots": { "children": [
+    { "type": "stack", "className": "absolute inset-x-0 top-0 z-10 pt-20 opacity-[calc(1-var(--scroll-progress,0)*2)] translate-y-[calc(var(--scroll-progress,0)*-12vh)]",
+      "slots": { "children": [{ "type": "heading", "props": { "text": "Made in our studio", "level": "2" } }] } },
+    { "type": "video", "props": { "source": "upload", "video": 12, "poster": 13, "autoplay": true, "muted": true, "loop": true, "decorative": true },
+      "className": "absolute inset-0 size-full object-cover [clip-path:inset(calc((1-var(--scroll-progress,0))*34svh)_calc((1-var(--scroll-progress,0))*12vw)_calc((1-var(--scroll-progress,0))*6svh)_round_calc((1-var(--scroll-progress,0))*24px))]" },
+    { "type": "stack", "className": "absolute bottom-6 left-6 z-10 rounded-2xl bg-background/90 p-6 opacity-[calc((var(--scroll-progress,0)-0.85)*6.67)]",
+      "slots": { "children": [{ "type": "video", "props": { "playback": "dialog", "video": 14, "playLabel": "Watch with sound" } }] } }
+  ] }
+}
+```
+
+- The film fills the pinned part and is clipped to a card. The inset and the corner radius shrink to 0 as the progress grows, so the film never rescales or reflows.
+- The title fades and rises in the first half (`1 - p * 2`). The caption fades in over the last 15 % (`(p - 0.85) * 6.67`; opacity clamps itself to 0 and 1).
+- The other moves follow the same pattern: a deck of cards is a runway whose cards `translate-y` by `calc((1-var(--scroll-progress,0))*100%)` with `start` offsets per card (give each card its own progress `name`), a sideways rail is a runway whose row moves by `translate-x-[calc(var(--scroll-progress,0)*-60%)]`, and a split that holds one half still is a runway around that half.
 
 ### Custom components and renderers
 

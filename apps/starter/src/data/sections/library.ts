@@ -17,6 +17,7 @@ import { header } from './header'
 import { hero } from './hero'
 import { imageText } from './imageText'
 import { postList } from './posts'
+import { scaleFilm } from './scaleFilm'
 import { testimonials } from './testimonials'
 import { work } from './work'
 
@@ -181,6 +182,23 @@ export const sectionLibrary: SectionDefinition[] = [
           image: { id: NO_ID, alt: 'A dashboard on a laptop screen' },
           action: toServices,
           imageRight: true,
+        }),
+      ),
+    ],
+  },
+  {
+    id: 'scale-film',
+    label: 'Film to full screen',
+    description: 'A picture or film that grows from a card to full screen while the page scrolls. Built from a sticky runway and its scroll progress.',
+    category: 'Scroll',
+    blocks: [
+      withoutMedia(
+        scaleFilm.create({
+          title: 'Made in our studio, shown at full size',
+          caption: 'Every frame is planned with the team that uses it.',
+          action: toContact,
+          imageId: NO_ID,
+          alt: 'The team at work in the studio',
         }),
       ),
     ],

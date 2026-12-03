@@ -12,6 +12,7 @@ import { filterLinkBlock } from './filterLink'
 import { iconBlock } from './icon'
 import { marqueeBlock } from './marquee'
 import { popupBlock } from './popup'
+import { runwayBlock } from './runway'
 import { tableOfContentsBlock } from './tableOfContents'
 import { tabBlock, tabsBlock } from './tabs'
 
@@ -28,6 +29,7 @@ export const BUILTIN_TYPES = [
   'filterLink',
   'adjacentLinks',
   'embed',
+  'stickyRunway',
 ] as const
 
 export type BuiltinType = (typeof BUILTIN_TYPES)[number]
@@ -77,6 +79,7 @@ export function builtinBlocks(options: BuiltinBlocksOptions = {}): BlockDefiniti
     filterLink: () => [filterLinkBlock()],
     adjacentLinks: () => [adjacentLinksBlock()],
     embed: () => [embedBlock(options.embed)],
+    stickyRunway: () => [runwayBlock()],
   }
   return BUILTIN_TYPES.filter((type) => include.has(type)).flatMap((type) => make[type]())
 }
@@ -90,6 +93,7 @@ export { faqItems, faqJsonLd, type FaqItem } from './faq'
 export { ICON_BLOCK, iconBlock } from './icon'
 export { MARQUEE_BLOCK, MARQUEE_CSS, MARQUEE_SECONDS, marqueeBlock } from './marquee'
 export { POPUP_BLOCK, POPUP_CLASS_MAP, POPUP_LABELS, popupBlock } from './popup'
+export { RUNWAY_BLOCK, RUNWAY_CSS, RUNWAY_LENGTHS, RUNWAY_TOP, runwayBlock } from './runway'
 export { SECTION_REF_BLOCK, SECTION_REF_MISSING, SECTION_REF_SLOT, SECTION_REF_VALUES, sectionDetachOps, sectionRefBlock, sectionRefBlocks, sectionRefId } from './sectionRef'
 export { TABLE_OF_CONTENTS_BLOCK, TABLE_OF_CONTENTS_LABELS, tableOfContentsBlock } from './tableOfContents'
 export { TAB_BLOCK, tabBlock, TABS_BLOCK, TABS_CLASS_MAP, TABS_LABELS, tabsBlock } from './tabs'

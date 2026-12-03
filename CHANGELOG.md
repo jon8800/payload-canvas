@@ -4,6 +4,16 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.20] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.20`.
+
+### Added
+
+- **Scroll progress.** A new motion kind, `motion.progress`, writes a number from 0 to 1 to a CSS custom property on the block (default `--scroll-progress`) while the page scrolls through a range: `contain`, `cover`, `enter` or `exit`. `start` and `end` move the range by pixels; `curve` bends the value. The block and its children use it in classes, for example `scale-[calc(0.8+var(--scroll-progress,0)*0.2)]`. One `requestAnimationFrame` loop serves every progress block of the page and runs only while the page scrolls; a frame reads one rect per block near the window. Reduced motion: the value is 1. New exports from `payload-canvas/core`: `progressAt`, `progressBounds`, `PROGRESS_RANGES`, `PROGRESS_CURVES`, `PROGRESS_CURVE_INFO`, `DEFAULT_PROGRESS_NAME`, `PROGRESS_NAME`.
+- **The sticky runway**, a built-in block (`stickyRunway`): a tall block (`length`, 150vh to 500vh) whose `children` part sticks at `top` and is one window high. It reports its progress while pinned on `--scroll-progress`, and starts the motion runtime itself on the site. Reduced motion: nothing is pinned. The block's AI notes and the README show how to build a film that grows to full screen from it; the starter app has that as the section **Film to full screen**.
+- **The Motion tab has a Scroll progress section**, with **Preview at**: a slider that shows the canvas at any point of the progress (a new `motionScrub` canvas message; nothing is saved).
+
 ## [0.6.19] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.19`.

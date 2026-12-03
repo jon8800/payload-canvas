@@ -278,6 +278,12 @@ export type AdminToCanvas =
    * Preview button and after a preset is picked. A block not rendered yet plays once it renders.
    */
   | { type: 'motionPreview'; id: string }
+  /**
+   * Shows the block at one point of its scroll progress (`motion.progress`, or a sticky runway's
+   * own): the canvas writes `progress` (0 to 1) to the block's progress property. `null` hands the
+   * value back to the scroll (or removes it while animations do not play). Not stored.
+   */
+  | { type: 'motionScrub'; id: string; progress: number | null }
 
 /** Smooth drag mode: what the canvas needs when a drag starts. */
 export type CanvasDragStart = {

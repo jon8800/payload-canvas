@@ -9,6 +9,8 @@
 // - Scroll: an animation tied to the scroll position with Motion's `scroll` (a native ViewTimeline
 //   where the browser has one).
 // - Loops: an endless animation that pauses while the block is out of view (`inView`).
+// - Progress: a number from 0 to 1 in a CSS custom property, written by one shared frame loop
+//   (`./progress`). Classes use it; the runtime animates nothing itself.
 //
 // Properties: entrances, hover and press animate `opacity`, `transform`, `filter` and `clip-path`;
 // scroll and loop effects use the separate `translate`, `scale` and `opacity` properties (and
@@ -37,6 +39,7 @@ import {
   type EnterTiming,
 } from '../../core'
 
+import { createProgressLoop, type ProgressLoop } from './progress'
 import { ENTER_ANIMATION_PREFIX, HIDE_ANIMATION } from './style'
 
 type Controls = ReturnType<typeof animate>
@@ -222,11 +225,18 @@ class MotionController {
   readonly entering = new WeakSet<HTMLElement>()
   private observer: MutationObserver | null = null
   private scheduled = false
+  private progressLoop: ProgressLoop | null = null
 
   constructor(doc: Document, reduced: boolean) {
     this.doc = doc
     this.win = doc.defaultView ?? window
     this.reduced = reduced
+  }
+
+  /** The shared loop of every progress block, made on first use. */
+  private get progress(): ProgressLoop {
+    this.progressLoop ??= createProgressLoop(this.win, this.reduced)
+    return this.progressLoop
   }
 
   start(): void {
@@ -240,6 +250,8 @@ class MotionController {
     this.observer = null
     for (const entry of this.entries.values()) this.teardown(entry)
     this.entries.clear()
+    this.progressLoop?.stop()
+    this.progressLoop = null
     for (const el of this.doc.querySelectorAll(`[${MOTION_READY_ATTR}]`)) el.removeAttribute(MOTION_READY_ATTR)
   }
 
@@ -289,6 +301,7 @@ class MotionController {
     if (motion.hover || motion.press) this.setupInteraction(entry)
     if (motion.scroll) this.setupScroll(entry)
     if (motion.loop) this.setupLoop(entry)
+    if (motion.progress) entry.stops.push(this.progress.add(entry.el, motion.progress))
   }
 
   private teardown(entry: Entry): void {

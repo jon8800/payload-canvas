@@ -30,6 +30,10 @@ export const HOVER_PRESETS = ['lift', 'grow', 'tilt'] as const
 export const PRESS_PRESETS = ['shrink'] as const
 export const SCROLL_PRESETS = ['parallax', 'fade', 'zoom', 'recede'] as const
 export const LOOP_PRESETS = ['float', 'pulse'] as const
+/** The part of the page scroll a progress value follows (the `progress` kind's preset). */
+export const PROGRESS_RANGES = ['contain', 'cover', 'enter', 'exit'] as const
+/** How a progress value bends between 0 and 1. */
+export const PROGRESS_CURVES = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const
 export const MOTION_EASINGS = ['ease-out', 'ease-in-out', 'linear', 'spring', 'bouncy'] as const
 export const ENTER_TRIGGERS = ['view', 'load'] as const
 
@@ -38,6 +42,8 @@ export type HoverPreset = (typeof HOVER_PRESETS)[number]
 export type PressPreset = (typeof PRESS_PRESETS)[number]
 export type ScrollPreset = (typeof SCROLL_PRESETS)[number]
 export type LoopPreset = (typeof LOOP_PRESETS)[number]
+export type ProgressRange = (typeof PROGRESS_RANGES)[number]
+export type ProgressCurve = (typeof PROGRESS_CURVES)[number]
 export type MotionEasing = (typeof MOTION_EASINGS)[number]
 export type EnterTrigger = (typeof ENTER_TRIGGERS)[number]
 
@@ -106,16 +112,39 @@ export type LoopMotion = {
   scale?: number
 }
 
+/**
+ * A scroll progress value: the runtime writes a number from 0 to 1 to a CSS custom property on the
+ * block while the page scrolls through `preset` (the range). The block's children inherit it, and
+ * classes use it: `scale-[calc(0.8+var(--scroll-progress,0)*0.2)]`. No animation of its own.
+ */
+export type ProgressMotion = {
+  /**
+   * The range. "contain" (a pinned runway): from the block's top at the window's top to its bottom
+   * at the window's bottom. "cover": from its top at the window's bottom to its bottom at the
+   * window's top. "enter": while it comes in at the bottom. "exit": while it leaves at the top.
+   */
+  preset: ProgressRange
+  /** The custom property. Default "--scroll-progress". */
+  name?: string
+  /** Pixels of scroll the start moves later (negative: earlier). Default 0. */
+  start?: number
+  /** Pixels of scroll the end moves later (negative: earlier). Default 0. */
+  end?: number
+  /** Default "linear". */
+  curve?: ProgressCurve
+}
+
 export type BlockMotion = {
   enter?: EnterMotion
   hover?: HoverMotion
   press?: PressMotion
   scroll?: ScrollMotion
   loop?: LoopMotion
+  progress?: ProgressMotion
 }
 
 export type MotionKind = keyof BlockMotion
-export const MOTION_KINDS: readonly MotionKind[] = ['enter', 'hover', 'press', 'scroll', 'loop']
+export const MOTION_KINDS: readonly MotionKind[] = ['enter', 'hover', 'press', 'scroll', 'loop', 'progress']
 
 /**
  * `update.motion`: each kind listed replaces that kind; `null` removes it. Kinds left out stay.
@@ -128,14 +157,22 @@ export type MotionPatch = { [K in MotionKind]?: BlockMotion[K] | null }
 // ---------------------------------------------------------------------------
 
 type Range = { min: number; max: number }
-type NumberKey = 'duration' | 'delay' | 'distance' | 'amount' | 'offset' | 'stagger' | 'scale' | 'angle'
+type NumberKey = 'duration' | 'delay' | 'distance' | 'amount' | 'offset' | 'stagger' | 'scale' | 'angle' | 'start' | 'end'
+type WordKey = 'easing' | 'trigger' | 'curve'
+
+/** A custom property name: two dashes, then lower-case letters, digits and "-". */
+export const PROGRESS_NAME = /^--[a-z][a-z0-9-]*$/
+/** The custom property a progress value goes to when the block names none. */
+export const DEFAULT_PROGRESS_NAME = '--scroll-progress'
 
 type KindSpec = {
   presets: readonly string[]
   numbers: Partial<Record<NumberKey, Range>>
   /** Keys with a fixed list of words. */
-  words?: Partial<Record<'easing' | 'trigger', readonly string[]>>
+  words?: Partial<Record<WordKey, readonly string[]>>
   booleans?: readonly 'repeat'[]
+  /** Keys with a text value that must match a pattern. */
+  texts?: Partial<Record<'name', RegExp>>
 }
 
 export const MOTION_SPECS: Record<MotionKind, KindSpec> = {
@@ -156,6 +193,12 @@ export const MOTION_SPECS: Record<MotionKind, KindSpec> = {
   press: { presets: PRESS_PRESETS, numbers: { scale: { min: 0.5, max: 1 } } },
   scroll: { presets: SCROLL_PRESETS, numbers: { distance: { min: -1000, max: 1000 }, scale: { min: 0.1, max: 2 } } },
   loop: { presets: LOOP_PRESETS, numbers: { duration: { min: 300, max: 20000 }, distance: { min: 0, max: 100 }, scale: { min: 0.5, max: 2 } } },
+  progress: {
+    presets: PROGRESS_RANGES,
+    numbers: { start: { min: -5000, max: 5000 }, end: { min: -5000, max: 5000 } },
+    words: { curve: PROGRESS_CURVES },
+    texts: { name: PROGRESS_NAME },
+  },
 }
 
 export const ENTER_DEFAULTS = {
@@ -211,7 +254,21 @@ export const MOTION_PRESET_INFO: Record<MotionKind, MotionPresetInfo[]> = {
     { value: 'float', label: 'Float', description: 'Floats gently up and down.' },
     { value: 'pulse', label: 'Pulse', description: 'Grows and shrinks a little, like breathing.' },
   ],
+  progress: [
+    { value: 'contain', label: 'While pinned', description: 'From its top at the top of the window to its bottom at the bottom. For a tall runway with a sticky part.' },
+    { value: 'cover', label: 'While it crosses the window', description: 'From its top at the bottom of the window to its bottom at the top.' },
+    { value: 'enter', label: 'While it comes in', description: 'From its top at the bottom of the window until all of it is in.' },
+    { value: 'exit', label: 'While it leaves', description: 'From its top at the top of the window until all of it is out.' },
+  ],
 }
+
+/** Labels of the progress curves, in menu order. */
+export const PROGRESS_CURVE_INFO: MotionPresetInfo[] = [
+  { value: 'linear', label: 'Linear', description: 'Even all the way.' },
+  { value: 'ease-in', label: 'Ease in', description: 'Slow at the start.' },
+  { value: 'ease-out', label: 'Ease out', description: 'Slow at the end.' },
+  { value: 'ease-in-out', label: 'Ease in and out', description: 'Slow at both ends.' },
+]
 
 export const MOTION_EASING_INFO: MotionPresetInfo[] = [
   { value: 'ease-out', label: 'Ease out', description: 'Starts fast and settles softly. The default.' },
@@ -251,8 +308,12 @@ function checkKind(kind: MotionKind, value: unknown, problems: MotionProblem[]):
     if (key === 'preset' || raw === undefined) continue
     const path = `${at}.${key}`
     const range = spec.numbers[key as NumberKey]
-    const words = spec.words?.[key as 'easing' | 'trigger']
-    if (range) {
+    const words = spec.words?.[key as WordKey]
+    const pattern = spec.texts?.[key as 'name']
+    if (pattern) {
+      if (typeof raw !== 'string' || !pattern.test(raw)) problems.push({ path, message: `${path} must be a custom property name such as "--scroll-progress"` })
+      else out[key] = raw
+    } else if (range) {
       if (typeof raw !== 'number' || !Number.isFinite(raw)) problems.push({ path, message: `${path} must be a number` })
       else if (raw < range.min || raw > range.max) problems.push({ path, message: `${path} must be from ${range.min} to ${range.max}` })
       else out[key] = raw
@@ -486,6 +547,42 @@ export function loopPlan(loop: LoopMotion, reduced = false): { property: 'transl
   return { property: 'translate', keyframes: ['0px 0px', `0px ${-d}px`], duration }
 }
 
+/** The block's place for a progress value: its top relative to the window's top, and its height. */
+export type ProgressBox = { top: number; height: number }
+
+/**
+ * The block tops (relative to the window's top) where a range starts and ends. The top goes down
+ * as the page scrolls, so `from` is the larger one. "contain" on a block shorter than the window
+ * runs while all of it is in view.
+ */
+export function progressBounds(range: ProgressRange, box: ProgressBox, viewport: number): { from: number; to: number } {
+  const { height } = box
+  if (range === 'cover') return { from: viewport, to: -height }
+  if (range === 'enter') return { from: viewport, to: viewport - height }
+  if (range === 'exit') return { from: 0, to: -height }
+  return { from: Math.max(0, viewport - height), to: Math.min(0, viewport - height) }
+}
+
+const CURVES: Record<ProgressCurve, (t: number) => number> = {
+  linear: (t) => t,
+  'ease-in': (t) => t * t * t,
+  'ease-out': (t) => 1 - (1 - t) ** 3,
+  'ease-in-out': (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
+}
+
+/**
+ * The progress value (0 to 1) of a block at its place `box` in a window `viewport` pixels tall.
+ * Before the range: 0. After it: 1. `start` and `end` move the range by pixels of scroll.
+ */
+export function progressAt(progress: ProgressMotion, box: ProgressBox, viewport: number): number {
+  const bounds = progressBounds(progress.preset, box, viewport)
+  const from = bounds.from - (progress.start ?? 0)
+  const to = bounds.to - (progress.end ?? 0)
+  const span = from - to
+  const linear = span <= 0 ? (box.top <= from ? 1 : 0) : Math.min(1, Math.max(0, (from - box.top) / span))
+  return CURVES[progress.curve ?? 'linear'](linear)
+}
+
 // ---------------------------------------------------------------------------
 // Rendering attributes (RenderLayout and custom renderers)
 // ---------------------------------------------------------------------------
@@ -557,6 +654,7 @@ export function describeMotion(motion: BlockMotion | undefined): string {
   if (motion.press) parts.push(`${presetLabel('press', motion.press.preset)} on press`)
   if (motion.scroll) parts.push(`${presetLabel('scroll', motion.scroll.preset)} while scrolling`)
   if (motion.loop) parts.push(`${presetLabel('loop', motion.loop.preset)} (loop)`)
+  if (motion.progress) parts.push(`Scroll progress ${motion.progress.name ?? DEFAULT_PROGRESS_NAME} ${presetLabel('progress', motion.progress.preset).toLowerCase()}`)
   return parts.join(', ')
 }
 
@@ -612,6 +710,18 @@ export function motionJsonSchema(): Record<string, unknown> {
         distance: numberSchema('scroll', 'distance', 'parallax: pixels it moves against the scroll. Negative moves with it. Default 60.'),
         scale: numberSchema('scroll', 'scale', 'zoom: the scale it starts from. recede: the scale it shrinks to. Default 0.9.'),
       }),
+      progress: kindSchema(
+        'progress',
+        'Writes a number from 0 to 1 to a CSS custom property on the block while the page scrolls through the range (the preset). ' +
+          'The block and its children use it in classes, e.g. "scale-[calc(0.8+var(--scroll-progress,0)*0.2)]" or "opacity-[var(--scroll-progress,1)]". ' +
+          'Always give the variable a fallback. Reduced motion: the value is 1. A stickyRunway block has a "contain" progress of its own.',
+        {
+          name: { type: 'string', pattern: PROGRESS_NAME.source, description: 'The custom property. Default "--scroll-progress". Give nested progress blocks their own names.' },
+          start: numberSchema('progress', 'start', 'Pixels of scroll the start moves later (negative: earlier). Default 0.'),
+          end: numberSchema('progress', 'end', 'Pixels of scroll the end moves later (negative: earlier). Default 0.'),
+          curve: { enum: [...PROGRESS_CURVES], description: 'Default "linear".' },
+        },
+      ),
       loop: kindSchema('loop', 'Plays again and again while in view. Use rarely, on small decorative blocks.', {
         duration: numberSchema('loop', 'duration', 'Milliseconds one way. Default 3000 (float) or 1500 (pulse).'),
         distance: numberSchema('loop', 'distance', 'float: pixels up and down. Default 8.'),

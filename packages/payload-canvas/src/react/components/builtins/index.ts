@@ -15,6 +15,7 @@ import { Embed, type EmbedLabels } from './Embed'
 import { iconComponent, type IconMap } from './Icon'
 import { Marquee } from './Marquee'
 import type { PopupLabels } from './Popup'
+import { Runway } from './Runway'
 import { TableOfContents, type TableOfContentsLabels } from './TableOfContents'
 import type { TabsLabels } from './Tabs'
 
@@ -86,6 +87,7 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     filterLink: FilterLink,
     adjacentLinks: withLabels(AdjacentLinks, labels.adjacentLinks),
     embed: withLabels(Embed, labels.embed),
+    stickyRunway: Runway,
   }
   if (options.icons) {
     components.icon = iconComponent(options.icons)
@@ -104,6 +106,7 @@ export { Embed, type EmbedLabels } from './Embed'
 export { iconComponent, type IconComponent, type IconMap } from './Icon'
 export { Marquee } from './Marquee'
 export type { PopupLabels } from './Popup'
+export { Runway } from './Runway'
 export { SectionRef } from './SectionRef'
 export { TableOfContents, type TableOfContentsLabels } from './TableOfContents'
 export type { TabsLabels } from './Tabs'

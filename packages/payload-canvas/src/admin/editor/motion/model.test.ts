@@ -40,7 +40,7 @@ describe('withValue', () => {
 describe('replaceMotionPatch', () => {
   it('sets the copied kinds and removes the others', () => {
     const patch = replaceMotionPatch({ enter: { preset: 'fade' }, hover: { preset: 'lift' } })
-    assert.deepEqual(patch, { enter: { preset: 'fade' }, hover: { preset: 'lift' }, press: null, scroll: null, loop: null })
+    assert.deepEqual(patch, { enter: { preset: 'fade' }, hover: { preset: 'lift' }, press: null, scroll: null, loop: null, progress: null })
     const before = { enter: { preset: 'zoom-in' as const }, loop: { preset: 'pulse' as const } }
     assert.deepEqual(patchMotion(before, patch), { enter: { preset: 'fade' }, hover: { preset: 'lift' } })
   })

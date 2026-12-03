@@ -1,8 +1,12 @@
 # Design notes: larger ideas from the Bear review (December 2026)
 
 An outside review of the plugin, done against the Bear Marketing site, asked for six larger features
-(section 1 of that review). They are not built. Each note gives the API shape, the effort, the risks
-and what it would let a site delete. Pick one, then write its plan.
+(section 1 of that review). Each note gives the API shape, the effort, the risks and what it would
+let a site delete.
+
+Status (3 December 2026): note 5 and the two controls of note 4 shipped in 0.6.18, note 3 in 0.6.19,
+note 1 in 0.6.20 (as a `progress` motion kind and a `stickyRunway` built-in; see the README). Notes 2
+and the rest of 4 are not built.
 
 Effort: S is a day or less, M is two to four days, L is a week or more.
 

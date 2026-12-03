@@ -38,6 +38,11 @@ export function playMotion(runtime: Runtime): ValueStore<boolean> {
   return store
 }
 
+/** Shows the block at one point of its scroll progress on the canvas (`null`: back to the scroll). */
+export function scrubProgress(runtime: Runtime, id: string, progress: number | null) {
+  runtime.postToCanvas({ type: 'motionScrub', id, progress })
+}
+
 /** Plays the block's animation once on the canvas. */
 export function previewMotion(runtime: Runtime, id: string) {
   runtime.postToCanvas({ type: 'motionPreview', id })
