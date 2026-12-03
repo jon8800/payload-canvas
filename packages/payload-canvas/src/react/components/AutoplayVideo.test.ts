@@ -37,6 +37,16 @@ async function mount(t: TestContext, props: Partial<AutoplayVideoProps>, page: {
   const idleCallbacks = new Map<number, () => void>()
   Object.defineProperty(window, 'requestIdleCallback', { configurable: true, value: (run: () => void) => (idleCallbacks.set(idleCallbacks.size + 1, run), idleCallbacks.size) })
   Object.defineProperty(window, 'cancelIdleCallback', { configurable: true, value: (id: number) => void idleCallbacks.delete(id) })
+  // And when the browser paints a frame.
+  let frameId = 0
+  const frameCallbacks = new Map<number, () => void>()
+  Object.defineProperty(window, 'requestAnimationFrame', { configurable: true, value: (run: () => void) => (frameCallbacks.set(++frameId, run), frameId) })
+  Object.defineProperty(window, 'cancelAnimationFrame', { configurable: true, value: (id: number) => void frameCallbacks.delete(id) })
+  const runFrame = () => {
+    const runs = [...frameCallbacks.values()]
+    frameCallbacks.clear()
+    for (const run of runs) run()
+  }
   Object.defineProperty(window.document, 'readyState', { configurable: true, get: () => (page.loaded === false ? 'interactive' : 'complete') })
   const loadListeners = new Set<() => void>()
   const addEventListener = window.addEventListener.bind(window)
@@ -90,9 +100,14 @@ async function mount(t: TestContext, props: Partial<AutoplayVideoProps>, page: {
     src: () => video().getAttribute('src'),
     plays: () => plays,
     pauses: () => pauses,
-    /** The browser is idle: the idle callbacks run, and so does the next timer tick. */
+    /** The browser paints one frame: the animation frame callbacks run. */
+    frame: () => act(async () => runFrame()),
+    /** Pending idle callbacks. */
+    idleCount: () => idleCallbacks.size,
+    /** The browser paints its next frames and is idle: the frame and idle callbacks run, and so does the next timer tick. */
     idle: () =>
       act(async () => {
+        for (let i = 0; i < 3; i++) runFrame()
         const runs = [...idleCallbacks.values()]
         idleCallbacks.clear()
         for (const run of runs) run()
@@ -139,6 +154,21 @@ describe('AutoplayVideo in the browser', () => {
     await page.idle()
     assert.equal(page.src(), null)
     await page.load()
+    await page.idle()
+    assert.equal(page.src(), '/clip.mp4')
+  })
+
+  it('waits for a painted frame after load: the poster shows before the video downloads', async (t) => {
+    const page = await mount(t, {}, { loaded: false })
+    await page.load()
+    // The load event can come before the first paint: no idle callback yet.
+    assert.equal(page.idleCount(), 0)
+    await page.frame()
+    assert.equal(page.idleCount(), 0)
+    // The second frame runs only after the first one painted.
+    await page.frame()
+    assert.equal(page.idleCount(), 1)
+    assert.equal(page.src(), null)
     await page.idle()
     assert.equal(page.src(), '/clip.mp4')
   })

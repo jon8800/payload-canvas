@@ -22,12 +22,19 @@ export type AutoplayVideoProps = {
 const IDLE_TIMEOUT_MS = 2000
 
 /**
- * Runs `run` once the page has loaded and the browser is idle, so the video's bytes do not compete
- * with the page's own files. With `wait` false it runs on the next tick. Returns a cancel function.
+ * Runs `run` once the page has loaded, painted, and the browser is idle, so the video's bytes do
+ * not compete with the page's own files. With `wait` false it runs on the next tick. Returns a
+ * cancel function.
+ *
+ * The load event can come before the first paint while hydration keeps the main thread busy, and
+ * an idle callback can run before that paint too. The video then starts before the poster shows,
+ * and Lighthouse counts its download in the page's LCP (seen on a home page: video fetch at 679 ms,
+ * first paint at 680 ms, simulated LCP 4.2 s). The second animation frame after load runs only
+ * after the browser has painted a frame.
  */
 function whenPageIsIdle(run: () => void, wait: boolean): () => void {
   let cancelIdle: (() => void) | undefined
-  const idle = () => {
+  const afterIdle = () => {
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
       cancelIdle = () => window.cancelIdleCallback(id)
@@ -36,6 +43,12 @@ function whenPageIsIdle(run: () => void, wait: boolean): () => void {
     // Safari has no idle callback.
     const id = window.setTimeout(run, 200)
     cancelIdle = () => window.clearTimeout(id)
+  }
+  const idle = () => {
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(afterIdle)
+    })
+    cancelIdle = () => window.cancelAnimationFrame(frame)
   }
   if (!wait) {
     const id = window.setTimeout(run, 0)

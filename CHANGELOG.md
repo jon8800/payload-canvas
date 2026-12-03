@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.15] - 2026-12-03
+
+`payload-canvas` only.
+
+### Fixed
+
+- **An autoplaying video downloads its file only after the page has painted.** It waited for the load event and an idle callback. While hydration keeps the main thread busy, both can come before the first paint, so the video download started before the poster showed. Lighthouse then counted the video in the page's Largest Contentful Paint: on one home page the video fetch started at 679 ms, the first paint came at 680 ms, and the simulated LCP was 4.2 s. Now the video also waits for the second animation frame after load, which runs only after the browser has painted a frame.
+
 ## [0.6.14] - 2026-12-02
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.14`.
