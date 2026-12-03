@@ -5,7 +5,7 @@ import { clearAgainAfterResponse } from '../core/clearAgain'
 import type { ArrayField, Field, GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalConfig, TextField } from 'payload'
 
 import { deriveColors } from './colors'
-import { DEFAULT_THEME_SLUG, type ThemeOptions } from './config'
+import { DEFAULT_THEME_SLUG, resolveDarkSelectors, type ThemeOptions } from './config'
 import { forgetThemeVariables } from './server'
 import { VARIABLE_TYPES, variableNameProblem, variableValueProblem, type ThemeVariableType } from './variables'
 
@@ -45,7 +45,7 @@ const fontField = (name: string, label: string, description: string): TextField 
 })
 
 /** The global's fields. Names and types match the starter's earlier `theme-settings` global, so its data keeps working. */
-function themeFields(): Field[] {
+function themeFields(darkSelectors: readonly string[]): Field[] {
   return [
     { name: 'colors', type: 'group', label: 'Colors', fields: COLORS.map(colorField) },
     {
@@ -88,7 +88,7 @@ function themeFields(): Field[] {
         custom: { min: 0, max: 2, step: 0.125, unit: 'rem', fallback: 0.625 },
       },
     },
-    variablesField(),
+    variablesField(darkSelectors),
     // Warns while a rename or a removal would break blocks or classes that use a variable.
     { name: 'variablesWarning', type: 'ui', admin: { components: { Field: VARIABLES_WARNING } } },
     { name: DERIVED_TOKENS_FIELD, type: 'json', admin: { hidden: true } },
@@ -106,7 +106,7 @@ const typeOf = (siblingData: unknown): ThemeVariableType => {
  * Design variables: named colors, sizes and fonts (`bg-brand`, `p-gutter`, `font-display`), with
  * an optional dark-mode value. See `variables.ts`.
  */
-function variablesField(): ArrayField {
+function variablesField(darkSelectors: readonly string[]): ArrayField {
   return {
     name: 'variables',
     type: 'array',
@@ -159,7 +159,7 @@ function variablesField(): ArrayField {
             label: 'Dark mode',
             admin: {
               width: '50%',
-              description: 'Used inside the dark class. Empty: the same value.',
+              description: `Used in dark mode (inside ${darkSelectors.join(', ')}). Empty: the same value.`,
               condition: (_data, siblingData) => typeOf(siblingData) !== 'font',
               components: { Field: VARIABLE_VALUE_FIELD },
             },
@@ -217,6 +217,6 @@ export function themeGlobal(options: ThemeOptions): GlobalConfig {
       beforeChange: [deriveTokens, ...(options.hooks?.beforeChange ?? [])],
       afterChange: [revalidateTheme(options.cacheTag ?? slug), ...(options.hooks?.afterChange ?? [])],
     },
-    fields: themeFields(),
+    fields: themeFields(resolveDarkSelectors(options.darkSelector)),
   }
 }

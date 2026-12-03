@@ -1581,6 +1581,84 @@ export interface Form {
              */
             description?: string | null;
             width?: number | null;
+            /**
+             * Option values, separated by commas.
+             */
+            defaultValue?: string | null;
+            options?:
+              | {
+                  label: string;
+                  value: string;
+                  id?: string | null;
+                }[]
+              | null;
+            required?: boolean | null;
+            /**
+             * Empty: no lower limit (one when required).
+             */
+            minPicks?: number | null;
+            /**
+             * Empty: no upper limit.
+             */
+            maxPicks?: number | null;
+            /**
+             * Accept values that are not options, for example answers your site sets from a chat. Off: only the options count.
+             */
+            allowOther?: boolean | null;
+            labelVisibility?: ('visible' | 'hidden') | null;
+            /**
+             * List: one option per line. Inline: on one line. Buttons: joined buttons. Cards: a box per option.
+             */
+            display?: ('list' | 'inline' | 'buttons' | 'cards') | null;
+            /**
+             * Shown when the field is left empty. Empty: a message that fits the field type, such as "Choose an option."
+             */
+            errorMessage?: string | null;
+            cssClass?: string | null;
+            partClasses?:
+              | {
+                  [k: string]: unknown;
+                }
+              | unknown[]
+              | string
+              | number
+              | boolean
+              | null;
+            /**
+             * Show this field only when other fields of the form have some values. Without rules it always shows.
+             */
+            conditions?: {
+              match?: ('all' | 'any') | null;
+              rules?:
+                | {
+                    /**
+                     * The name of another field of this form.
+                     */
+                    field?: string | null;
+                    operator?: ('equals' | 'notEquals' | 'contains' | 'isEmpty' | 'isNotEmpty') | null;
+                    /**
+                     * For a checkbox: "true" when ticked, "false" when not.
+                     */
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+            };
+            id?: string | null;
+            blockName?: string | null;
+            blockType: 'checkboxes';
+          }
+        | {
+            /**
+             * Lowercase, no spaces. Emails show the answer with {{name}}.
+             */
+            name: string;
+            label?: string | null;
+            /**
+             * Help text under the field, for example what to write or why you ask.
+             */
+            description?: string | null;
+            width?: number | null;
             required?: boolean | null;
             /**
              * File types or endings, separated by commas, for example "image/*, application/pdf, .docx". Empty: images, PDF, office documents, text and CSV. HTML, SVG, scripts and XML are never taken.
@@ -1711,11 +1789,11 @@ export interface Form {
      */
     honeypot?: boolean | null;
     /**
-     * Submissions sent faster than this after the form shows are blocked. 0 turns it off.
+     * Submissions sent faster than this after the form shows are blocked. 0 turns it off. Checked when the form sends its spam values (the site’s form always does).
      */
     minFillSeconds?: number | null;
     /**
-     * Shows a Turnstile check. Needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on the server; without them it stays off.
+     * Shows a Turnstile check. Needs TURNSTILE_SITE_KEY (or NEXT_PUBLIC_TURNSTILE_SITE_KEY) and TURNSTILE_SECRET_KEY on the server; without them it stays off.
      */
     turnstile?: boolean | null;
     /**
@@ -3559,6 +3637,46 @@ export interface FormsSelect<T extends boolean = true> {
               id?: T;
               blockName?: T;
             };
+        checkboxes?:
+          | T
+          | {
+              name?: T;
+              label?: T;
+              description?: T;
+              width?: T;
+              defaultValue?: T;
+              options?:
+                | T
+                | {
+                    label?: T;
+                    value?: T;
+                    id?: T;
+                  };
+              required?: T;
+              minPicks?: T;
+              maxPicks?: T;
+              allowOther?: T;
+              labelVisibility?: T;
+              display?: T;
+              errorMessage?: T;
+              cssClass?: T;
+              partClasses?: T;
+              conditions?:
+                | T
+                | {
+                    match?: T;
+                    rules?:
+                      | T
+                      | {
+                          field?: T;
+                          operator?: T;
+                          value?: T;
+                          id?: T;
+                        };
+                  };
+              id?: T;
+              blockName?: T;
+            };
         file?:
           | T
           | {
@@ -4137,7 +4255,7 @@ export interface ThemeSetting {
         type: 'color' | 'size' | 'font';
         value: string;
         /**
-         * Used inside the dark class. Empty: the same value.
+         * Used in dark mode (inside .dark). Empty: the same value.
          */
         darkValue?: string | null;
         id?: string | null;

@@ -58,6 +58,7 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
 10. [Form builder](#form-builder)
 11. [Sections](#sections)
 12. [Styling](#styling)
+   - [Your component CSS and cascade layers](#your-component-css-and-cascade-layers)
    - [Editable classes](#editable-classes)
 13. [Animations](#animations)
    - [Scroll progress and the sticky runway](#scroll-progress-and-the-sticky-runway)
@@ -70,10 +71,11 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
 19. [AI editing over MCP](#ai-editing-over-mcp)
 20. [Multiplayer editing](#multiplayer-editing)
    - [Comments on the canvas](#comments-on-the-canvas)
-21. [Production and Docker](#production-and-docker)
-22. [Deploying](#deploying)
-23. [Troubleshooting](#troubleshooting)
-24. [Limits](#limits)
+21. [Stored layouts: upgrade and compile again](#stored-layouts-upgrade-and-compile-again)
+22. [Production and Docker](#production-and-docker)
+23. [Deploying](#deploying)
+24. [Troubleshooting](#troubleshooting)
+25. [Limits](#limits)
 
 ## Requirements
 
@@ -1141,7 +1143,7 @@ export const blocks = [...defaultBlocks({ linkCollections: ['pages'] }), pricing
 - `slots` declares where child blocks go. `allow` lists the accepted block types, or `['*']`. `max` caps the number of direct children: a full slot refuses insert, move, paste and duplicate (also from MCP and the assistant), and the canvas offers no drop target or "+" there. `min` is the fewest children: fewer block **Publish** but not draft saves. Three optional keys explain a slot to editors: `description` (one short sentence, shown inside the slot while it is empty, and given to MCP), `itemLabel` (Layers names each direct child without a name of its own "<itemLabel> 1", "<itemLabel> 2", …) and `newBlock` (`{ type, label?, className?, props? }`: the block the canvas "+" picker offers first in this slot). The carousel's `slides` slot sets all three: "Each block here is one slide", `Slide`, and a Stack named "Slide".
 - `inline: true` says the block renders no link, button or other control of its own (an icon, a badge, a rating). Such a block may go directly inside a `link` block, whose content slot sets `allowInline: true`. A slot of your own can set `allowInline: true` too. `websiteBuilder` and `builderMcpTools` add the inline types to those slots' `allow` lists (`withInlineBlocks`); a slot's `disallow` still wins. Blocks without `inline` stay out of links. `validateLayout` applies the same rule itself, so a seed or a test can check a layout against your own block list. To check a collection list's picked `ids` as a relationship, give that list `defaultBlocks({ listCollections })`, as the plugin does with the collections that have a `url`. A list you do not build with `defaultBlocks` (for example from `fromPayloadBlocks`) can get the same preparation as `websiteBuilder` with `prepareBlocks(blocks, listCollections)` from `payload-canvas/blocks`. `listCollectionsOf(blocks, listCollections)` does only the collection list part.
 - `parents` limits where a block may go: only directly inside the listed block types (never in the root list). The `listItem` block uses `parents: ['list']`. A new block whose slot accepts exactly one such type starts with children of it: the slot's `min`, or one. So a new list starts with one item, and new tabs start with two tabs.
-- `upgrade(block)` turns a block stored in an older shape into the current one. The builder runs it when it opens a stored layout (the editor, the MCP tools), so the next save stores the new shape. Until then the component must still read the old shape. Return the same block when nothing changes. The form field blocks use it to turn the plugin's old `width` into classes ([Field width](#field-width)).
+- `upgrade(block)` turns a block stored in an older shape into the current one. The builder runs it when it opens a stored layout (the editor, the MCP tools), so the next save stores the new shape. Until then the component must still read the old shape. Return the same block when nothing changes. The form field blocks use it to turn the plugin's old `width` into classes ([Field width](#field-width)). To give every stored layout the new shape at once, published pages and old versions too, run `pnpm payload canvas:upgrade` ([Stored layouts: upgrade and compile again](#stored-layouts-upgrade-and-compile-again)). Then the component can stop reading the old shape.
 - `classes`: classes your component uses itself that your site's CSS does not have. Components in your app need no list: Tailwind finds their classes in your files, and the site's CSS has them on the site and on the canvas. List classes only for a component in a package that your CSS entry does not scan (no `@source` for it). The generated CSS styles only elements with the class `builder-css` (`BUILDER_CSS_CLASS` from `payload-canvas/blocks`), so add that class to each element that uses the listed classes. The built-in Menu block does this for its toggle, panel and links.
 - Block fields keep Payload's `validate`, `hooks` and `access`. See [Validation, hooks and access on block fields](#validation-hooks-and-access-on-block-fields).
 - `admin.condition` on a block field works in the inspector when it tests one sibling field, such as `(_, siblingData) => siblingData?.paint === 'client'` (0.6.17; before, the inspector always showed the field). The plugin turns it into a JSON rule (`admin.custom.builderCondition`), as for [existing Payload blocks](#using-existing-payload-blocks). For any other condition, set the rule yourself: `admin: { condition, custom: { builderCondition: { field: 'paint', equals: 'client' } } }` (also `notEquals` and `truthy`). The server lists, at startup, each block field whose condition it cannot read.
@@ -2318,6 +2320,46 @@ export default function CanvasPage() {
 - **Theme variables in the canvas.** The canvas gets the Theme global from `<ThemeStyle live />` in its layout. If you set other variables at runtime, render the same tag in the canvas layout too.
 - **Standalone output** needs `outputFileTracingIncludes`. See [step 8](#8-add-the-standalone-tracing-lines).
 
+### Your component CSS and cascade layers
+
+The generated CSS of a layout is in `@layer utilities`, and each rule has the specificity of one class (`.m-0:where(.builder-css)`). Where you put your own component CSS decides who wins when an editor stores a class on an element that your CSS styles too:
+
+| Your rule is | Against a stored class on the same element (`m-0`, `p-4`) |
+|---|---|
+| Not in a layer | Your rule wins, whatever its specificity. Classes from the Styles panel cannot change it. |
+| In `@layer components` (or `base`) | The stored class wins, whatever your specificity. A later layer always beats an earlier one. |
+| In `@layer utilities` (an `@utility`, or your own rules in that layer) | The higher specificity wins. When it is equal, the page's CSS wins, because it comes after the site's CSS. |
+
+So moving component CSS into `@layer components` changes what wins. For example, the rule `.solo .words > :first-child { margin-top: 1.5rem }` won over a heading's stored `m-0` while it was not in a layer. In `@layer components` the stored `m-0` wins, and the heading loses its space.
+
+For each rule, ask: may an editor's class change this?
+
+- **Yes:** put the rule in `@layer components`. It is a default, and any stored class wins. A selector inside `:where()` has no specificity, so it also loses to a class in the same layer.
+- **No:** keep the rule out of layers (or in a layer you declare after `utilities`). Better: put the spacing on the container, not on the children. A `gap` or a `padding` on the component's own element does not change when an editor stores `m-0` on a child.
+
+To let editors tune the spacing anyway, read it from a custom property that the component owns. An editor sets it with an arbitrary property class on the block, for example `[--words-gap:2rem]`:
+
+```css
+/* Not layered: the layout of the words column. Classes on the children cannot break it. */
+.solo .words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--words-gap, 1.5rem);
+}
+
+/* Layered: defaults. A class an editor stores on a child wins. */
+@layer components {
+  .solo .words > * {
+    margin: 0;
+  }
+}
+```
+
+Two more points:
+
+- Tailwind sorts its rules inside one stylesheet, so `m-0 mt-auto` works on one block. It cannot sort across stylesheets: a stored `m-0` (the page's CSS) beats an `mt-auto` from your site's CSS on the same element, because the page's CSS comes later.
+- The canvas loads the same CSS in the same order, so the canvas and the site agree.
+
 ### Classes on inner elements
 
 A block can let the user style some of its inner elements, not only its root: a carousel's arrows, a collection list's page links, the `empty` slot of a collection list. These elements are the block's **parts**. Each part's classes live in `block.partClassName`, by part name.
@@ -2732,7 +2774,8 @@ Named colors, sizes and fonts that blocks and classes use by name, as Webflow's 
 | Font | a Google Fonts family (the site loads it) | `font-display` | `--font-display` |
 
 - **Names**: lower-case letters, digits and single dashes, unique across all types. Names the theme already uses (`primary`, `background`, `sans`, `full`, palette shades like `red-500`) are refused.
-- **Dark mode.** Colors and sizes can have a **Dark mode** value. The theme had no dark mode before, so the variables follow the `.dark` class (Tailwind's class strategy): the dark value applies on an element with `dark` and everything inside it. `ThemeStyle` writes `:root:root.dark, :root:root .dark { --color-brand: … }`. With the `@custom-variant dark (&:is(.dark *))` of the starter, `dark:` classes and the variables switch together.
+- **Dark mode.** Colors and sizes can have a **Dark mode** value. By default the variables follow the `.dark` class (Tailwind's class strategy): the dark value applies on an element with `dark` and everything inside it. `ThemeStyle` writes `:root:root.dark, :root:root .dark { --color-brand: … }`. With the `@custom-variant dark (&:is(.dark *))` of the starter, `dark:` classes and the variables switch together.
+- **Your own dark selector.** A site that marks dark mode some other way sets `theme: { darkSelector: '[data-tone=dark]' }`, or a list such as `['[data-tone=dark]', '.tone-dark']` (0.6.22). Then the site needs no extra `dark` class for the variables. `ThemeStyle`, the canvas and `GET /api/builder/theme` all write the rule under these selectors: `:root:root[data-tone=dark], :root:root [data-tone=dark] { … }`. A selector that cannot follow `:root:root` directly, such as `html.night`, goes inside `:is()`. The app stops at startup when a value is not a selector. Keep your `@custom-variant dark` in step with it, so `dark:` classes switch at the same time.
 - **How it works.** `ThemeStyle` writes the values as CSS variables. Both Tailwind compiles (the save hook and the canvas) add a `@theme inline reference { --color-brand: var(--color-brand); … }` block after your CSS entry, so the classes exist and read the variable. The compiled CSS holds no values: a new value changes every page at once, without a new compile. Adding, renaming or deleting a variable changes which classes exist; the next save or render compiles again (the stored page CSS and the classes stylesheet carry a hash of the names).
 - **Classes.** Variables work in editable classes too: `bg-brand p-gutter` in a class's styles, `var(--color-brand)` in its custom CSS.
 - **Styles panel.** The color picker lists the color variables first, under **Variables**, with a swatch. The spacing, size and font suggestions list their variables first. After a theme save, open editors and canvases load the variables again.
@@ -2752,6 +2795,7 @@ websiteBuilder({
     admin: { group: 'Settings' },  // merged into the global's admin config (group, livePreview, …)
     hooks: { afterChange: [log] }, // run after the plugin's own hooks
     cacheTag: 'theme-settings',    // default: the slug
+    darkSelector: '.dark',         // default; a selector or a list, where the dark values apply
   },
 })
 ```
@@ -3510,6 +3554,45 @@ Data and access:
 - On by default. `websiteBuilder({ comments: false })` turns it off. Options: `comments: { slug?, access?, admin?, hooks? }`. The new collection needs a migration in production (`pnpm payload migrate:create`).
 
 Not included yet: mentions and email notifications.
+
+## Stored layouts: upgrade and compile again
+
+The plugin adds two commands to Payload's CLI (0.6.22). Both read every builder collection: the documents (the published pages), their drafts and older versions, the templates and the saved sections. Both are a dry run unless you add the word `write`.
+
+```bash
+pnpm payload canvas:upgrade          # report which layouts the block upgrades would change
+pnpm payload canvas:upgrade write    # write them
+
+pnpm payload canvas:css              # report which stored CSS is out of date
+pnpm payload canvas:css write        # compile it again and write it
+pnpm payload canvas:css write force  # compile every layout; write the ones whose CSS text changed
+```
+
+- **`canvas:upgrade`** runs each block definition's `upgrade` on every stored layout. The builder runs `upgrade` only when it opens a layout, so a published page keeps an old shape (for example a button's `arrow: true`, now `icon: 'arrowRight'`) until someone publishes it again. After this command, every page, draft and version has the new shape, and your components can stop reading the old one. The command also compiles the CSS of each changed layout, when the upgrade changed its classes. Then it refreshes the "Used in" records of the changed collections.
+- **`canvas:css`** compiles the stored `<field>Css` again where its hash no longer matches: the layout's classes changed (for example after an SQL update renamed classes in stored layouts), or the CSS entry or the theme's variable names changed. It reads the documents and the latest version of each. `force` also compiles layouts whose hash is current, for example after a Tailwind update.
+- **What a write changes.** Only the changed rows, and only the layout field and its CSS field. The writes go through the database adapter (`updateOne`, `updateVersion`) with `updatedAt: null`. So no hooks run, no new versions are made, `_status` stays (a published page stays published), and `updatedAt` stays. A second run finds nothing to change.
+- **Words after the command:** `write`, `force`, `collections=pages,posts` (only these collections) and `versions=all|latest|none`. `--write` works too.
+- **Before a run,** close every builder tab. An open builder keeps its own copy of the layout and saves it again.
+- **After a run,** clear the site's cache: the writes skip the hooks that do it. Save any document, or restart the server.
+- **Left out:** a collection whose builder edits its own Payload `blocks` field. The builder upgrades those blocks when it reads them, and the field stores no CSS. On MongoDB the versions are left out (a partial write would replace the whole stored version).
+- An app command with the same key (`config.bin`) wins over the plugin's.
+
+The same work from your own script, with a report object:
+
+```ts
+// scripts/upgrade-layouts.ts — run with: pnpm payload run scripts/upgrade-layouts.ts
+import { getPayload } from 'payload'
+import config from '@payload-config'
+import { formatStoredLayoutsReport, recompileStoredCss, upgradeStoredLayouts } from 'payload-canvas'
+
+const payload = await getPayload({ config })
+const dryRun = !process.argv.includes('write')
+console.log(formatStoredLayoutsReport(await upgradeStoredLayouts(payload, { dryRun })))
+console.log(formatStoredLayoutsReport(await recompileStoredCss(payload, { dryRun, collections: ['pages'] })))
+process.exit(0)
+```
+
+Options of both: `dryRun` (default `true`), `collections`, `versions` (`'all'`, `'latest'` or `'none'`; default `'all'` for the upgrade and `'latest'` for the CSS) and `log`. `upgradeStoredLayouts` takes `blocks` (default: the plugin's blocks); `recompileStoredCss` takes `force`. The report lists, per collection, the documents and versions found and changed, the block types that changed, and the errors. A layout whose CSS does not compile keeps its old CSS, and the report names it.
 
 ## Production and Docker
 

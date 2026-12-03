@@ -19,10 +19,13 @@ export {
   themeVariables,
   type ThemeData,
   type ThemeFonts,
+  type ThemeCssOptions,
   type ThemeOutput,
 } from './css'
 export {
+  DEFAULT_DARK_SELECTOR,
   DEFAULT_THEME_SLUG,
+  resolveDarkSelectors,
   THEME_CHANNEL,
   THEME_CONFIG_KEY,
   THEME_PATH,
@@ -32,6 +35,7 @@ export {
 } from './config'
 export {
   cleanVariables,
+  darkRuleSelector,
   textUsesVariable,
   variableNameProblem,
   variableProperty,

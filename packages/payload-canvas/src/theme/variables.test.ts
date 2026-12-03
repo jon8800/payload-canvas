@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { resolveDarkSelectors } from './config'
 import { googleFontsHref, themeCss, themeFontFamilies, themeVariables } from './css'
 import {
   cleanVariables,
+  darkRuleSelector,
   textUsesVariable,
   tokenUsesVariable,
   variableNameProblem,
@@ -76,6 +78,23 @@ describe('design variables', () => {
     assert.deepEqual(themeFontFamilies(theme), { display: 'Fraunces' })
     assert.match(googleFontsHref(Object.values(themeFontFamilies(theme))) ?? '', /family=Fraunces/)
     assert.equal(themeCss({ variables: [] }), '')
+  })
+
+  it('puts the dark values under the dark selectors of the theme options', () => {
+    const theme = { variables: VARIABLES }
+    assert.match(themeCss(theme, { darkSelector: ["[data-tone='dark']"] }), /:root:root\[data-tone='dark'\], :root:root \[data-tone='dark'\] \{ --color-brand: #8fd1b4; \}/)
+    // A type selector or a selector with spaces cannot follow `:root:root`: it goes inside :is().
+    assert.equal(
+      darkRuleSelector(['.dark', 'html.night', ".tone-dark, [data-mode='dark x']"]),
+      ":root:root.dark, :root:root .dark, :root:root:is(html.night), :root:root :is(html.night), :root:root:is(.tone-dark, [data-mode='dark x']), :root:root :is(.tone-dark, [data-mode='dark x'])",
+    )
+    assert.equal(darkRuleSelector(), ':root:root.dark, :root:root .dark')
+    assert.deepEqual(resolveDarkSelectors(undefined), ['.dark'])
+    assert.deepEqual(resolveDarkSelectors(' [data-tone=dark] '), ['[data-tone=dark]'])
+    assert.deepEqual(resolveDarkSelectors(['.dark', '.tone-dark']), ['.dark', '.tone-dark'])
+    for (const bad of [[], '', '.dark { color: red }', '.dark; x', '/* x */ .dark', 3 as never]) {
+      assert.throws(() => resolveDarkSelectors(bad as never), /darkSelector/)
+    }
   })
 
   it('registers the names for the compile without values (the CSS only changes with the names)', () => {

@@ -7,6 +7,7 @@ import {
   type CollectionBeforeChangeHook,
   type CollectionBeforeOperationHook,
   type FieldHook,
+  type Payload,
   type PayloadRequest,
   type SanitizedCollectionConfig,
 } from 'payload'
@@ -248,26 +249,50 @@ export function keepLockBeforeOperation(options: { collection: string; settingsL
   }
 }
 
-function isGeneratedCss(value: unknown): value is GeneratedCss {
+export function isGeneratedCss(value: unknown): value is GeneratedCss {
   if (!value || typeof value !== 'object') return false
   const v = value as Record<string, unknown>
   return typeof v.hash === 'string' && typeof v.css === 'string'
 }
 
-/** The hash covers the class list and the entry CSS, so a theme change also recompiles. */
-async function hashInput(classes: string[], entry: string, themeCss = ''): Promise<string> {
+/**
+ * What the CSS of every layout in one save or one maintenance run shares: the CSS options with the
+ * theme's variables, the text of the CSS entry and the local files it imports
+ * (`@import "./tones.css"`), and the names of the editable classes (their own stylesheet covers
+ * them, so the layout's CSS leaves them out).
+ */
+export type LayoutCssContext = { options: CssOptions; entryText: string; editable: ReadonlySet<string> }
+
+export async function layoutCssContext(payload: Payload, css: CssOptions): Promise<LayoutCssContext> {
+  const [options, editable, entryText] = await Promise.all([
+    withThemeVariables(payload, css),
+    classNamesFor(payload).catch(() => [] as string[]),
+    // The compile reports a missing entry file. The hash stays usable.
+    cssSourceText(css.entry).catch(() => ''),
+  ])
+  return { options, entryText, editable: new Set(editable) }
+}
+
+/**
+ * The classes a layout's generated CSS covers, and the hash the stored CSS carries. The hash covers
+ * the class list, the entry CSS and the theme's variable names (`bg-brand` compiles only while
+ * `brand` exists), so a change to any of them compiles again.
+ */
+export function layoutCssKey(context: LayoutCssContext, layout: Layout, blocks: readonly BlockDefinition[]): { classes: string[]; hash: string } {
+  // Block definitions add the classes their components use, so those reach the CSS too.
+  const classes = withoutClassNames(collectClasses(layout, blocks as BlockDefinition[]), context.editable)
   const hash = createHash('sha256')
   hash.update(classes.join(' '))
   hash.update('\0')
-  try {
-    // The entry and the local stylesheets it imports (`@import "./tones.css"`).
-    hash.update(await cssSourceText(entry))
-  } catch {
-    // The compile reports a missing entry file. The hash stays usable.
-  }
-  // The theme's variable names (`bg-brand` compiles only while `brand` exists). Empty: the old hash.
-  if (themeCss) hash.update(themeCss)
-  return hash.digest('hex').slice(0, 16)
+  hash.update(context.entryText)
+  if (context.options.themeCss) hash.update(context.options.themeCss)
+  return { classes, hash: hash.digest('hex').slice(0, 16) }
+}
+
+/** The generated CSS for a key of `layoutCssKey`. Throws when Tailwind fails. */
+export async function compileLayoutCss(context: LayoutCssContext, key: { classes: string[]; hash: string }): Promise<GeneratedCss> {
+  if (key.classes.length === 0) return { hash: key.hash, css: '' }
+  return { hash: key.hash, css: await compileClasses(key.classes, context.options) }
 }
 
 function formatErrors(errors: LayoutError[]): string {
@@ -494,24 +519,15 @@ export function layoutBeforeChange(options: HookOptions): CollectionBeforeChange
     }
     data[field] = layout
 
-    // Block definitions add the classes their components use, so those reach the CSS too.
-    // Editable classes come from their own stylesheet: the layout's CSS leaves them out.
-    const classes = withoutClassNames(collectClasses(layout, blocks), new Set(await classNamesFor(req.payload).catch(() => [])))
-    const siteCss = await withThemeVariables(req.payload, css)
-    const hash = await hashInput(classes, css.entry, siteCss.themeCss)
-    if (isGeneratedCss(previous) && previous.hash === hash) {
+    const cssContext = await layoutCssContext(req.payload, css)
+    const key = layoutCssKey(cssContext, layout, blocks)
+    if (isGeneratedCss(previous) && previous.hash === key.hash) {
       data[cssField] = previous
       return data
     }
 
-    if (classes.length === 0) {
-      data[cssField] = { hash, css: '' } satisfies GeneratedCss
-      return data
-    }
-
     try {
-      const output = await compileClasses(classes, siteCss)
-      data[cssField] = { hash, css: output } satisfies GeneratedCss
+      data[cssField] = await compileLayoutCss(cssContext, key)
     } catch (error) {
       req.payload.logger.error({
         err: error,

@@ -16,6 +16,11 @@ export type ThemeData = {
   variables?: ThemeVariable[] | null
 }
 
+export type ThemeCssOptions = {
+  /** Where the variables' dark values apply (`ThemeServerConfig.darkSelector`). Default `['.dark']`. */
+  darkSelector?: readonly string[]
+}
+
 /** Google Font family names. */
 export type ThemeFonts = {
   sans?: string | null
@@ -92,16 +97,17 @@ export function themeVariables(theme: ThemeData | null | undefined): Record<stri
 /**
  * The theme as CSS: the fallback font faces (one `@font-face` for each chosen family that has known
  * metrics), then one rule `:root:root { --primary: …; … }`, then the variables' dark values
- * (`:root:root.dark, :root:root .dark { … }`). Empty string when the theme sets nothing.
- * The doubled selector wins over the `:root` defaults in the app's CSS in any load order.
+ * (`:root:root.dark, :root:root .dark { … }`, or the `darkSelector` of the options). Empty string
+ * when the theme sets nothing. The doubled selector wins over the `:root` defaults in the app's
+ * CSS in any load order.
  */
-export function themeCss(theme: ThemeData | null | undefined): string {
+export function themeCss(theme: ThemeData | null | undefined, options: ThemeCssOptions = {}): string {
   const entries = Object.entries(themeVariables(theme))
   if (entries.length === 0) return ''
   const faces = [...new Set(Object.values(themeFontFamilies(theme)))].flatMap((family) => fallbackFontFace(family) ?? [])
   const rule = `:root:root { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`
-  // Dark values of the variables, under the `.dark` class.
-  const dark = variablesDarkCss(theme?.variables)
+  // Dark values of the variables, under the dark selectors.
+  const dark = variablesDarkCss(theme?.variables, options.darkSelector)
   return [...faces, rule, ...(dark ? [dark] : [])].join('\n')
 }
 
@@ -120,6 +126,6 @@ export function googleFontsHref(families: Iterable<string>): string | null {
 /** What a page needs to apply a theme: the CSS rule and the Google Fonts URL. JSON-serializable. */
 export type ThemeOutput = { css: string; fontsHref: string | null }
 
-export function themeOutput(theme: ThemeData | null | undefined): ThemeOutput {
-  return { css: themeCss(theme), fontsHref: googleFontsHref(Object.values(themeFontFamilies(theme))) }
+export function themeOutput(theme: ThemeData | null | undefined, options: ThemeCssOptions = {}): ThemeOutput {
+  return { css: themeCss(theme, options), fontsHref: googleFontsHref(Object.values(themeFontFamilies(theme))) }
 }

@@ -1,4 +1,6 @@
+import { createRequire } from 'node:module'
 import path from 'node:path'
+import { MAINTENANCE_COMMANDS } from '../maintain/commands'
 import type {
   CollectionBeforeChangeHook,
   CollectionConfig,
@@ -33,7 +35,7 @@ import {
   type TemplatesClientConfig,
 } from '../core/types'
 import { applyFontFamilies, cssEntryProblems, getCanvasCssInput, getStyleTokens, type CssOptions, type FontFamilies, type TailwindPlugins } from '../css'
-import { DEFAULT_THEME_SLUG, THEME_CONFIG_KEY, THEME_PATH, type ThemeOptions, type ThemeServerConfig } from '../theme/config'
+import { DEFAULT_THEME_SLUG, resolveDarkSelectors, THEME_CONFIG_KEY, THEME_PATH, type ThemeOptions, type ThemeServerConfig } from '../theme/config'
 import { themeFontFamilies, themeOutput, type ThemeData } from '../theme/css'
 import { themeGlobal } from '../theme/global'
 import { themeStyleTokens, withThemeVariables } from '../theme/server'
@@ -355,6 +357,29 @@ export function resolveCssOptions(css: WebsiteBuilderOptions['css'] | undefined,
   return { entry: path.resolve(cwd, css.entry), plugins: css.plugins }
 }
 
+/**
+ * `config.bin` with the plugin's CLI commands (`pnpm payload canvas:upgrade`, `canvas:css`; see
+ * maintain/commands.ts). Payload imports a command's script only when the command runs. The
+ * scripts resolve from the folder the app starts in, as the package's `bin/<name>` export. A key
+ * the app uses itself stays the app's. When the package does not resolve (a bundled server), the
+ * list stays as it is: the CLI never runs there.
+ */
+export function withMaintenanceCommands(bin: Config['bin'], cwd = process.cwd()): Config['bin'] {
+  const list = bin ?? []
+  const added: NonNullable<Config['bin']> = []
+  try {
+    const require = createRequire(path.join(cwd, 'package.json'))
+    for (const command of MAINTENANCE_COMMANDS) {
+      if (list.some((entry) => entry.key === command.key)) continue
+      // The name is joined at run time, so a bundler does not try to follow it.
+      added.push({ key: command.key, scriptPath: require.resolve(['payload-canvas', 'bin', command.script].join('/')) })
+    }
+  } catch {
+    return bin
+  }
+  return added.length > 0 ? [...list, ...added] : bin
+}
+
 /** A CSS endpoint's failure as a message the editor shows and the server logs, not a bare 500. */
 function cssFailure(req: PayloadRequest, what: string, error: unknown): Response {
   const message = `[websiteBuilder] ${what} could not be built: ${error instanceof Error ? error.message : String(error)}`
@@ -403,6 +428,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           slug: themeOptions.slug ?? DEFAULT_THEME_SLUG,
           cacheTag: themeOptions.cacheTag ?? themeOptions.slug ?? DEFAULT_THEME_SLUG,
           endpoint: `${apiRoute}${THEME_PATH}`,
+          // Checked at startup; left out for the default `.dark`.
+          ...(themeOptions.darkSelector !== undefined ? { darkSelector: resolveDarkSelectors(themeOptions.darkSelector) } : {}),
         }
       : null
     if (theme && (config.globals ?? []).some((g) => g.slug === theme.slug)) {
@@ -673,6 +700,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
 
     return {
       ...config,
+      // `pnpm payload canvas:upgrade` and `canvas:css` (maintain/).
+      bin: withMaintenanceCommands(config.bin),
       // The write gate hears of every commit, rollback and failed Local API save from the first one
       // on, also without onInit (`payload migrate`) and in migrations on connect (live/writeGate.ts).
       ...(config.db ? { db: withGateSignals(config.db, writeGate) } : {}),
@@ -867,7 +896,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
                 handler: async (req: PayloadRequest) => {
                   const doc = await req.payload.findGlobal({ slug: theme.slug as never, depth: 0, req, overrideAccess: false }).catch(() => null)
                   if (!doc) return Response.json({ error: 'Not found' }, { status: 404 })
-                  return Response.json(themeOutput(doc as ThemeData), { headers: { 'Cache-Control': 'no-store' } })
+                  return Response.json(themeOutput(doc as ThemeData, { darkSelector: theme.darkSelector }), { headers: { 'Cache-Control': 'no-store' } })
                 },
               },
             ]

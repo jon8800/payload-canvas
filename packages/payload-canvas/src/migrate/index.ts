@@ -7,11 +7,8 @@
 // adapter methods write only the two JSON columns in place, on every adapter Payload ships with
 // a SQL engine (Postgres, SQLite). They skip hooks, so this module compiles the CSS itself.
 
-import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import type { Payload, Where } from 'payload'
 
-import { collectClasses } from '../core/classes'
 import {
   convertLocalizedPayloadBlocks,
   convertPayloadBlocksLayout,
@@ -26,10 +23,10 @@ import { describeLayoutErrors } from '../core/issues'
 import { localeSettingsOf } from '../core/locale'
 import { normalizeLayout } from '../core/tree'
 import type { BlockDefinition, Layout } from '../core/types'
-import { compileClasses, type CssOptions } from '../css'
+import type { CssOptions } from '../css'
 import { builderConfigOf } from '../live/document'
 import { cssFieldName, siteCssConfigOf } from '../plugin'
-import { checkLayout, type GeneratedCss } from '../plugin/hook'
+import { checkLayout, compileLayoutCss, layoutCssContext, layoutCssKey, type GeneratedCss, type LayoutCssContext } from '../plugin/hook'
 import { backfillReferences, type BackfillResult } from '../plugin/references'
 
 export type MigrateBlocksOptions = {
@@ -184,7 +181,7 @@ export async function migrateBlocksField(payload: Payload, options: MigrateBlock
   const blocks = options.blocks ?? site?.blocks
   if (!blocks) throw new Error('[migrateBlocksField] No block definitions. Pass `blocks`, or add the websiteBuilder plugin.')
   const cssField = cssFieldName(to)
-  const compile = cssCompiler(site?.css ?? null)
+  const compile = cssCompiler(payload, site?.css ?? null)
   // Localized content: read every locale at once (`locale: 'all'`) and keep the translations.
   const source = fields.find((f) => f.name === from) as unknown as PayloadSourceField
   const references = ((payload as unknown as { blocks?: PayloadBlockReferences }).blocks ?? {}) as PayloadBlockReferences
@@ -350,28 +347,24 @@ async function* paged<T>(load: (page: number) => Promise<{ docs: T[]; hasNextPag
   }
 }
 
-/** The same CSS the save hook makes, cached by class list during one run. */
-function cssCompiler(css: CssOptions | null): (layout: Layout, blocks: BlockDefinition[]) => Promise<GeneratedCss> {
+/**
+ * The same CSS the save hook makes (same classes, same hash, so the first save does not compile
+ * again), cached by hash during one run. A failed compile gives an empty hash: the first save in
+ * the builder compiles it again.
+ */
+export function cssCompiler(payload: Payload, css: CssOptions | null): (layout: Layout, blocks: readonly BlockDefinition[]) => Promise<GeneratedCss> {
   const cache = new Map<string, Promise<GeneratedCss>>()
-  let entry: Promise<string> | null = null
-  return (layout, blocks) => {
-    const classes = collectClasses(layout, blocks)
-    const key = classes.join(' ')
-    const cached = cache.get(key)
-    if (cached) return cached
-    const job = (async (): Promise<GeneratedCss> => {
-      entry ??= css ? readFile(css.entry, 'utf8').catch(() => '') : Promise.resolve('')
-      // Same hash as the save hook (class list + entry file), so the first save does not recompile.
-      const hash = createHash('sha256').update(classes.join(' ')).update('\0').update(await entry).digest('hex').slice(0, 16)
-      if (!css || classes.length === 0) return { hash, css: '' }
-      try {
-        return { hash, css: await compileClasses(classes, css) }
-      } catch {
-        // The first save in the builder compiles it again.
-        return { hash: '', css: '' }
-      }
-    })()
-    cache.set(key, job)
+  let context: Promise<LayoutCssContext> | null = null
+  return async (layout, blocks) => {
+    if (!css) return { hash: '', css: '' }
+    context ??= layoutCssContext(payload, css)
+    const ready = await context
+    const key = layoutCssKey(ready, layout, blocks)
+    let job = cache.get(key.hash)
+    if (!job) {
+      job = compileLayoutCss(ready, key).catch(() => ({ hash: '', css: '' }))
+      cache.set(key.hash, job)
+    }
     return job
   }
 }

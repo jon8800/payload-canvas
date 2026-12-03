@@ -3,7 +3,8 @@
 // variables".
 //
 // - Output: CSS custom properties in Tailwind's names (`--color-brand`, `--spacing-gutter`,
-//   `--font-display`), set by `ThemeStyle` in `:root:root`, with dark values under the `.dark` class.
+//   `--font-display`), set by `ThemeStyle` in `:root:root`, with dark values under the theme's dark selector
+//   (`.dark` by default, `ThemeOptions.darkSelector`).
 // - Compile: `variablesThemeCss` registers the names in a `@theme inline reference` block after the
 //   app's CSS entry. Utilities then read the variable (`.bg-brand { background-color:
 //   var(--color-brand) }`) and the compile outputs no value, so the compiled CSS depends only on the
@@ -18,7 +19,7 @@ export type ThemeVariable = {
   type: ThemeVariableType
   /** Color: a hex color or a CSS color. Size: a CSS length (`1.5rem`, `24px`, `clamp(…)`). Font: a Google Fonts family. */
   value?: string | null
-  /** The value under the `.dark` class (colors and sizes). Empty: the same as `value`. */
+  /** The value in dark mode (colors and sizes), under the theme's dark selector. Empty: the same as `value`. */
   darkValue?: string | null
   id?: string | null
 }
@@ -177,14 +178,28 @@ export function variableDeclarations(list: unknown, mode: 'light' | 'dark' = 'li
   return out
 }
 
+/** A selector that only adds conditions to an element (`.dark`, `[data-tone=dark]`): it can follow `:root:root` directly. */
+const COMPOUND_SUFFIX = /^[.#[:][^\s,>+~]*$/
+
 /**
- * The dark values as a rule under the `.dark` class, on the root element and on any element inside
- * it. Empty string without dark values. The selectors beat the theme's `:root:root` rule.
+ * The selector of the dark rule: each dark selector on the root element and on any element inside
+ * it. `.dark` gives `:root:root.dark, :root:root .dark`. A selector that cannot follow `:root:root`
+ * directly (`html.dark`, a list) goes inside `:is()`. Every form beats the theme's `:root:root` rule.
  */
-export function variablesDarkCss(list: unknown): string {
+export function darkRuleSelector(selectors: readonly string[] = ['.dark']): string {
+  return selectors
+    .flatMap((s) => (COMPOUND_SUFFIX.test(s) ? [`:root:root${s}`, `:root:root ${s}`] : [`:root:root:is(${s})`, `:root:root :is(${s})`]))
+    .join(', ')
+}
+
+/**
+ * The dark values as one rule under the dark selectors (`darkRuleSelector`; default `.dark`).
+ * Empty string without dark values.
+ */
+export function variablesDarkCss(list: unknown, selectors?: readonly string[]): string {
   const entries = Object.entries(variableDeclarations(list, 'dark'))
   if (entries.length === 0) return ''
-  return `:root:root.dark, :root:root .dark { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`
+  return `${darkRuleSelector(selectors)} { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`
 }
 
 /**
@@ -251,7 +266,7 @@ export const variableClasses = (variable: Pick<ThemeVariable, 'name' | 'type'>) 
   VARIABLE_CLASS_EXAMPLES[variable.type].map((root) => `${root}-${variable.name}`).join(' ')
 
 export const VARIABLES_NOTE =
-  "The site's design variables (Theme > Variables): named colors, sizes and fonts. Prefer them over raw values so the site keeps one look: colors as bg-<name>, text-<name>, border-<name>; sizes as p-<name>, m-<name>, gap-<name>, w-<name>; fonts as font-<name>. In custom CSS use var(<property>). darkValue applies under the .dark class."
+  "The site's design variables (Theme > Variables): named colors, sizes and fonts. Prefer them over raw values so the site keeps one look: colors as bg-<name>, text-<name>, border-<name>; sizes as p-<name>, m-<name>, gap-<name>, w-<name>; fonts as font-<name>. In custom CSS use var(<property>). darkValue applies in dark mode (the theme's dark selector, .dark by default)."
 
 /** The variables for a tool result: name, type, value, dark value and example classes. */
 export function describeVariables(tokens: readonly VariableToken[]): Array<VariableToken & { classes: string }> {

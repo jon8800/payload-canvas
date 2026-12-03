@@ -30,6 +30,33 @@ export type ThemeOptions = {
    * Tag your own cached theme reads with it. Default: the slug.
    */
   cacheTag?: string
+  /**
+   * Where the variables' dark values apply: a CSS selector, or a list of them, for the element
+   * that turns dark mode on. The rule covers that element and everything inside it. Default
+   * `'.dark'` (Tailwind's class strategy). For a site with its own attribute:
+   * `darkSelector: '[data-tone=dark]'`.
+   */
+  darkSelector?: string | string[]
+}
+
+/** The default of `ThemeOptions.darkSelector`. */
+export const DEFAULT_DARK_SELECTOR = '.dark'
+
+/** The dark selectors of the options as a clean list. Throws a message that says what to fix. */
+export function resolveDarkSelectors(value: ThemeOptions['darkSelector']): string[] {
+  if (value === undefined) return [DEFAULT_DARK_SELECTOR]
+  const list: unknown[] = Array.isArray(value) ? value : [value]
+  if (list.length === 0) throw new Error('[websiteBuilder] `theme.darkSelector` is an empty list. Leave it out for `.dark`, or name at least one selector.')
+  return list.map((item) => {
+    const selector = typeof item === 'string' ? item.trim() : ''
+    // A selector only: no rule body, no comment, no markup.
+    if (!selector || /[{};<]|\/\*/.test(selector)) {
+      throw new Error(
+        `[websiteBuilder] \`theme.darkSelector\` must be CSS selectors, for example '[data-tone=dark]' or ['.dark', '[data-theme=dark]']. Not usable: ${JSON.stringify(item)}.`,
+      )
+    }
+    return selector
+  })
 }
 
 /** What the server helpers need. Stored under `THEME_CONFIG_KEY`. */
@@ -38,6 +65,8 @@ export type ThemeServerConfig = {
   cacheTag: string
   /** Full API path of the theme endpoint, e.g. "/api/builder/theme". */
   endpoint: string
+  /** `ThemeOptions.darkSelector` as a list. Left out: `['.dark']`. */
+  darkSelector?: string[]
 }
 
 /** The theme config the plugin stored on the Payload config. `null` without the plugin or with `theme: false`. */

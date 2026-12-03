@@ -1,6 +1,6 @@
 {
   "name": "payload-canvas",
-  "version": "0.6.21",
+  "version": "0.6.22",
   "description": "Payload Canvas: a visual drag-and-drop website builder for Payload CMS 3. Nested layout blocks, Tailwind styling, sections, templates, live AI editing over MCP, and the React renderer for your site.",
   "keywords": [
     "payload",
@@ -64,7 +64,9 @@
     "./react/server": "./src/react/server.ts",
     "./forms": "./src/forms/index.ts",
     "./forms/react": "./src/forms/react/index.ts",
-    "./forms/widths.css": "./src/forms/widths.css"
+    "./forms/widths.css": "./src/forms/widths.css",
+    "./bin/upgrade": "./src/maintain/bin/upgrade.ts",
+    "./bin/css": "./src/maintain/bin/css.ts"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -189,7 +191,15 @@
         "types": "./dist/forms/react/index.d.ts",
         "default": "./dist/forms/react/index.js"
       },
-      "./forms/widths.css": "./dist/forms/widths.css"
+      "./forms/widths.css": "./dist/forms/widths.css",
+      "./bin/upgrade": {
+        "types": "./dist/maintain/bin/upgrade.d.ts",
+        "default": "./dist/maintain/bin/upgrade.js"
+      },
+      "./bin/css": {
+        "types": "./dist/maintain/bin/css.d.ts",
+        "default": "./dist/maintain/bin/css.js"
+      }
     }
   },
   "files": [

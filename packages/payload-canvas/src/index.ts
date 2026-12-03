@@ -84,6 +84,19 @@ export {
   type MigrateCounts,
   type MigrateIssue,
 } from './migrate'
+export {
+  formatStoredLayoutsReport,
+  recompileStoredCss,
+  upgradeStoredLayouts,
+  type RecompileStoredCssOptions,
+  type StoredLayoutChange,
+  type StoredLayoutCounts,
+  type StoredLayoutsCollection,
+  type StoredLayoutsOptions,
+  type StoredLayoutsReport,
+  type UpgradeStoredLayoutsOptions,
+} from './maintain'
+export { CSS_COMMAND, UPGRADE_COMMAND } from './maintain/commands'
 export type { AiAdapter, AiChatRequest, AiClientConfig, AiMessage, AiOptions, AiStreamEvent } from './ai/types'
 export { defineBlock, defineSection, type SectionBlockInput, type SectionInput, sectionsWithVariants, withDefaultClassNames, withInlineBlocks } from './core/blocks'
 export { findSectionVersion, sectionVersion, sectionVersions, switchSectionVariant, type SectionVersion, type VariantSwitch } from './core/sections'

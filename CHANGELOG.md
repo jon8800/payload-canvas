@@ -4,6 +4,22 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.22] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.22`.
+
+### Added
+
+- **`pnpm payload canvas:upgrade`** runs every block definition's `upgrade` on every stored layout: the documents (published pages), their drafts and older versions, the templates and the saved sections. Before, `upgrade` ran only when the builder opened a layout, so a published page kept the old shape until someone published it again. The command compiles the CSS of each changed layout when the upgrade changed its classes, and refreshes the "Used in" records. Server helper: `upgradeStoredLayouts(payload, options)`.
+- **`pnpm payload canvas:css`** compiles the stored `<field>Css` of every layout again where it is out of date, for example after a database change renamed classes in stored layouts. `force` compiles every layout. Server helper: `recompileStoredCss(payload, options)`.
+- Both commands are a dry run unless you add the word `write`. They write only the changed rows, and only the layout and CSS fields, through the database adapter: no hooks, no new versions, `_status` and `updatedAt` stay. Other words: `force`, `collections=a,b`, `versions=all|latest|none`. New exports: `formatStoredLayoutsReport`, `UPGRADE_COMMAND`, `CSS_COMMAND`, the report and option types. The plugin adds the commands to `config.bin`; an app command with the same key wins. See the README, "Stored layouts: upgrade and compile again".
+- **`theme.darkSelector`** sets where the design variables' dark values apply: a selector or a list, for example `'[data-tone=dark]'`. Default `.dark`, as before. `ThemeStyle`, the canvas and the theme endpoint use it. A value that is not a selector stops the app at startup. New exports from `payload-canvas/theme`: `darkRuleSelector`, `resolveDarkSelectors`, `DEFAULT_DARK_SELECTOR`, `ThemeCssOptions`; `themeCss` and `themeOutput` take `{ darkSelector }`.
+- **README: "Your component CSS and cascade layers".** What wins between your component CSS and the classes stored on blocks, unlayered or in `@layer components`, and how to keep a component's spacing safe (`gap` on the container, a custom property the component owns).
+
+### Changed
+
+- **One CSS path for the save hook, `migrateBlocksField` and the new commands** (`layoutCssContext`, `layoutCssKey`, `compileLayoutCss`). `migrateBlocksField` now leaves out the editable class names and hashes the theme's variable names, as the save hook does, so the first save after a migration does not compile again.
+
 ## [0.6.21] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.21`.

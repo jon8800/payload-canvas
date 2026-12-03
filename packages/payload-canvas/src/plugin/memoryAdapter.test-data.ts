@@ -21,6 +21,13 @@ const same = (a: unknown, b: unknown): boolean => {
   return String(a) === String(b)
 }
 
+/** Like the real adapters, `updatedAt: null` in an update keeps the stored value. */
+const withoutKeptUpdatedAt = (data: Doc): Doc => {
+  if (data.updatedAt !== null) return data
+  const { updatedAt: _keep, ...rest } = data
+  return rest
+}
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : String(value).split(','))
 
 function matches(doc: unknown, where: Where | undefined): boolean {
@@ -159,7 +166,7 @@ export function memoryAdapter() {
           const doc = pick(collection, { id, where })[0]
           if (!doc) return null as never
           writes.set(collection, (writes.get(collection) ?? 0) + 1)
-          const next = { ...doc, ...clone(data), id: doc.id }
+          const next = { ...doc, ...clone(withoutKeptUpdatedAt(data)), id: doc.id }
           docsOf(collection).set(doc.id as number, next)
           return clone(next)
         },
@@ -215,7 +222,10 @@ export function memoryAdapter() {
         async updateVersion({ collection, id, where, versionData }) {
           const record = versionsOf(collection).find((r) => (id !== undefined ? same(r.id, id) : matches(r, where)))
           if (!record) return null as never
-          Object.assign(record, clone(versionData))
+          // Like the SQL adapters: the fields in `version` replace only those fields of the stored version.
+          const { version, ...rest } = clone(withoutKeptUpdatedAt(versionData as Doc))
+          Object.assign(record, rest)
+          if (version && typeof version === 'object') record.version = { ...record.version, ...(version as Doc) }
           return clone(record) as never
         },
         async deleteVersions({ collection, where }) {

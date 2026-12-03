@@ -21,7 +21,7 @@ export const loadTheme = cache(async (payload: Payload): Promise<LoadedTheme | n
   const config = themeConfigOf(payload)
   if (!config) return null
   const data = (await payload.findGlobal({ slug: config.slug as never, depth: 0 })) as ThemeData
-  return { data, ...themeOutput(data) }
+  return { data, ...themeOutput(data, { darkSelector: config.darkSelector }) }
 })
 
 export type ThemeStyleProps = {
