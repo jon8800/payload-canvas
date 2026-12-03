@@ -4,6 +4,7 @@ import { COLLECTION_LIST_BLOCK, FIELD_BLOCK, INDEX_PATH, ITEM_PATH, LIST_EMPTY_S
 import { TEXT_LIST_BLOCK, TEXT_LIST_ITEM_BLOCK, TEXT_LIST_SLOT } from '../core/textList'
 import type { BlockDefinition } from '../core/types'
 import { classesOf, INTERACTIVE, labelField } from './builtins/shared'
+import { iconLabel } from './builtins/icon'
 import { linkField, when } from './link'
 import { FIELD_CLASS_MAP } from './client/field'
 import { MENU_CLASS_MAP, MENU_LABELS } from './client/menu'
@@ -25,6 +26,12 @@ export type DefaultBlocksOptions = {
    * Default: a text field. The plugin turns it into a select of its collections that have a `url`.
    */
   listCollections?: string[]
+  /**
+   * Button options. `icons`: the names of the site's icons (the same list as
+   * `builtinBlocks({ icons })`). With them, a button gets an optional icon before or after its
+   * label, drawn by `builtinComponents({ icons })` in an element with the part name `icon`.
+   */
+  button?: { icons?: readonly string[] }
 }
 
 /** Block types a Link block may hold directly: content without its own links or controls. */
@@ -88,6 +95,30 @@ function listTagField(items: 'items' | 'rows'): Field {
     ],
     admin: { description: `None: the ${items} go straight into the parent. ul and ol: make each ${items === 'items' ? 'item' : 'row'} a list item (a stack with the tag li).` },
   }
+}
+
+/** The button's icon fields: the icon (empty: none) and its side. */
+function buttonIconFields(names: readonly string[]): Field[] {
+  return [
+    {
+      name: 'icon',
+      type: 'select',
+      label: 'Icon',
+      options: names.map((value) => ({ label: iconLabel(value), value })),
+      admin: { placeholder: 'None' },
+    },
+    {
+      name: 'iconPosition',
+      type: 'select',
+      label: 'Icon side',
+      defaultValue: 'end',
+      options: [
+        { label: 'After the label', value: 'end' },
+        { label: 'Before the label', value: 'start' },
+      ],
+      admin: { custom: { builderCondition: { field: 'icon', truthy: true } } },
+    },
+  ]
 }
 
 /**
@@ -293,6 +324,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     },
   })
 
+  const buttonIcons = options?.button?.icons ?? []
   const button = defineBlock({
     type: 'button',
     label: 'Button',
@@ -302,13 +334,18 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     fields: [
       { name: 'label', type: 'text', label: 'Label', required: true, localized: true },
       linkField({ collections: linkCollections }),
+      ...(buttonIcons.length > 0 ? buttonIconFields(buttonIcons) : []),
     ],
     defaultClassName: 'inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground',
+    ...(buttonIcons.length > 0 ? { parts: { icon: { label: 'Icon' } } } : {}),
     ai: {
       description:
         'A call-to-action button. "link.type" is "url" (set "link.url") or "reference" (set "link.reference" to ' +
-        '{ relationTo, value }). Without a link it renders as plain text. For a button with an icon, use a link block ' +
-        'that holds a text block and an icon block.',
+        '{ relationTo, value }). Without a link it renders as plain text. ' +
+        (buttonIcons.length > 0
+          ? `Optional "icon" (one of ${buttonIcons.join(', ')}) draws an icon after the label, or before it with "iconPosition": "start". ` +
+            'Put "gap-2" in the className for space between them; the icon is as tall as the text unless "partClassName": { "icon": "size-5" } sets its size.'
+          : 'For a button with an icon, use a link block that holds a text block and an icon block.'),
       example: {
         type: 'button',
         props: { label: 'Contact us', link: exampleLink },

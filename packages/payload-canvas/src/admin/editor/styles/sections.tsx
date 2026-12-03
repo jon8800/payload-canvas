@@ -9,7 +9,7 @@ import { useRuntime } from '../runtime'
 import { BoxModel, MiniField, MiniRow } from './BoxModel'
 import { useStyles } from './context'
 import { mainGroup } from './mainGroup'
-import { AutoControl, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
+import { AutoControl, PositionGrid, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
 import type { Suggestion } from './popover'
 import * as I from './icons'
 import { propertiesIn, propertyDef } from './model'
@@ -240,13 +240,16 @@ function SizeSection() {
         <MiniField prop="max-width" caption="Width" suggestions={maxWidth} />
         <MiniField prop="max-height" caption="Height" suggestions={size} />
       </MiniRow>
-      <SubSection title="More sizing" props={['min-width', 'min-height', 'aspect-ratio', 'object-fit']}>
+      <SubSection title="More sizing" props={['min-width', 'min-height', 'aspect-ratio', 'object-fit', 'object-position']}>
         <MiniRow label="Min">
           <MiniField prop="min-width" caption="Width" suggestions={size} />
           <MiniField prop="min-height" caption="Height" suggestions={size} />
         </MiniRow>
         <Row prop="aspect-ratio" label="Ratio" />
         <Row prop="object-fit" label="Fit" />
+        <Row prop="object-position" label="Focus">
+          <PositionGrid prop="object-position" />
+        </Row>
       </SubSection>
     </Section>
   )
@@ -371,6 +374,7 @@ function EffectsSection() {
         <SliderControl prop="opacity" min={0} max={100} step={5} unit="%" />
       </Row>
       <Row prop="shadow" />
+      <Row prop="backdrop-blur" label="Backdrop blur" />
       <Row prop="cursor" />
     </Section>
   )

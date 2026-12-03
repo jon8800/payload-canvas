@@ -14,7 +14,10 @@ import {
   isFontWeight,
   isGradientAngle,
   isGradientStop,
+  isArbitrary,
+  isBlurValue,
   isInset,
+  isLegacyObjectPosition,
   isLegacyGradient,
   isRadius,
   isShadow,
@@ -149,6 +152,22 @@ const SPECS: PropertySpec[] = [
       accept: isAspectValue,
     }),
     prop('object-fit', 'Object fit', 'enum', 'object', { options: options('contain', 'cover', 'fill', 'none', 'scale-down') }),
+    // Tailwind 4 names; the old corner names (object-left-top) are read too, written as the new ones.
+    prop('object-position', 'Object position', 'enum', 'object', {
+      options: options(
+        ['top-left', 'Top left'],
+        'top',
+        ['top-right', 'Top right'],
+        'left',
+        'center',
+        'right',
+        ['bottom-left', 'Bottom left'],
+        'bottom',
+        ['bottom-right', 'Bottom right'],
+      ),
+      accept: isArbitrary,
+      aliases: [{ prefix: 'object', accept: isLegacyObjectPosition }],
+    }),
     prop('size', 'Size (width and height)', 'spacing', 'size', { hidden: true }),
   ]),
   ...group('typography', [
@@ -211,6 +230,10 @@ const SPECS: PropertySpec[] = [
   ...group('effects', [
     prop('opacity', 'Opacity', 'number', 'opacity'),
     prop('shadow', 'Shadow', 'token', 'shadow', { tokens: 'shadows', bare: 'DEFAULT', accept: isShadow }),
+    prop('backdrop-blur', 'Backdrop blur', 'enum', 'backdrop-blur', {
+      options: options('none', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'),
+      accept: isBlurValue,
+    }),
     prop('cursor', 'Cursor', 'enum', 'cursor', {
       options: options('auto', 'default', 'pointer', 'wait', 'text', 'move', 'help', 'not-allowed', 'none', 'grab', 'grabbing'),
       accept: isCursorValue,

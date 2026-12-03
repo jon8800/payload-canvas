@@ -50,6 +50,7 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
    - [Whole-page editing: regions outside the layout](#whole-page-editing-regions-outside-the-layout)
    - [The site's header and footer on the canvas](#the-sites-header-and-footer-on-the-canvas)
 8. [Custom blocks](#custom-blocks)
+   - [Change a default block: `extendBlock`](#change-a-default-block-extendblock)
    - [Interactive blocks on the canvas](#interactive-blocks-on-the-canvas)
    - [Validation, hooks and access on block fields](#validation-hooks-and-access-on-block-fields)
    - [Built-in blocks](#built-in-blocks)
@@ -1159,6 +1160,7 @@ export const blocks = [...defaultBlocks({ linkCollections: ['pages'] }), pricing
     - The poster's focal point (`focalX`, `focalY`) sets `object-position` on the video, with the image block's rule: Payload's default 50/50 leaves the crop to the classes (`object-top`).
     - **Phone video** (`phoneVideo`, an upload, or `phoneUrl`, a video file link): a smaller copy that screens up to 767 px wide load instead (`<source media="(max-width: 767px)">`). Use an upright crop with the poster's framing: the poster's `object-position` applies to it too. To keep the framing, cut a crop of width `W` from a source of width `S` at `x = focalX% × (S − W)`. The file is picked once, when the video loads; a later resize does not switch it. An autoplaying video loads only the picked file: the script checks the screen width and sets that one `src`, so a phone never downloads the large file too (0.6.11; before, a browser could fetch both). A browser that cannot play the picked file keeps the poster and fetches nothing more (0.6.12): encode both files in the same format. A video that the visitor starts keeps both files as `<source>` elements, and the browser picks.
     - A hero background video: in a stack with `relative isolate`, a `video` first with `autoplay`, `muted`, `loop`, `decorative`, `priority` and a `poster`, and the classes `absolute inset-0 -z-10 size-full object-cover`.
+  - `button`: an optional icon before or after the label (0.6.18). Give the block list your icon names, and the components your icons: `defaultBlocks({ button: { icons: ICON_NAMES } })` and `builtinComponents({ icons })`, the same names and map as the [icon block](#built-in-blocks). The button then has **Icon** (empty: none) and **Icon side** (**After the label**, the default, or **Before the label**). The icon is decoration (`aria-hidden`), as tall as the text, and takes the classes of the button's `icon` part (**Style target** → **Icon**, for example `size-5`). Put a gap in the button's classes (`gap-2`). With an icon, the label sits in its own `<span>`, which the canvas edits in place. `builtinComponents({ icons })` includes the `button` component that draws the icon (`buttonComponent(icons)` from `payload-canvas/react`); a `button` key of yours wins over it.
   - `heading`: `accent`, words of the text to highlight. They render as `<em>`. Style them with classes on the heading, for example `[&_em]:text-primary [&_em]:not-italic`.
   - `stack`: `as` (the inspector's **Tag**) also takes `ol`, `ul`, `li`, `dl`, `dt`, `dd`, `figure` and `figcaption`, for lists, term lists and captions. It takes no `p` or `span`: those cannot hold block children such as a heading.
 - The `menu` block folds its links into a "Menu" button and a panel on small screens. Set `ctaLabel` and `cta` (a link) to add a button as the last row of that panel, for example the header's call to action, which a header hides on phones. The inline links, and so the wide-screen header, do not change. `toggleLabel` is the text of the menu button (default "Menu"). The menu's labels (`label`, `toggleLabel`, `submenuLabel`) store nothing until someone types one: empty, they use the site's labels (`builtinComponents({ labels: { menu } })`, see [Labels](#labels)) or English. The panel and dropdown colours read the theme's CSS variables (`--color-background`, `--color-foreground`, `--color-border`, `--color-primary`) with the system colours as the fallback, so the menu needs no particular design system.
@@ -1168,6 +1170,25 @@ export const blocks = [...defaultBlocks({ linkCollections: ['pages'] }), pricing
 - `field` and `richText` give each rich-text heading an `id` from its text, for `#id` links and the [table of contents](#table-of-contents): `headingId('Über uns & Preise')` is `uber-uns-preise`. A repeated text gets `-2`, `-3`, and a heading without letters or digits gets `section`. `richTextHeadings(value)` in `payload-canvas/core` lists the headings with the same ids (`{ id, text, level, node }`). Two rich texts on one page with the same heading text give two elements the same id; the first one wins a `#id` link.
 - Photos in rich text (`field`, `richText` and `renderRichText`) render as one `<img class="builder-richtext-image">` with a `srcset` of Payload's resized copies that have the photo's own shape. Cropped sizes never join, so the whole photo shows at every screen width. The original joins only when it is light (not a PNG, 600 KB or less) and no copy is 1920 px wide. URLs get `?v=<id>-<updatedAt>`, so an edited photo gets a new URL. The image has `width` and `height` from the original, `loading="lazy"`, `decoding="async"` and `sizes="auto, (min-width: 1024px) 768px, 100vw"`. The alt text is the upload node's alt, then the media alt. An upload that is only an id (not loaded) renders nothing. Other files keep Payload's default link. Round the corners from the site's CSS: `.prose { --builder-richtext-image-radius: 0.75rem; }`. The default styles use `:where()`, so any rule of the site on `.builder-richtext-image` wins.
 - A list holds its items as `listItem` blocks in its `items` slot, so each item can be selected, dragged, styled and edited on the canvas. Enter at the end of an item adds the next one; Backspace at the start of an item joins it to the one before. Older layouts stored the items as a prop (`props.items: [{ text }]`). `normalizeLayout` turns them into `listItem` blocks when a layout loads, and the List component still renders the old prop until the layout is saved again. A list whose `items` prop is bound to document data keeps the old form. A `listItem` takes an optional `link` (the same link group as `button`): the item renders as `<li><a href>text</a></li>`, and the text stays editable in place. Do not set it on items of a list inside a `link` block, because a link cannot hold another link; the item's link is a prop, so the link block's type rules do not catch it.
+
+### Change a default block: `extendBlock`
+
+`extendBlock(list, type, patch)` returns the block list with one definition changed. Use it to add a field or a part to a default or built-in block without copying the block.
+
+```ts
+import { defaultBlocks, extendBlock } from 'payload-canvas/blocks'
+
+export const blocks = extendBlock(defaultBlocks({ linkCollections: ['pages'] }), 'heading', {
+  fields: [{ name: 'eyebrow', type: 'text', label: 'Eyebrow' }],
+  parts: { eyebrow: { label: 'Eyebrow' } },
+})
+```
+
+- As an object, `fields` go after the block's own fields, `parts` and `slots` join the block's own, `classes` are added, and every other key replaces the block's value.
+- As a function, it gets the definition and returns the keys to change: `extendBlock(list, 'button', (def) => ({ fields: [...def.fields, arrow] }))`. Keys it leaves out stay.
+- The definition keeps its `upgrade`, `parts` and `ai` text unless the patch sets them. A patch's `upgrade` runs after the block's own, so a site can move its old data to a new shape (see the `upgrade` key above).
+- It throws when the list has no block of `type`, or when the patch changes the type. So a block that the plugin renames shows at once.
+- The other definitions stay the same objects. The component stays the block's own: render the new fields with your own component under the same key in your components map.
 
 ### Where a block renders: `useCanvasMode()`
 
@@ -2155,7 +2176,7 @@ How it is stored:
 ## Styling
 
 - **Classes.** Each block stores Tailwind v4 classes in `className`. Variants use normal Tailwind syntax: `md:flex-row`, `hover:bg-primary`, `dark:text-white`.
-- **Styles panel.** Visual controls for layout, spacing, size, position, typography, background, border and effects read and write classes. The breakpoint bar (`base`, `sm`, `md`, `lg`, `xl`, `2xl`) and the state bar (Default, Hover, Focus, Active) set the variant prefix. A line under them says what the controls change: "Editing this block at all screen sizes", or "Editing .card at md · 768 px and wider" while you edit a class.
+- **Styles panel.** Visual controls for layout, spacing, size, position, typography, background, border and effects read and write classes. Size → **More sizing** → **Focus** sets `object-position` for an image or a video: a 3 x 3 grid (`object-top-left` … `object-bottom-right`) and an input for any other value (`25% 75%` writes `object-[25%_75%]`). Effects → **Backdrop blur** sets `backdrop-blur-*` (`none`, `xs` … `3xl`, or a value such as `[2px]`). Both are new in 0.6.18. The breakpoint bar (`base`, `sm`, `md`, `lg`, `xl`, `2xl`) and the state bar (Default, Hover, Focus, Active) set the variant prefix. A line under them says what the controls change: "Editing this block at all screen sizes", or "Editing .card at md · 768 px and wider" while you edit a class.
 - **The Classes field** at the top of the Styles tab holds every class the controls do not show. [Editable classes](#editable-classes) are solid chips: click one to edit that class. Other classes (`dark:pt-4`, a code `@utility` class) are quiet chips in monospace: click one to change it, or × to remove it. Classes that a control shows (`p-4`, `md:flex`) have no chip. The input at the end adds any class, with suggestions. The "⋯" menu has **New class from these styles…**, **Import from the site's CSS** and **Edit as text** (the whole class list as one text box).
 - **Hide a block.** The inspector's **Advanced** tab has **Hide at all screen sizes** (`block.hidden`): the site does not render the block. To hide it at some sizes only, use Styles → Layout → **Display** → **Hidden** at a breakpoint. Hidden at `md` writes `md:hidden`: the block hides at `md` and wider. To hide it only on small screens, set Hidden at **All sizes** and a display at `md`: `hidden md:flex`.
 - **Site classes.** The **Classes** field in the Styles panel suggests your CSS entry's own static `@utility` classes (`type-h2`, `btn-primary`, `glass`) before Tailwind's classes. When the input gets the focus, it lists them by group, without the ones the block has. Typing filters them by class name or label. After a typed variant such as `md:`, the input lists them again, and the picked class gets the variant, as when you type it. A site class on the block shows its label next to the class name, and its tooltip shows the rule's CSS. A comment right above the rule sets a label and a group: `/* @canvas Buttons: Primary button */` (group "Buttons", label "Primary button") or `/* @canvas Primary button */` (a label only). Without a comment the class shows by its name. Classes from the files the entry imports count too, but not from packages in `node_modules`, and not functional utilities such as `tab-*`. `getStyleTokens()` returns them as `siteClasses` (`{ name, label?, group?, css }`). The MCP tool `listBlocks` and the assistant's prompt list them, so agents use the site's look.
@@ -2236,20 +2257,22 @@ function Gallery({ attributes, className, partAttributes, slots }: BlockComponen
 
 ### HTML attributes
 
-Each block can carry three HTML attributes in `block.attrs`. Edit them in the inspector's **Advanced** tab.
+Each block can carry HTML attributes in `block.attrs`. Edit them in the inspector's **Advanced** tab.
 
 | Key | HTML | What it does |
 | --- | --- | --- |
 | `id` | `id` | An anchor for `#id` links, for example `contact`. Letters, digits, `-` and `_`, starting with a letter. Unique in the layout. |
 | `ariaLabel` | `aria-label` | The name screen readers read, for example for a link that shows only an icon. |
 | `ariaHidden` | `aria-hidden="true"` | Screen readers skip the block: decorative shapes, dots and repeated links. |
+| `data` | `data-*` | Data attributes by name without `data-` (0.6.18): `{ "morph": "case-1" }` gives `data-morph="case-1"`. For the site's own scripts and link components, for example to start a shared-element transition. |
 
 ```json
 { "id": "b_k3x9qa", "type": "stack", "attrs": { "id": "contact", "ariaLabel": "Contact us" } }
 ```
 
 - `RenderLayout` puts them in `attributes`, which every block component spreads on its root element.
-- An update merges per key: `{ "type": "update", "id": "b_k3x9qa", "attrs": { "ariaHidden": true, "ariaLabel": null } }`. `null` removes a key, and `attrs: null` removes all.
+- An update merges per key: `{ "type": "update", "id": "b_k3x9qa", "attrs": { "ariaHidden": true, "ariaLabel": null } }`. `null` removes a key, and `attrs: null` removes all. `data` is one key: an update's `data` replaces all data attributes.
+- A data attribute name holds lower-case letters, digits and `-`, and starts with a letter. Names that start with `block-`, `builder-`, `motion` or `slot` are the builder's own and are refused. The **Data attributes** field takes one `name=value` per line; a leading `data-` is dropped. A button or a link gives them to the site's link component (`linkComponent`) with its other attributes.
 - Inserting a block with an id the layout already uses fails, and so does an update to such an id. A duplicate, a paste and a second copy of a section leave out the id. `validateLayout` reports a repeated id as a `constraint` problem, which blocks publishing.
 - Inside a collection list item or a repeat row, only the first item keeps the `id`. The other items leave it out, so the id stays unique on the page.
 - A Payload `blocks` field cannot store them, so the Advanced tab is hidden there.

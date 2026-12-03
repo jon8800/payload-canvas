@@ -2,7 +2,7 @@
 // Owner: core agent. Signatures here are the contract other parts build against.
 
 export * from './types'
-export { checkAttrs, htmlAttributes, htmlIdClash, htmlIdProblem, htmlIdsOf, patchAttrs, withoutTakenHtmlIds } from './attrs'
+export { checkAttrs, dataNameProblem, dataText, htmlAttributes, htmlIdClash, htmlIdProblem, htmlIdsOf, parseDataText, patchAttrs, withoutTakenHtmlIds } from './attrs'
 export { createId } from './ids'
 export { duplicateOperation, freeValue, uniquePropClashes, uniquePropValues, uniquePropValuesAt, uniqueScopeOf, withUniqueProps, type UniquePropClash } from './uniqueProps'
 export { newBlockOf } from './starter'
@@ -44,7 +44,7 @@ export { countSlotItems, isUnwrappedList } from './slotItems'
 export * from './visibility'
 export * from './components'
 export { TEXT_LIST_BLOCK, TEXT_LIST_ITEM_BLOCK, TEXT_LIST_SLOT, joinListItem, splitListItem, type ListItemEdit } from './textList'
-export { ancestorsError, blockName, defineBlock, defineSection, type SectionBlockInput, type SectionInput, fitsParent, getBlockDefinition, orderedSlots, placementError, upgradeLayout, checkSectionVariants, sectionsWithDefaultClassNames, sectionsWithVariants, slotAccepts, slotAcceptsAt, slotNames, starterSlots, withDefaultClasses, withDefaultClassNames, withInlineBlocks } from './blocks'
+export { ancestorsError, blockName, type BlockPatch, defineBlock, defineSection, extendBlock, type SectionBlockInput, type SectionInput, fitsParent, getBlockDefinition, orderedSlots, placementError, upgradeLayout, checkSectionVariants, sectionsWithDefaultClassNames, sectionsWithVariants, slotAccepts, slotAcceptsAt, slotNames, starterSlots, withDefaultClasses, withDefaultClassNames, withInlineBlocks } from './blocks'
 export {
   carryContent,
   DEFAULT_VARIANT_LABEL,

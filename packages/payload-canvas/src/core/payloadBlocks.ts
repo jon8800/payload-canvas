@@ -129,7 +129,7 @@ export function payloadBlocksProblems(layout: Layout, storage: PayloadBlocksStor
       const classKeys = def.payload?.classKeys
       if ((block.className && !classKeys?.className) || (block.partClassName && !classKeys?.partClassName)) problems.push(`${name}: this field cannot store Tailwind classes.`)
       if (block.motion) problems.push(`${name}: this field cannot store animations.`)
-      if (block.attrs) problems.push(`${name}: this field cannot store HTML attributes (id, aria-label, aria-hidden).`)
+      if (block.attrs) problems.push(`${name}: this field cannot store HTML attributes (id, aria-label, aria-hidden, data-*).`)
       if (block.bindings) problems.push(`${name}: this field cannot store bindings.`)
       if (block.hidden) problems.push(`${name}: this field cannot store hidden blocks.`)
       if (block.editableItems) problems.push(`${name}: this field cannot store "Editors can add, remove and reorder its items".`)

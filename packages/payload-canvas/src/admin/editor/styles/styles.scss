@@ -536,6 +536,74 @@
   }
 
   // Segmented icon buttons
+  // The object-position grid (`PositionGrid` in controls.tsx): nine cells, then a value input.
+  .builder-styles__position {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .builder-styles__position-grid {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(3, 14px);
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--bs-border);
+    border-radius: var(--style-radius-s, 4px);
+    background: var(--theme-input-bg, var(--theme-elevation-0));
+  }
+
+  .builder-styles__position-cell {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--theme-elevation-300);
+    }
+
+    &:hover {
+      background: var(--theme-elevation-100);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--theme-elevation-150);
+
+      &::after {
+        width: 6px;
+        height: 6px;
+        background: var(--theme-text);
+      }
+    }
+
+    &[aria-pressed='true'][data-source='inherited'],
+    &[aria-pressed='true'][data-source='shorthand'] {
+      background: var(--theme-elevation-50);
+
+      &::after {
+        background: var(--bs-muted);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-success-500, var(--theme-text));
+      outline-offset: 1px;
+    }
+  }
+
   .builder-styles__segmented-wrap {
     display: flex;
     flex: 1;

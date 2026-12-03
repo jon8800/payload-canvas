@@ -10,6 +10,33 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 /** Letters, digits, "-" and "_", starting with a letter: safe in `#anchor` links and CSS selectors. */
 const HTML_ID = /^[A-Za-z][\w-]*$/
 
+/** A `data-*` name without `data-`: lower-case letters, digits and "-", starting with a letter. */
+const DATA_NAME = /^[a-z][a-z0-9-]*$/
+
+/** Names the renderer and the canvas use themselves. */
+const RESERVED_DATA = /^(block-|builder-|motion|slot)/
+
+/** Why the text cannot be a data attribute name (without `data-`), or null when it can. */
+export function dataNameProblem(name: string): string | null {
+  if (!DATA_NAME.test(name)) return 'A data attribute name holds only lower-case letters, digits and "-", and starts with a letter.'
+  if (RESERVED_DATA.test(name)) return `"data-${name}" is used by the builder. Pick another name.`
+  return null
+}
+
+/** Checks `attrs.data`: a map of names to strings. Empty values are left out. */
+function checkData(value: unknown): Record<string, string> | undefined | string {
+  if (!isPlainObject(value)) return 'attrs.data must be an object of names and texts'
+  const data: Record<string, string> = {}
+  for (const [name, raw] of Object.entries(value)) {
+    if (raw === undefined || raw === null || raw === '') continue
+    if (typeof raw !== 'string') return `attrs.data.${name} must be a string`
+    const problem = dataNameProblem(name)
+    if (problem) return `attrs.data "${name}": ${problem}`
+    data[name] = raw
+  }
+  return Object.keys(data).length > 0 ? data : undefined
+}
+
 /** Why the text cannot be an HTML id, or null when it can. */
 export function htmlIdProblem(id: string): string | null {
   if (HTML_ID.test(id)) return null
@@ -38,8 +65,12 @@ export function checkAttrs(value: unknown): BlockAttrs | undefined | string {
     } else if (key === 'ariaHidden') {
       if (typeof raw !== 'boolean') return 'attrs.ariaHidden must be a boolean'
       if (raw) attrs.ariaHidden = true
+    } else if (key === 'data') {
+      const data = checkData(raw)
+      if (typeof data === 'string') return data
+      if (data) attrs.data = data
     } else {
-      return `Unknown attrs key "${key}". Use id, ariaLabel or ariaHidden.`
+      return `Unknown attrs key "${key}". Use id, ariaLabel, ariaHidden or data.`
     }
   }
   return Object.keys(attrs).length > 0 ? attrs : undefined
@@ -47,7 +78,7 @@ export function checkAttrs(value: unknown): BlockAttrs | undefined | string {
 
 /**
  * `attrs` after an update patch: each key given replaces that key, `null` (or "" / false) removes
- * it, keys left out stay. `patch: null` removes all. Returns the result and the patch that undoes it.
+ * it, keys left out stay. `data` is one key: a patch's `data` replaces the whole map. `patch: null` removes all. Returns the result and the patch that undoes it.
  */
 export function patchAttrs(
   before: BlockAttrs | undefined,
@@ -74,6 +105,7 @@ export function htmlAttributes(attrs: BlockAttrs | undefined): Record<string, st
   if (attrs.id) out.id = attrs.id
   if (attrs.ariaLabel) out['aria-label'] = attrs.ariaLabel
   if (attrs.ariaHidden) out['aria-hidden'] = 'true'
+  for (const [name, value] of Object.entries(attrs.data ?? {})) out[`data-${name}`] = value
   return out
 }
 
@@ -118,4 +150,29 @@ export function withoutTakenHtmlIds(block: Block, taken: ReadonlySet<string> | R
     })
   }
   return changed ? { ...next, slots } : next
+}
+
+/** `attrs.data` as text for the inspector: one `name=value` per line. */
+export function dataText(data: Record<string, string> | undefined): string {
+  return Object.entries(data ?? {}).map(([name, value]) => `${name}=${value}`).join('\n')
+}
+
+/**
+ * Reads the inspector's text, one `name=value` per line (a leading `data-` is dropped, blank lines
+ * are skipped), into `attrs.data`. Returns `undefined` for no attributes, or the error message.
+ */
+export function parseDataText(text: string): Record<string, string> | undefined | string {
+  const data: Record<string, string> = {}
+  for (const [index, line] of text.split('\n').entries()) {
+    if (!line.trim()) continue
+    const equals = line.indexOf('=')
+    if (equals < 0) return `Line ${index + 1}: write name=value.`
+    const name = line.slice(0, equals).trim().replace(/^data-/, '')
+    const problem = dataNameProblem(name)
+    if (problem) return `Line ${index + 1}: ${problem}`
+    data[name] = line.slice(equals + 1).trim()
+  }
+  const checked = checkAttrs({ data })
+  if (typeof checked === 'string') return checked
+  return checked?.data
 }

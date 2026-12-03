@@ -91,6 +91,13 @@ export type BlockAttrs = {
   ariaLabel?: string
   /** `aria-hidden="true"`: screen readers skip the element (decorative shapes, repeated links). */
   ariaHidden?: boolean
+  /**
+   * `data-*` attributes, by name without `data-` (`{ morph: 'case-1' }` renders `data-morph="case-1"`).
+   * Names: lower-case letters, digits and "-", starting with a letter; not `block-*`, `builder-*`,
+   * `motion*` or `slot*`, which the renderer uses. A site's own components (a link component)
+   * can read them, for example to start a shared-element transition.
+   */
+  data?: Record<string, string>
 }
 
 /** An update of `attrs`: a key replaces that key, `null` removes it, keys left out stay. */

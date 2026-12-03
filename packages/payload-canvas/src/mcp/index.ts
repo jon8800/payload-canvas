@@ -168,6 +168,11 @@ const attrsArg = z
     id: z.string().nullable().optional().describe('The element id, for "#id" links. Unique in the layout. Letters, digits, - and _, starting with a letter.'),
     ariaLabel: z.string().nullable().optional().describe('aria-label: the name screen readers read.'),
     ariaHidden: z.boolean().nullable().optional().describe('true: aria-hidden, screen readers skip the block (decorative shapes, repeated links).'),
+    data: z
+      .record(z.string(), z.string())
+      .nullable()
+      .optional()
+      .describe('data-* attributes by name without "data-": { "morph": "case-1" } renders data-morph="case-1". Lower-case letters, digits and -. Replaces all data attributes; null removes them.'),
   })
   .describe('HTML attributes of the block element.')
 

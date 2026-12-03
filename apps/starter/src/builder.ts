@@ -11,7 +11,8 @@ import { accessDemo, accessDemoBlock } from '@/legacy-fixture/accessDemo'
 export { resolveLink } from '@/lib/links'
 
 export const builderBlocks = [
-  ...defaultBlocks({ mediaCollection: 'media', linkCollections: ['pages', 'posts'] }),
+  // `button.icons`: a button may show an icon from the same set as the icon block.
+  ...defaultBlocks({ mediaCollection: 'media', linkCollections: ['pages', 'posts'], button: { icons: ICON_NAMES } }),
   // `embed: {}` turns on the Embed block (custom HTML). Everyone who may edit a page may change its
   // code. To limit that, pass `canEdit`, for example `({ req }) => req.user?.role === 'admin'`.
   ...builtinBlocks({ icons: ICON_NAMES, embed: {} }),

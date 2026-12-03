@@ -13,6 +13,7 @@ const PUBLIC_FUNCTIONS = [
   'defaultBlocks',
   'defineBlock',
   'defineSection',
+  'extendBlock',
   'fromPayloadBlocks',
   'linkField',
   'listCollectionsOf',

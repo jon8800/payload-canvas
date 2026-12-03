@@ -25,6 +25,7 @@ export {
 export { parseVideoUrl, type VideoEmbed } from './components/videoUrl'
 export { editableImage, editableText, EDITABLE_IMAGE_ATTRIBUTE, EDITABLE_TEXT_ATTRIBUTE } from './render/editable'
 export { defaultComponents } from './components'
+export { buttonComponent } from './components/Button'
 export { lazyBlock } from './components/lazyBlock'
 export * from './components/builtins'
 export { BuilderStyle, RenderLayout } from './render/RenderLayout'

@@ -62,6 +62,45 @@ export function defineBlock<T extends BlockDefinition>(def: T): T {
   return def
 }
 
+/**
+ * A change to one block definition for `extendBlock`. As an object: `fields` are added after the
+ * block's own fields, `parts` and `slots` join the block's own, `classes` are added, `upgrade` runs
+ * after the block's own upgrade, and every other key replaces the block's value. As a function: it
+ * gets the definition and returns the keys to change; keys it leaves out stay as they are.
+ */
+export type BlockPatch = Partial<Omit<BlockDefinition, 'type'>> | ((def: BlockDefinition) => Partial<BlockDefinition>)
+
+/**
+ * The block list with one definition changed, for example a field added to the default `button`.
+ * Returns a new list; the other definitions stay the same objects. Throws when the list has no
+ * block of `type`, so a renamed block shows at once. The definition keeps its `upgrade`, `parts`
+ * and `ai` text unless the patch sets them.
+ */
+export function extendBlock(list: readonly BlockDefinition[], type: string, patch: BlockPatch): BlockDefinition[] {
+  const index = list.findIndex((def) => def.type === type)
+  if (index < 0) throw new Error(`extendBlock: the block list has no block of type "${type}".`)
+  const def = list[index]
+  const next = typeof patch === 'function' ? { ...def, ...patch(def) } : mergePatch(def, patch)
+  if (next.type !== type) throw new Error(`extendBlock: the patch for "${type}" must not change the block's type.`)
+  const out = [...list]
+  out[index] = next
+  return out
+}
+
+function mergePatch(def: BlockDefinition, patch: Partial<Omit<BlockDefinition, 'type'>>): BlockDefinition {
+  const { fields, parts, slots, classes, upgrade, ...rest } = patch
+  const next: BlockDefinition = { ...def, ...rest }
+  if (fields) next.fields = [...def.fields, ...fields]
+  if (parts) next.parts = { ...def.parts, ...parts }
+  if (slots) next.slots = { ...def.slots, ...slots }
+  if (classes) next.classes = [...new Set([...(def.classes ?? []), ...classes])]
+  if (upgrade) {
+    const own = def.upgrade
+    next.upgrade = own ? (block) => upgrade(own(block)) : upgrade
+  }
+  return next
+}
+
 /** A block in `defineSection` input: like `Block`, but `id` may be left out (here and in every slot). */
 export type SectionBlockInput = Omit<Block, 'id' | 'slots'> & { id?: string; slots?: Record<string, SectionBlockInput[]> }
 

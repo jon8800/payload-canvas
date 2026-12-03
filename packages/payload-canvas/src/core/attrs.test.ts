@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { defaultBlocks } from '../blocks'
 import { sectionInsertOps } from '../mcp/shared'
 import { RenderLayout } from '../react'
-import { checkAttrs, htmlAttributes, withoutTakenHtmlIds } from './attrs'
+import { checkAttrs, dataText, htmlAttributes, parseDataText, withoutTakenHtmlIds } from './attrs'
 import { applyOperation, applyOperations } from './operations'
 import { normalizeLayout } from './tree'
 import type { Layout } from './types'
@@ -18,6 +18,57 @@ const layout = (): Layout => ({
   blocks: [
     { id: 'a', type: 'stack', attrs: { id: 'contact', ariaLabel: 'Contact' }, slots: { children: [{ id: 'b', type: 'text', props: { text: 'Hi' } }] } },
   ],
+})
+
+describe('data attributes', () => {
+  it('checks names, drops empty values, and renders data-*', () => {
+    assert.deepEqual(checkAttrs({ data: { morph: 'case-1', empty: '' } }), { data: { morph: 'case-1' } })
+    assert.equal(checkAttrs({ data: {} }), undefined)
+    assert.match(String(checkAttrs({ data: { Morph: 'x' } })), /lower-case letters/)
+    assert.match(String(checkAttrs({ data: { 'block-id': 'x' } })), /used by the builder/)
+    assert.match(String(checkAttrs({ data: { motion: 'x' } })), /used by the builder/)
+    assert.match(String(checkAttrs({ data: { n: 1 } })), /must be a string/)
+    assert.deepEqual(htmlAttributes({ id: 'a', data: { morph: 'case-1', 'track-id': '7' } }), { id: 'a', 'data-morph': 'case-1', 'data-track-id': '7' })
+  })
+
+  it('an update replaces the whole map, and the inverse restores it', () => {
+    const before: Layout = { version: 1, blocks: [{ id: 'a', type: 'stack', attrs: { id: 'x', data: { one: '1' } } }] }
+    const result = applyOperation(before, { type: 'update', id: 'a', attrs: { data: { two: '2' } } })
+    assert.ok(result.ok)
+    assert.deepEqual(result.layout.blocks[0].attrs, { id: 'x', data: { two: '2' } })
+    const undone = applyOperations(result.layout, result.inverse)
+    assert.ok(undone.ok)
+    assert.deepEqual(undone.layout, before)
+    const cleared = applyOperation(before, { type: 'update', id: 'a', attrs: { data: null } })
+    assert.ok(cleared.ok)
+    assert.deepEqual(cleared.layout.blocks[0].attrs, { id: 'x' })
+  })
+
+  it('normalizeLayout keeps the good names and drops the bad ones', () => {
+    const normal = normalizeLayout({ version: 1, blocks: [{ id: 'a', type: 'stack', attrs: { data: { ok: 'y', 'builder-x': 'n', Bad: 'n' } } }] })
+    assert.deepEqual(normal.blocks[0].attrs, { data: { ok: 'y' } })
+  })
+
+  it('validateLayout reports a bad name', () => {
+    const issues = validateLayout({ version: 1, blocks: [{ id: 'a', type: 'stack', attrs: { data: { 'slot-x': 'n' } } }] }, blocks)
+    assert.equal(issues.length, 1)
+    assert.match(issues[0].message, /used by the builder/)
+  })
+
+  it('reads and writes the inspector text', () => {
+    assert.deepEqual(parseDataText('morph=case-1\n\ndata-track = 7 \n'), { morph: 'case-1', track: '7' })
+    assert.equal(parseDataText('  '), undefined)
+    assert.match(String(parseDataText('morph')), /Line 1: write name=value/)
+    assert.match(String(parseDataText('ok=1\nBad=2')), /Line 2/)
+    assert.equal(dataText({ morph: 'case-1', track: '7' }), 'morph=case-1\ntrack=7')
+  })
+
+  it('reaches the rendered element', () => {
+    const html = renderToStaticMarkup(
+      createElement(RenderLayout, { layout: { version: 1, blocks: [{ id: 'a', type: 'text', props: { text: 'Hi' }, attrs: { data: { morph: 'x' } } }] }, blocks }),
+    )
+    assert.match(html, /data-morph="x"/)
+  })
 })
 
 describe('block attrs', () => {

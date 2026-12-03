@@ -1,9 +1,9 @@
 'use client'
 
-import { CheckboxInput, TextInput } from '@payloadcms/ui'
+import { CheckboxInput, TextareaInput, TextInput } from '@payloadcms/ui'
 import { useDeferredValue, useEffect, useState, type ChangeEvent } from 'react'
 
-import { blockParts, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf } from '../../core'
+import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText } from '../../core'
 import type { Block, Operation } from '../../core/types'
 import { BLOCK_TABS, parseTabPicks, preferredTab, tabFor, type BlockTab, type TabPicks } from './inspectorTab'
 import { styleTarget } from './styles/styleTarget'
@@ -452,6 +452,42 @@ function AdvancedFields({ block }: { block: Block }) {
         checked={block.attrs?.ariaHidden === true}
         onToggle={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaHidden: e.target.checked || null })}
       />
+      <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
+    </div>
+  )
+}
+
+/**
+ * `block.attrs.data` as text, one `name=value` per line. Each valid edit is stored at once; text
+ * with an error stays in the field with the message and is not stored.
+ */
+function DataAttributesField({ block, onChange }: { block: Block; onChange: (data: Record<string, string> | undefined) => void }) {
+  const stored = block.attrs?.data
+  const [draft, setDraft] = useState(() => ({ text: dataText(stored), source: stored, error: null as string | null }))
+  // Another change (undo, AI edit) replaced the stored value: show it. Compared as text, because
+  // the store keeps a copy of our own edit, and the user's half-typed line must stay.
+  if (dataText(stored) !== dataText(draft.source)) setDraft({ text: dataText(stored), source: stored, error: null })
+  return (
+    <div>
+      <TextareaInput
+        description='One per line, for example "morph=case-1". The site gets data-morph="case-1" on this block, for its own scripts and link components.'
+        label="Data attributes"
+        onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+          const text = e.target.value
+          const parsed = parseDataText(text)
+          if (typeof parsed === 'string') {
+            setDraft({ text, source: stored, error: parsed })
+            return
+          }
+          setDraft({ text, source: parsed, error: null })
+          onChange(parsed)
+        }}
+        path={`builder.${block.id}.attrs.data`}
+        rows={3}
+        showError={draft.error !== null}
+        value={draft.text}
+      />
+      {draft.error && <InputError>{draft.error}</InputError>}
     </div>
   )
 }

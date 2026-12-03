@@ -6,6 +6,7 @@ import { readsClientLinks, readsLinkComponent, withClientLinks, withLinkComponen
 import type { BlockComponentProps, BlockComponents } from '../../render/types'
 // The interactive blocks load their JavaScript only on pages that render them (see `../lazy`).
 import { Accordion, Carousel, FilterLink, Menu, Popup, Tab, Tabs } from '../lazy'
+import { buttonComponent } from '../Button'
 import type { MenuLabels } from '../Menu'
 import { AdjacentLinks, type AdjacentLinksLabels } from './AdjacentLinks'
 import type { CarouselLabels } from './Carousel'
@@ -34,7 +35,11 @@ export type BuiltinLabels = {
 }
 
 export type BuiltinComponentsOptions = {
-  /** The site's icons by name, for the `icon` block. The same names as `builtinBlocks({ icons })`. */
+  /**
+   * The site's icons by name, for the `icon` block and the button's optional icon. The same names
+   * as `builtinBlocks({ icons })` and `defaultBlocks({ button: { icons } })`. With them, the map
+   * also holds a `button` component that draws the icon.
+   */
   icons?: IconMap
   /** The site's labels, for example in its language: `{ carousel: { nextLabel: 'Weiter' } }`. */
   labels?: BuiltinLabels
@@ -82,7 +87,10 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     adjacentLinks: withLabels(AdjacentLinks, labels.adjacentLinks),
     embed: withLabels(Embed, labels.embed),
   }
-  if (options.icons) components.icon = iconComponent(options.icons)
+  if (options.icons) {
+    components.icon = iconComponent(options.icons)
+    components.button = buttonComponent(options.icons)
+  }
   // The menu is a default block: it joins the map only when the site gives it labels.
   if (labels.menu && Object.keys(labels.menu).length > 0) components.menu = withLabels(withClientLinks(Menu), labels.menu)
   return components

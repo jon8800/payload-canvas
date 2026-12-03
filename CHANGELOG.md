@@ -4,6 +4,17 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.18] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.18`.
+
+### Added
+
+- **`extendBlock(list, type, patch)` changes one block of a list.** A site can add fields, parts or slots to a default or built-in block without copying it. As an object, `fields` go after the block's own, `parts` and `slots` join the block's own, `classes` are added, and a patch's `upgrade` runs after the block's own. As a function, the patch gets the definition and returns the keys to change. The definition keeps its `upgrade`, `parts` and `ai` text. It throws when the list has no block of the type, so a renamed block shows at once. From `payload-canvas/blocks` and `payload-canvas/core`. See the README, "Change a default block: `extendBlock`".
+- **The button can show an icon before or after its label.** `defaultBlocks({ button: { icons: ICON_NAMES } })` adds **Icon** and **Icon side** to the button, with the same names as the icon block. `builtinComponents({ icons })` now holds a `button` component that draws the icon (`buttonComponent(icons)` from `payload-canvas/react`). The icon is decoration, as tall as the text, and takes the classes of the button's new `icon` part. A button without an icon renders the same markup as before.
+- **Data attributes on any block.** `block.attrs.data` holds `data-*` attributes by name without `data-` (`{ "morph": "case-1" }` gives `data-morph="case-1"`), for the site's own scripts and link components. The inspector's **Advanced** tab edits them as one `name=value` per line. Names are lower-case letters, digits and `-`; names that start with `block-`, `builder-`, `motion` or `slot` are refused. An update's `data` replaces all data attributes. The MCP tools, the assistant and the layout JSON Schema know the key. New exports from `payload-canvas/core`: `dataNameProblem`, `dataText`, `parseDataText`.
+- **Two Styles panel controls.** Size → **More sizing** → **Focus** sets `object-position`: a 3 x 3 grid and an input for any other value (`25% 75%` writes `object-[25%_75%]`). The old corner names (`object-left-top`) light the same cell. Effects → **Backdrop blur** sets `backdrop-blur-*`. The class model reads `object-center` and the other position names as `object-position` now; before, they were classes it did not manage.
+
 ## [0.6.17] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.17`.

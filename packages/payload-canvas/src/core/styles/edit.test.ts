@@ -237,6 +237,15 @@ describe('setStyleValue', () => {
     ['', 'text-color', BASE, '(--brand)', 'text-(--brand)'],
     ['', 'background-color', BASE, 'white/[0.3]', 'bg-white/[0.3]'],
     ['', 'shadow', BASE, '[0 0 4px #000]', 'shadow-[0_0_4px_#000]'],
+    // object-position and backdrop-blur (round trips with the object-fit class kept)
+    ['object-cover', 'object-position', BASE, 'top-left', 'object-cover object-top-left'],
+    ['object-cover object-left-top', 'object-position', BASE, 'bottom', 'object-cover object-bottom'],
+    ['object-cover object-center', 'object-position', v('md'), '[25% 75%]', 'object-cover object-center md:object-[25%_75%]'],
+    ['object-cover object-top', 'object-position', BASE, null, 'object-cover'],
+    ['object-cover object-top', 'object-fit', BASE, 'contain', 'object-contain object-top'],
+    ['', 'backdrop-blur', BASE, 'md', 'backdrop-blur-md'],
+    ['backdrop-blur-md bg-white/50', 'backdrop-blur', v('lg'), '[2px]', 'backdrop-blur-md bg-white/50 lg:backdrop-blur-[2px]'],
+    ['backdrop-blur-md', 'backdrop-blur', BASE, null, ''],
     // important is kept on replace
     ['pt-2!', 'padding-top', BASE, '4', 'pt-4!'],
     ['!pt-2', 'padding-top', BASE, '4', 'pt-4!'],

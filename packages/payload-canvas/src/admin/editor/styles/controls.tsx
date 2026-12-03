@@ -536,3 +536,52 @@ export function SliderControl({ prop, min, max, step, unit = '' }: { prop: strin
     </div>
   )
 }
+
+// ---------------------------------------------------------------------------
+// Position grid
+// ---------------------------------------------------------------------------
+
+/** The nine cells of the object-position grid, row by row. Old corner names light the same cell. */
+const POSITION_CELLS: Array<{ value: string; label: string; also?: string }> = [
+  { value: 'top-left', label: 'Top left', also: 'left-top' },
+  { value: 'top', label: 'Top' },
+  { value: 'top-right', label: 'Top right', also: 'right-top' },
+  { value: 'left', label: 'Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'right', label: 'Right' },
+  { value: 'bottom-left', label: 'Bottom left', also: 'left-bottom' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'bottom-right', label: 'Bottom right', also: 'right-bottom' },
+]
+
+/**
+ * A 3 x 3 grid for a position property (object-position), and a value input for any other
+ * position, such as "25% 75%". A click on the active cell clears it.
+ */
+export function PositionGrid({ prop }: { prop: string }) {
+  const { def, value, isSet, set } = useProp(prop)
+  const { tokens } = useStyles()
+  if (!def) return null
+  return (
+    <div className="builder-styles__position">
+      <fieldset className="builder-styles__position-grid" aria-label={def.label}>
+        {POSITION_CELLS.map((cell) => {
+          const active = value?.value === cell.value || (cell.also !== undefined && value?.value === cell.also)
+          return (
+            <button
+              key={cell.value}
+              type="button"
+              className="builder-styles__position-cell"
+              aria-pressed={active}
+              data-source={active ? value?.source : undefined}
+              data-tooltip={cell.label}
+              aria-label={cell.label}
+              onClick={() => set(active && isSet ? null : cell.value)}
+            />
+          )
+        })}
+      </fieldset>
+      <ValueInput prop={prop} suggestions={suggestionsFor(def, tokens)} placeholder="25% 75%" />
+    </div>
+  )
+}

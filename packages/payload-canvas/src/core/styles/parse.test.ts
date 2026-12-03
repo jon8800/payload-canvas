@@ -150,7 +150,23 @@ const PROPERTY_CASES: Array<[string, string | null, string | null]> = [
   ['aspect-3/4', 'aspect-ratio', '3/4'],
   ['aspect-[4/3]', 'aspect-ratio', '[4/3]'],
   ['object-cover', 'object-fit', 'cover'],
-  ['object-center', null, null],
+  ['object-center', 'object-position', 'center'],
+  ['object-top-left', 'object-position', 'top-left'],
+  ['object-bottom-right', 'object-position', 'bottom-right'],
+  ['object-left-top', 'object-position', 'left-top'],
+  ['object-[25%_75%]', 'object-position', '[25%_75%]'],
+  ['object-(--focus)', 'object-position', '(--focus)'],
+  ['object-contain', 'object-fit', 'contain'],
+  ['object-none', 'object-fit', 'none'],
+  ['object-middle', null, null],
+  // backdrop-blur-*
+  ['backdrop-blur-md', 'backdrop-blur', 'md'],
+  ['backdrop-blur-none', 'backdrop-blur', 'none'],
+  ['backdrop-blur-[2px]', 'backdrop-blur', '[2px]'],
+  ['backdrop-blur-(--glass)', 'backdrop-blur', '(--glass)'],
+  ['backdrop-blur-glass', 'backdrop-blur', 'glass'],
+  ['backdrop-brightness-50', null, null],
+  ['blur-md', null, null],
   // layout
   ['block', 'display', 'block'],
   ['hidden', 'display', 'hidden'],
@@ -363,11 +379,11 @@ describe('property table', () => {
   const REQUIRED: Record<string, string[]> = {
     layout: ['display', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self', 'gap', 'gap-x', 'gap-y', 'grid-cols', 'grid-rows', 'col-span', 'row-span', 'flex', 'grow', 'shrink', 'basis', 'order', 'overflow', 'overflow-x', 'overflow-y'],
     spacing: ['padding', 'padding-x', 'padding-y', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin', 'margin-x', 'margin-y', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'space-x', 'space-y'],
-    size: ['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'aspect-ratio', 'object-fit'],
+    size: ['width', 'height', 'min-width', 'max-width', 'min-height', 'max-height', 'aspect-ratio', 'object-fit', 'object-position'],
     typography: ['font-family', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-color', 'text-align', 'text-transform', 'text-decoration', 'font-style', 'white-space', 'text-wrap'],
     background: ['background-color', 'gradient-direction', 'gradient-from', 'gradient-via', 'gradient-to'],
     border: ['radius', 'radius-tl', 'radius-tr', 'radius-br', 'radius-bl', 'border-width', 'border-width-top', 'border-width-right', 'border-width-bottom', 'border-width-left', 'border-style', 'border-color'],
-    effects: ['opacity', 'shadow', 'cursor'],
+    effects: ['opacity', 'shadow', 'backdrop-blur', 'cursor'],
     position: ['position', 'inset', 'top', 'right', 'bottom', 'left', 'z-index'],
   }
 

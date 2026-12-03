@@ -44,6 +44,24 @@ describe('defaultBlocks', () => {
     )
   })
 
+  it('gives the button an optional icon and its side when the site lists icons', () => {
+    assert.deepEqual(fieldsOf(defaultBlocks(), 'button').map((f) => f.name), ['label', 'link'])
+    assert.equal(defaultBlocks().find((b) => b.type === 'button')?.parts, undefined)
+    const blocks = defaultBlocks({ button: { icons: ['arrowRight', 'arrowUpRight'] } })
+    const fields = fieldsOf(blocks, 'button')
+    assert.deepEqual(fields.map((f) => f.name), ['label', 'link', 'icon', 'iconPosition'])
+    assert.deepEqual(fields[2].options, [
+      { label: 'arrow right', value: 'arrowRight' },
+      { label: 'arrow up right', value: 'arrowUpRight' },
+    ])
+    assert.deepEqual(fields[3].admin?.custom?.builderCondition, { field: 'icon', truthy: true })
+    assert.deepEqual(blocks.find((b) => b.type === 'button')?.parts, { icon: { label: 'Icon' } })
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(blocks)), blocks)
+    const layout = { version: 1, blocks: [{ id: 'b', type: 'button', props: { label: 'Go', icon: 'arrowRight', iconPosition: 'start' }, partClassName: { icon: 'size-5' } }] }
+    assert.deepEqual(validateLayout(layout, blocks), [])
+    assert.equal(validateLayout({ version: 1, blocks: [{ id: 'b', type: 'button', props: { label: 'Go', icon: 'rocket' } }] }, blocks).length, 1)
+  })
+
   it('is plain JSON data, so it can reach the admin client', () => {
     for (const blocks of [defaultBlocks(), defaultBlocks({ linkCollections: ['pages', 'posts'] })]) {
       assert.deepStrictEqual(JSON.parse(JSON.stringify(blocks)), blocks)

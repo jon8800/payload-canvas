@@ -292,3 +292,9 @@ export const isSpaceValue: Accept = (value) => anyValue(value, {}) && value !== 
 
 /** cursor-zoom-in, cursor-[url(…),_auto]. */
 export const isCursorValue: Accept = (value) => isName(value) || isArbitrary(value)
+
+/** object-left-top and the other old corner names. Tailwind 4 still reads them. */
+export const isLegacyObjectPosition: Accept = (value) => /^(left|right)-(top|bottom)$/.test(value)
+
+/** backdrop-blur-[2px], backdrop-blur-(--blur), and a theme blur name (--blur-* in the theme). */
+export const isBlurValue: Accept = (value) => isArbitrary(value) || isName(value)

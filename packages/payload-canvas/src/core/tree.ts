@@ -211,6 +211,13 @@ function normalizeAttrs(value: unknown): BlockAttrs | undefined {
     const one = checkAttrs({ [key]: value[key] })
     if (one && typeof one !== 'string') Object.assign(kept, one)
   }
+  // Data attributes one by one: a bad name drops only that attribute.
+  if (isPlainObject(value.data)) {
+    for (const [name, text] of Object.entries(value.data)) {
+      const one = checkAttrs({ data: { [name]: text } })
+      if (one && typeof one !== 'string' && one.data) kept.data = { ...kept.data, ...one.data }
+    }
+  }
   return Object.keys(kept).length > 0 ? kept : undefined
 }
 
