@@ -17,7 +17,7 @@ import { Marquee } from './Marquee'
 import type { PopupLabels } from './Popup'
 import { Runway } from './Runway'
 import { TableOfContents, type TableOfContentsLabels } from './TableOfContents'
-import type { TabsLabels } from './Tabs'
+import type { TabsLabels, TabsPauseComponent } from './Tabs'
 
 /**
  * A site's labels, by block type: the text of controls and names for screen readers, used when a
@@ -44,6 +44,12 @@ export type BuiltinComponentsOptions = {
   icons?: IconMap
   /** The site's labels, for example in its language: `{ carousel: { nextLabel: 'Weiter' } }`. */
   labels?: BuiltinLabels
+  /**
+   * The site's own pause button for tabs that autoplay, in place of the plain `<button>`. It gets
+   * the state, the label and the props to spread on its `<button>` (`TabsPauseProps`). It must be
+   * a client component (a `'use client'` module), so the server can hand it to the tabs.
+   */
+  tabsPause?: TabsPauseComponent
 }
 
 type Labelled<L> = ComponentType<BlockComponentProps & { labels?: L }>
@@ -66,6 +72,15 @@ function withLabels<L extends object>(component: Labelled<L>, labels: L | undefi
   return WithLabels
 }
 
+/** The tabs with the site's pause button bound. Without one, the tabs as they are. */
+function withPause(component: ComponentType<BlockComponentProps>, pause: TabsPauseComponent | undefined): ComponentType<BlockComponentProps> {
+  if (!pause) return component
+  function WithPause(props: BlockComponentProps) {
+    return createElement(component as ComponentType<BlockComponentProps & { pause?: TabsPauseComponent }>, { ...props, pause })
+  }
+  return WithPause
+}
+
 /**
  * The components of every built-in block. Merge them into your components map:
  * `{ ...builtinComponents({ icons, labels }), ...yours }`. A key of yours with the same type wins.
@@ -79,7 +94,7 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     disclosure: Disclosure,
     accordion: Accordion,
     popup: withLabels(Popup, labels.popup),
-    tabs: withLabels(Tabs, labels.tabs),
+    tabs: withPause(withLabels(Tabs, labels.tabs), options.tabsPause),
     tab: Tab,
     carousel: withLabels(Carousel, labels.carousel),
     marquee: Marquee,
@@ -109,4 +124,4 @@ export type { PopupLabels } from './Popup'
 export { Runway } from './Runway'
 export { SectionRef } from './SectionRef'
 export { TableOfContents, type TableOfContentsLabels } from './TableOfContents'
-export type { TabsLabels } from './Tabs'
+export type { TabsLabels, TabsPauseComponent, TabsPauseProps, TabsPlayState } from './Tabs'

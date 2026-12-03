@@ -7,10 +7,12 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
 } from 'react'
 import { joinClasses, labelOf, textOr } from '../../../blocks/client/helpers'
 import {
@@ -32,13 +34,59 @@ export type TabsLabels = Partial<typeof TABS_LABELS>
 /** On the canvas a click on a tab opens it, as on the site, and does not select the block. */
 const CONTROL = { [CANVAS_CONTROL_ATTRIBUTE]: '' }
 
-/** The panels' box fills the rest of the row when the tabs stand in a column beside it. */
-const PANELS_STYLE: CSSProperties = { flex: '1 1 auto', minWidth: 0 }
+/** An element that adds no box: its children lay out in its parent. */
+const CONTENTS: CSSProperties = { display: 'contents' }
+
+/**
+ * A panel box without classes of its own (the `panels` part) fills the rest of the row when the
+ * tabs stand in a column beside it. With classes, the classes size it.
+ */
+const PANELS_FALLBACK: CSSProperties = { flex: '1 1 auto', minWidth: 0 }
 
 /** The progress line starts empty and grows from its start edge. Its size and colour come from its part. */
-const PROGRESS_STYLE: CSSProperties = { display: 'block', transformOrigin: 'left center', transform: 'scaleX(0)' }
-/** A progress line without classes of its own: a thin line in the text colour, under the tab's content. */
-const PROGRESS_FALLBACK: CSSProperties = { height: '2px', backgroundColor: 'currentColor' }
+const PROGRESS_STYLE: CSSProperties = { transformOrigin: 'left center', transform: 'scaleX(0)' }
+/**
+ * A progress line without classes of its own: a thin line in the text colour, under the tab's
+ * content. With classes, the classes set its display too (the default classes make it `absolute`).
+ */
+const PROGRESS_FALLBACK: CSSProperties = { display: 'block', height: '2px', backgroundColor: 'currentColor' }
+
+/** Autoplay: a mouse must stay this long on a tab to open it, so a pointer that crosses names opens none. */
+export const TABS_HOVER_DELAY_MS = 150
+
+/** The autoplay state a pause button shows: `data-state` on the tabs and on the button. */
+export type TabsPlayState = 'playing' | 'paused'
+
+/**
+ * What a site's own pause button gets (`builtinComponents({ tabsPause })`). It renders a
+ * `<button>` with `buttonProps` spread on it and `label` as its text (or as its `aria-label`
+ * when it shows only an icon). The tabs put it in a box that has the `pause` part's classes.
+ */
+export type TabsPauseProps = {
+  /** "playing" while autoplay runs or holds, "paused" after a pause or a pick. */
+  state: TabsPlayState
+  /** The button's text: the pause label while playing, the play label while paused. */
+  label: string
+  /** Spread these on the `<button>`: `type`, `onClick` and `data-state`. */
+  buttonProps: { type: 'button'; onClick: () => void; 'data-state': TabsPlayState }
+  /** "canvas" in the editor (the button shows there, but nothing autoplays). */
+  mode: BlockComponentProps['mode']
+}
+
+/** A site's pause button. On the site it must be a client component (`'use client'`). */
+export type TabsPauseComponent = ComponentType<TabsPauseProps>
+
+/**
+ * Loads the pictures of a closed panel now, so they show at once when autoplay opens the panel:
+ * lazy images become eager, and each one decodes ahead.
+ */
+export function preloadPanel(panel: Element | null | undefined): void {
+  if (!panel) return
+  for (const image of panel.querySelectorAll('img')) {
+    if (image.getAttribute('loading') === 'lazy') image.setAttribute('loading', 'eager')
+    image.decode?.().catch(() => {})
+  }
+}
 
 /** Autoplay runs while the middle of the window shows part of the block. */
 const VISIBLE_MARGIN = '-20% 0px -20% 0px'
@@ -125,12 +173,23 @@ export function autoplayState(input: AutoplayInput): AutoplayState {
  * reduced motion it starts paused. As a list (`stackBelow`, small screens) there are no tabs:
  * every tab shows its panel under it, and nothing autoplays.
  */
-export function Tabs({ block, props, className, attributes, partAttributes, slots, mode, labels }: BlockComponentProps & { labels?: TabsLabels }) {
+export function Tabs({
+  block,
+  props,
+  className,
+  attributes,
+  partAttributes,
+  slots,
+  mode,
+  labels,
+  pause: Pause,
+}: BlockComponentProps & { labels?: TabsLabels; pause?: TabsPauseComponent }) {
   const root = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const panels = useRef<HTMLDivElement>(null)
-  const pauseButton = useRef<HTMLButtonElement>(null)
+  const pauseButton = useRef<HTMLElement>(null)
   const buttons = useRef(new Map<string, HTMLElement>())
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
   const [choice, setChoice] = useState<'play' | 'pause' | null>(null)
   const [visible, setVisible] = useState(false)
@@ -169,6 +228,7 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
   // The pause button and the progress line: also in the editor, so they can be styled there.
   const controls = enabled && stacked !== true && ids.length > 1
   const timing = state === 'running' || state === 'held'
+  const playState: TabsPlayState = state === 'paused' ? 'paused' : 'playing'
 
   // Autoplay: the block is on screen.
   const watches = enabled && !editor
@@ -202,6 +262,23 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
     }
   }, [state, active, order, cycle, seconds, left])
 
+  // While autoplay runs (so the block is on screen), the next panel's pictures load ahead.
+  useEffect(() => {
+    if (state !== 'running' || active === null) return
+    const all = order.split(' ')
+    const next = all[(all.indexOf(active) + 1) % all.length]
+    const box = panels.current
+    if (!box || !next) return
+    preloadPanel([...box.children].find((el) => el instanceof HTMLElement && el.dataset.tabPanel === next))
+  }, [state, active, order])
+
+  const cancelHover = useCallback(() => {
+    if (hoverTimer.current !== null) clearTimeout(hoverTimer.current)
+    hoverTimer.current = null
+  }, [])
+  // A hover that has not opened its tab yet ends with the block.
+  useEffect(() => cancelHover, [cancelHover])
+
   // Canvas: selecting a block opens the tab that holds it (in its panel, or in its tab), only for
   // this block's own tabs, not for tabs nested in it.
   useCanvasReveal(root, (target) => {
@@ -226,9 +303,15 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
     buttons.current.get(id)?.focus()
   }
 
-  // Autoplay: pointing at a tab opens it (a mouse only; a tap is a pick).
+  // Autoplay: a mouse that stays on a tab opens it (a tap is a pick). The short wait lets the
+  // pointer cross other names on its way to the panel without opening them.
   const onPointerEnter = (event: PointerEvent<HTMLElement>, id: string) => {
-    if (enabled && !editor && event.pointerType === 'mouse') setChosen(id)
+    if (!enabled || editor || event.pointerType !== 'mouse') return
+    cancelHover()
+    hoverTimer.current = setTimeout(() => {
+      hoverTimer.current = null
+      setChosen(id)
+    }, TABS_HOVER_DELAY_MS)
   }
 
   const progress = (open: boolean) => {
@@ -246,7 +329,8 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
 
   const renderTab = ({ id, label, item, itemAttributes }: TabItem): ReactNode => {
     const index = ids.indexOf(id)
-    const content = item ?? (textOr(label, '') || labelOf(props, L, 'tabLabel', { n: index + 1 }))
+    const name = textOr(label, '') || labelOf(props, L, 'tabLabel', { n: index + 1 })
+    const content = item ?? name
     const style = stackBelow ? { order: 2 * index } : undefined
     const ref = (el: HTMLElement | null) => {
       if (el) buttons.current.set(id, el)
@@ -260,27 +344,84 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
       )
     }
     const open = id === active
+    const tab = {
+      ref,
+      id: `${baseId}tab-${id}`,
+      'aria-selected': open,
+      'aria-controls': `${baseId}panel-${id}`,
+      'data-tab-for': id,
+      className: joinClasses(C.tab, partAttributes.tab?.className),
+      style,
+      onClick: () => pick(id),
+      onPointerEnter: (event: PointerEvent<HTMLElement>) => onPointerEnter(event, id),
+      onPointerLeave: cancelHover,
+    } as const
+    if (item) {
+      // A tab with blocks in it is a `<div role="tab">`: a `<button>` may hold only phrasing
+      // content, not headings or paragraphs. Its name is its label; its blocks describe it. Enter
+      // and Space open it, as on a button. On the canvas a click selects the block (and opens the tab).
+      const itemId = `${baseId}tab-${id}-item`
+      return (
+        <div
+          {...itemAttributes}
+          role="tab"
+          tabIndex={open ? 0 : -1}
+          {...tab}
+          aria-label={name}
+          aria-describedby={itemId}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return onKeyDown(event, index)
+            event.preventDefault()
+            pick(id)
+          }}
+        >
+          {/* No box of its own: the blocks lay out in the tab. */}
+          <div id={itemId} style={CONTENTS}>
+            {item}
+          </div>
+          {controls ? progress(open) : null}
+        </div>
+      )
+    }
     return (
-      <button
-        {...itemAttributes}
-        // A tab with blocks in it: a click on the canvas selects the block (which opens the tab).
-        {...(item ? {} : CONTROL)}
-        ref={ref}
-        type="button"
-        role="tab"
-        id={`${baseId}tab-${id}`}
-        aria-selected={open}
-        aria-controls={`${baseId}panel-${id}`}
-        tabIndex={open ? 0 : -1}
-        data-tab-for={id}
-        className={joinClasses(C.tab, partAttributes.tab?.className)}
-        style={style}
-        onClick={() => pick(id)}
-        onKeyDown={(event) => onKeyDown(event, index)}
-        onPointerEnter={(event) => onPointerEnter(event, id)}
-      >
+      <button {...itemAttributes} {...CONTROL} role="tab" tabIndex={open ? 0 : -1} {...tab} type="button" onKeyDown={(event) => onKeyDown(event, index)}>
         {content}
         {controls ? progress(open) : null}
+      </button>
+    )
+  }
+
+  const togglePause = () => setChoice(state === 'paused' ? 'play' : 'pause')
+  const pauseLabel = state === 'paused' ? labelOf(props, L, 'playLabel') : labelOf(props, L, 'pauseLabel')
+  const pauseStyle = stackBelow ? { order: 2 * ids.length } : undefined
+  let pauseControl: ReactNode = null
+  if (controls && Pause) {
+    // The site's own button, in a box with the `pause` part's classes.
+    pauseControl = (
+      <div
+        {...CONTROL}
+        ref={pauseButton as Ref<HTMLDivElement>}
+        data-tabs-pause=""
+        data-state={playState}
+        className={partAttributes.pause?.className}
+        style={pauseStyle}
+      >
+        <Pause state={playState} label={pauseLabel} buttonProps={{ type: 'button', onClick: togglePause, 'data-state': playState }} mode={mode} />
+      </div>
+    )
+  } else if (controls) {
+    pauseControl = (
+      <button
+        {...CONTROL}
+        ref={pauseButton as Ref<HTMLButtonElement>}
+        type="button"
+        data-tabs-pause=""
+        data-state={playState}
+        className={partAttributes.pause?.className}
+        style={pauseStyle}
+        onClick={togglePause}
+      >
+        {pauseLabel}
       </button>
     )
   }
@@ -307,6 +448,7 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
       className={className}
       data-tabs=""
       data-tabs-stack={stackBelow ?? undefined}
+      data-state={controls ? playState : undefined}
       onPointerOver={(event) => setHovered(event.pointerType === 'mouse' && !pauseButton.current?.contains(event.target as Node))}
       onPointerLeave={() => setHovered(false)}
       onFocus={(event) => setFocused((event.target as Element) !== pauseButton.current)}
@@ -330,21 +472,15 @@ export function Tabs({ block, props, className, attributes, partAttributes, slot
       >
         <TabsContext value={tabState}>{slots.tabs}</TabsContext>
       </div>
-      <div {...partAttributes.tabs} ref={panels} data-tabs-panels="" style={PANELS_STYLE}>
+      <div
+        {...partAttributes.tabs}
+        {...partAttributes.panels}
+        ref={panels}
+        data-tabs-panels=""
+        style={partAttributes.panels?.className ? undefined : PANELS_FALLBACK}
+      >
         <TabsContext value={panelState}>{slots.tabs}</TabsContext>
-        {controls ? (
-          <button
-            {...CONTROL}
-            ref={pauseButton}
-            type="button"
-            data-tabs-pause=""
-            className={partAttributes.pause?.className}
-            style={stackBelow ? { order: 2 * ids.length } : undefined}
-            onClick={() => setChoice(state === 'paused' ? 'play' : 'pause')}
-          >
-            {state === 'paused' ? labelOf(props, L, 'playLabel') : labelOf(props, L, 'pauseLabel')}
-          </button>
-        ) : null}
+        {pauseControl}
       </div>
     </div>
   )

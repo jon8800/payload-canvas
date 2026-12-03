@@ -1,14 +1,15 @@
 // The tabs' autoplay, tabs with blocks in them, and the list layout on small screens.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { createElement } from 'react'
+import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { builtinBlocks, defaultBlocks } from '../../../blocks'
 import type { Block } from '../../../core/types'
+import type { BlockComponentProps } from '../../render/types'
 import { RenderLayout } from '../../render/RenderLayout'
 import { eagerComponents } from '../eager.test-data'
 import { mountDom, type Dom } from './dom.test-data'
-import { autoplayState, type AutoplayInput } from './Tabs'
+import { autoplayState, preloadPanel, Tabs, TABS_HOVER_DELAY_MS, type AutoplayInput, type TabsPauseProps } from './Tabs'
 
 const blocks = [...defaultBlocks(), ...builtinBlocks()]
 
@@ -19,16 +20,22 @@ const tab = (id: string, label: string | undefined, text: string): Block => ({
   slots: { content: [{ id: `${id}_text`, type: 'text', props: { text } }] },
 })
 
-function tabs(props: Record<string, unknown> = {}) {
+/** A site's own pause button: an icon button named by its label. */
+function SitePause({ state, label, buttonProps }: TabsPauseProps) {
+  return createElement('button', { ...buttonProps, 'aria-label': label, className: 'pill' }, createElement('span', { 'aria-hidden': true }, state === 'paused' ? '>' : '||'))
+}
+
+function tabs(props: Record<string, unknown> = {}, { partClassName = {}, pause }: { partClassName?: Record<string, string>; pause?: ComponentType<TabsPauseProps> } = {}) {
   const block: Block = {
     id: 'tabs',
     type: 'tabs',
     props,
     className: 'flex flex-col',
-    partClassName: { list: 'flex gap-1', tab: 'px-4', panel: 'pt-6' },
+    partClassName: { list: 'flex gap-1', tab: 'px-4', panel: 'pt-6', ...partClassName },
     slots: { tabs: [tab('one', 'Features', 'All of them.'), tab('two', undefined, 'Free.'), tab('three', 'Help', 'Ask us.')] },
   }
-  return (mode: 'site' | 'canvas' = 'site') => createElement(RenderLayout, { layout: { version: 1, blocks: [block] }, blocks, components: eagerComponents, mode })
+  const components = pause ? { ...eagerComponents, tabs: (p: BlockComponentProps) => createElement(Tabs, { ...p, pause }) } : eagerComponents
+  return (mode: 'site' | 'canvas' = 'site') => createElement(RenderLayout, { layout: { version: 1, blocks: [block] }, blocks, components, mode })
 }
 
 const selected = (root: HTMLElement) => [...root.querySelectorAll('[role="tab"]')].map((el) => el.getAttribute('aria-selected') === 'true')
@@ -67,16 +74,37 @@ describe('Tabs with autoplay, blocks in tabs and the list layout (server HTML)',
   it('autoplay: a progress line in each tab and a pause button after the panels', () => {
     const html = renderToStaticMarkup(tabs({ autoplay: true, seconds: 4 })())
     assert.equal(html.match(/<span aria-hidden="true" data-tabs-progress=""/g)?.length, 3)
-    assert.match(html, /<button data-builder-control="" type="button" data-tabs-pause="">Pause<\/button><\/div><\/div>/)
+    assert.match(html, /<button data-builder-control="" type="button" data-tabs-pause="" data-state="playing">Pause<\/button><\/div><\/div>/)
+    assert.match(html, /data-tabs="" data-state="playing"/)
     // The server cannot know if the block is on screen: the open tab's line waits at its start.
     assert.match(html, /animation-name:builder-tabs-progress;animation-duration:4s;[^"]*animation-play-state:paused"/)
     assert.equal(html.match(/animation-name/g)?.length, 1)
     assert.match(html, /@keyframes builder-tabs-progress/)
   })
 
+  it('the progress line and the panel box take their display and size from their classes when they have some', () => {
+    const plain = renderToStaticMarkup(tabs({ autoplay: true })())
+    // Without classes: a fallback line and a panel box that fills the row.
+    assert.match(plain, /data-tabs-progress="" style="[^"]*display:block;height:2px/)
+    assert.match(plain, /<div data-tabs-panels="" style="flex:1 1 auto;min-width:0">/)
+    const styled = renderToStaticMarkup(tabs({ autoplay: true }, { partClassName: { progress: 'hidden lg:block h-1', panels: 'basis-2/3' } })())
+    assert.doesNotMatch(styled, /display:block/)
+    assert.match(styled, /data-tabs-progress="" class="hidden lg:block h-1 builder-css" style="transform-origin:left center;transform:scaleX\(0\)/)
+    assert.match(styled, /<div class="basis-2\/3 builder-css" data-tabs-panels="">/)
+  })
+
+  it("a site's own pause button: in a box with the pause part's classes, with the state and the label", () => {
+    const html = renderToStaticMarkup(tabs({ autoplay: true }, { partClassName: { pause: 'mt-4' }, pause: SitePause })())
+    assert.match(
+      html,
+      /<div data-builder-control="" data-tabs-pause="" data-state="playing" class="mt-4 builder-css"><button type="button" data-state="playing" aria-label="Pause" class="pill">/,
+    )
+    assert.equal(html.match(/data-tabs-pause=""/g)?.length, 1)
+  })
+
   it('without autoplay or the list layout: no line, no button, no CSS (as before)', () => {
     const html = renderToStaticMarkup(tabs()())
-    assert.doesNotMatch(html, /data-tabs-progress|data-tabs-pause|<style|data-tabs-stack/)
+    assert.doesNotMatch(html, /data-tabs-progress|data-tabs-pause|<style|data-tabs-stack|data-state/)
   })
 
   it('list layout: closed panels are marked for the CSS (not hidden), and tabs and panels get their order', () => {
@@ -89,7 +117,7 @@ describe('Tabs with autoplay, blocks in tabs and the list layout (server HTML)',
     assert.match(html, /@media \(width < 64rem\)/)
   })
 
-  it('a tab with blocks in its "item" slot shows them in its button; on the canvas that tab is no control', () => {
+  it('a tab with blocks in its "item" slot is a div tab named by its label and described by its blocks; on the canvas it is no control', () => {
     const block: Block = {
       id: 'rich',
       type: 'tabs',
@@ -103,9 +131,17 @@ describe('Tabs with autoplay, blocks in tabs and the list layout (server HTML)',
     const render = (mode: 'site' | 'canvas') =>
       renderToStaticMarkup(createElement(RenderLayout, { layout: { version: 1, blocks: [block] }, blocks, components: eagerComponents, mode }))
     const site = render('site')
-    assert.match(site, /<button type="button" role="tab"[^>]*data-tab-for="a"[^>]*><h\d[^>]*>Strategy<\/h\d><\/button>/)
+    // A heading is not phrasing content, so it never sits in a <button>.
+    assert.doesNotMatch(site, /<button[^>]*>(?:(?!<\/button>).)*<h\d/)
+    const tabA = /<div role="tab"[^>]*data-tab-for="a"[^>]*>/.exec(site)!
+    assert.match(tabA[0], /tabindex="0"/)
+    assert.match(tabA[0], /aria-label="Strategy" aria-describedby="([^"]+)"/)
+    const describedBy = /aria-describedby="([^"]+)"/.exec(tabA[0])![1]
+    assert.match(site, new RegExp(`<div id="${describedBy}" style="display:contents"><h\\d[^>]*>Strategy</h\\d></div></div>`))
+    // A tab with only a label stays a button.
+    assert.match(site, /<button data-builder-control="" role="tab"[^>]*data-tab-for="b"[^>]*type="button">Design<\/button>/)
     const canvas = render('canvas')
-    const buttonA = /<button [^>]*data-tab-for="a"[^>]*>/.exec(canvas)![0]
+    const buttonA = /<div [^>]*role="tab"[^>]*data-tab-for="a"[^>]*>/.exec(canvas)![0]
     assert.doesNotMatch(buttonA, /data-builder-control/)
     assert.match(buttonA, /data-slot-owner="a" data-slot="item"/)
     assert.match(/<button [^>]*data-tab-for="b"[^>]*>/.exec(canvas)![0], /data-builder-control=""/)
@@ -207,14 +243,97 @@ describe('Tabs autoplay in the browser', () => {
     assert.deepEqual(selected(dom.container), [false, true, false])
   })
 
-  it('pointing at a tab opens it and autoplay goes on', async (t) => {
+  it('a mouse that rests on a tab opens it and autoplay goes on; a pointer that crosses a tab opens nothing', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
     const dom = await mountDom(t)
     stubWindow(dom)
     await dom.render(tabs({ autoplay: true })())
-    const third = dom.container.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2]!
-    await dom.run(() => third.dispatchEvent(pointer(dom, 'pointerover')))
+    const [, second, third] = dom.container.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    // The pointer comes in over the second tab and moves on to the third before the wait ends.
+    await dom.run(() => second!.dispatchEvent(pointer(dom, 'pointerover')))
+    await dom.run(() => t.mock.timers.tick(TABS_HOVER_DELAY_MS - 50))
+    assert.deepEqual(selected(dom.container), [true, false, false])
+    await dom.run(() => second!.dispatchEvent(pointer(dom, 'pointerout', third!)))
+    await dom.run(() => t.mock.timers.tick(TABS_HOVER_DELAY_MS - 1))
+    assert.deepEqual(selected(dom.container), [true, false, false])
+    await dom.run(() => t.mock.timers.tick(1))
     assert.deepEqual(selected(dom.container), [false, false, true])
     assert.equal(pauseButton(dom.container).textContent, 'Pause')
+    // The pointer leaves the tabs before the wait ends: nothing opens.
+    await dom.run(() => third!.dispatchEvent(pointer(dom, 'pointerout', second!)))
+    await dom.run(() => second!.dispatchEvent(pointer(dom, 'pointerout', dom.window.document.body)))
+    await dom.run(() => t.mock.timers.tick(TABS_HOVER_DELAY_MS))
+    assert.deepEqual(selected(dom.container), [false, false, true])
+  })
+
+  it("data-state follows the pause, on the block and on a site's own button", async (t) => {
+    const dom = await mountDom(t)
+    const screen = stubWindow(dom)
+    await dom.render(tabs({ autoplay: true }, { pause: SitePause })())
+    await dom.run(() => screen.onScreen(true))
+    const root = dom.container.querySelector<HTMLElement>('[data-tabs]')!
+    const button = () => dom.container.querySelector<HTMLButtonElement>('[data-tabs-pause] button')!
+    assert.equal(root.dataset.state, 'playing')
+    assert.equal(button().getAttribute('aria-label'), 'Pause')
+    await dom.run(() => button().click())
+    assert.equal(root.dataset.state, 'paused')
+    assert.equal(button().dataset.state, 'paused')
+    assert.equal(pauseButton(dom.container).dataset.state, 'paused')
+    assert.equal(button().getAttribute('aria-label'), 'Play')
+    await dom.run(() => button().click())
+    assert.equal(root.dataset.state, 'playing')
+  })
+
+  it('a tab with blocks in it opens with Enter and Space, and the arrow keys still move', async (t) => {
+    const dom = await mountDom(t)
+    stubWindow(dom)
+    const block: Block = {
+      id: 'rich',
+      type: 'tabs',
+      props: { autoplay: true },
+      slots: {
+        tabs: ['a', 'b', 'c'].map((id) => ({
+          id,
+          type: 'tab',
+          props: { label: id.toUpperCase() },
+          slots: { item: [{ id: `${id}_h`, type: 'heading', props: { text: id, level: 'h3' } }] },
+        })),
+      },
+    }
+    await dom.render(createElement(RenderLayout, { layout: { version: 1, blocks: [block] }, blocks, components: eagerComponents, mode: 'site' }))
+    const tabEls = () => [...dom.container.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const key = (el: HTMLElement, k: string) => new (dom.window as unknown as typeof globalThis).KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
+    await dom.run(() => tabEls()[0]!.dispatchEvent(key(tabEls()[0]!, 'ArrowRight')))
+    assert.deepEqual(selected(dom.container), [false, true, false])
+    const space = key(tabEls()[2]!, ' ')
+    await dom.run(() => tabEls()[2]!.dispatchEvent(space))
+    assert.equal(space.defaultPrevented, true)
+    assert.deepEqual(selected(dom.container), [false, false, true])
+    await dom.run(() => tabEls()[0]!.dispatchEvent(key(tabEls()[0]!, 'Enter')))
+    assert.deepEqual(selected(dom.container), [true, false, false])
+    // A pick stops autoplay.
+    assert.equal(pauseButton(dom.container).textContent, 'Play')
+  })
+
+  it("while autoplay runs, the next panel's pictures load ahead; not off screen", async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+    const dom = await mountDom(t)
+    const screen = stubWindow(dom)
+    await dom.render(tabs({ autoplay: true, seconds: 2 })())
+    const panel = (id: string) => dom.container.querySelector<HTMLElement>(`[data-tab-panel="${id}"]`)!
+    for (const id of ['two', 'three']) {
+      const image = dom.window.document.createElement('img')
+      image.setAttribute('loading', 'lazy')
+      panel(id).append(image as unknown as Node)
+    }
+    const loading = (id: string) => panel(id).querySelector('img')!.getAttribute('loading')
+    await dom.run(() => t.mock.timers.tick(5000))
+    assert.equal(loading('two'), 'lazy')
+    await dom.run(() => screen.onScreen(true))
+    assert.equal(loading('two'), 'eager')
+    assert.equal(loading('three'), 'lazy')
+    await dom.run(() => t.mock.timers.tick(2000))
+    assert.equal(loading('three'), 'eager')
   })
 
   it('in the editor it never moves', async (t) => {
@@ -249,5 +368,16 @@ describe('Tabs as a list in the browser', () => {
     await dom.render(tabs({ stackBelow: 'lg' })())
     assert.deepEqual(selected(dom.container), [true, false, false])
     assert.deepEqual(shown(dom.container), [true, false, false])
+  })
+})
+
+describe('preloadPanel', () => {
+  it('makes lazy pictures eager and leaves the others', async (t) => {
+    const dom = await mountDom(t)
+    const box = dom.window.document.createElement('div')
+    box.innerHTML = '<img loading="lazy" src="a.jpg"><picture><img loading="lazy" src="b.jpg"></picture><img src="c.jpg">'
+    preloadPanel(box as unknown as Element)
+    assert.deepEqual([...box.querySelectorAll('img')].map((img) => img.getAttribute('loading')), ['eager', 'eager', null])
+    preloadPanel(null)
   })
 })

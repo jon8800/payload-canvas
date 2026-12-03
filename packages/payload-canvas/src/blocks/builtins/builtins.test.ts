@@ -176,9 +176,9 @@ describe('tabs block', () => {
     assert.deepEqual(starterSlots(builtinBlocks(), 'tabs', () => `n${++n}`), { tabs: [{ id: 'n1', type: 'tab' }, { id: 'n2', type: 'tab' }] })
   })
 
-  it('has the tab row, each tab, each panel, the progress line and the pause button as parts', () => {
+  it('has the tab row, each tab, the panel box, each panel, the progress line and the pause button as parts', () => {
     const def = builtinBlocks().find((b) => b.type === 'tabs')!
-    assert.deepEqual(Object.keys(def.parts ?? {}), ['list', 'tab', 'panel', 'progress', 'pause'])
+    assert.deepEqual(Object.keys(def.parts ?? {}), ['list', 'tab', 'panels', 'panel', 'progress', 'pause'])
     assert.match(def.parts?.tab?.defaultClassName ?? '', /aria-selected:/)
   })
 

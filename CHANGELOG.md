@@ -4,6 +4,23 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.24] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.24`.
+
+### Added
+
+- **A site's own pause button for tabs.** `builtinComponents({ tabsPause })` takes a component that renders the autoplay pause button. It gets `state` (`playing` or `paused`), `label` (the pause or play label) and `buttonProps` to spread on its `<button>`. The tabs put it in a box with the `pause` part's classes. On the site it must be a client component. New types: `TabsPauseProps`, `TabsPauseComponent`, `TabsPlayState`.
+- **`data-state` on autoplaying tabs.** The tabs block and its pause button have `data-state="playing"` or `"paused"`, so `data-[state=paused]:` classes style them.
+- **A `panels` part on the tabs block** (the box around the panels). A new tabs block gives it `min-w-0 flex-auto`.
+- **The next panel's pictures load ahead.** While autoplay runs (only while the block is on screen), the lazy images of the next panel become eager and decode, so the panel shows its pictures when it opens.
+
+### Changed
+
+- **A tab with blocks in its `item` slot is a `<div role="tab">`, not a `<button>`.** A button may hold only phrasing content, so headings and paragraphs in it were invalid HTML. The tab's accessible name is its `label` (`aria-label`); its blocks are its description (`aria-describedby`, on a wrapper with `display: contents`). Enter and Space open it. Tabs with only a label stay buttons.
+- **Autoplay: a mouse must rest on a tab for 150 ms to open it** (`TABS_HOVER_DELAY_MS`). A pointer that crosses other names on its way to the panel opens none of them.
+- **Part classes now set the display and size of the progress line and the panel box.** The progress line's inline `display: block` and the panel box's inline `flex: 1 1 auto; min-width: 0` apply only when the part has no classes. A progress line with classes and without `absolute` needs `block`; a panel box with classes needs its own size classes, for example `min-w-0 flex-auto`.
+
 ## [0.6.23] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.23`.
