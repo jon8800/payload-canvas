@@ -1,5 +1,5 @@
 // The checks of one form answer: required, and the format of email, number, phone, web address,
-// date, choice and file fields. Pure and client-safe: the site's form shows these messages under
+// date, choice, checkboxes and file fields. Pure and client-safe: the site's form shows these messages under
 // the field, and the submissions hook (`formSubmissionConditions`) runs the same checks again.
 
 import type { FormFieldLike, FormValue } from './conditions'
@@ -11,6 +11,36 @@ export type FormAnswerField = FormFieldLike & {
   options?: ReadonlyArray<{ value?: string | null }> | null
   /** The field's own message for a missing answer (the "Error message" setting). Empty: a message from the type and label. */
   errorMessage?: string | null
+  /** Checkboxes: the fewest and the most options to tick, and whether values that are not options count. */
+  minPicks?: number | null
+  maxPicks?: number | null
+  allowOther?: boolean | null
+}
+
+/** The field type whose answer is several ticked options. */
+export const CHECKBOXES_FIELD_TYPE = 'checkboxes'
+
+/**
+ * The ticked values of a checkboxes answer: a list, or the values joined by commas (as the
+ * submission stores them). Blank and repeated values go.
+ */
+export function formPicks(value: unknown): string[] {
+  const parts = Array.isArray(value) ? value.map((part) => String(part)) : typeof value === 'string' ? value.split(',') : []
+  return [...new Set(parts.map((part) => part.trim()).filter(Boolean))]
+}
+
+/** A whole number limit of a checkboxes field, or null when it has none. */
+const pickLimit = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null)
+
+/** The message for a checkboxes answer with the wrong number of picks or a value that is no option. */
+function picksProblem(field: FormAnswerField, picks: readonly string[]): string {
+  const min = pickLimit(field.minPicks)
+  const max = pickLimit(field.maxPicks)
+  if (min !== null && picks.length < min) return min === 1 ? 'Choose at least one option.' : `Choose at least ${min} options.`
+  if (max !== null && max > 0 && picks.length > max) return max === 1 ? 'Choose only one option.' : `Choose at most ${max} options.`
+  if (field.allowOther) return ''
+  const options = (field.options ?? []).map((o) => o?.value).filter((v): v is string => typeof v === 'string')
+  return options.length === 0 || picks.every((pick) => options.includes(pick)) ? '' : 'Choose from the options.'
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -97,6 +127,10 @@ function missingAnswer(field: FormAnswerField, type: string): string {
   if (type === 'country') return 'Choose a country.'
   if (type === 'state') return 'Choose a state.'
   if (CHOICE_TYPES.has(type)) return 'Choose an option.'
+  if (type === CHECKBOXES_FIELD_TYPE) {
+    const min = pickLimit(field.minPicks) ?? 1
+    return min > 1 ? `Choose at least ${min} options.` : 'Choose at least one option.'
+  }
   if (type === 'file') return 'Choose a file.'
   const noun = formLabelNoun(field)
   if (noun) return `Enter your ${noun}.`
@@ -105,7 +139,8 @@ function missingAnswer(field: FormAnswerField, type: string): string {
 
 /**
  * The message for an answer, or '' when it is fine. `value` is what the visitor entered: text,
- * or a boolean for a checkbox or consent box. A file field's value is the file name. A required
+ * or a boolean for a checkbox or consent box. A checkboxes value is the ticked values joined by
+ * commas (`formPicks` reads it). A file field's value is the file name. A required
  * field left empty gets its own `errorMessage` when it has one. The messages read well for any
  * label: "Enter your first name.", "Choose an option.", "Please answer this question.".
  */
@@ -127,6 +162,8 @@ export function formAnswerProblem(field: FormAnswerField, value: FormValue): str
       return isWebAddress(text) ? '' : 'Enter a web address like https://example.com.'
     case 'date':
       return isDateText(text) ? '' : 'Enter a date.'
+    case CHECKBOXES_FIELD_TYPE:
+      return picksProblem(field, formPicks(text))
     case 'select':
     case 'radio': {
       const options = (field.options ?? []).map((o) => o?.value).filter((v): v is string => typeof v === 'string')

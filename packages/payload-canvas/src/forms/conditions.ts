@@ -3,7 +3,9 @@
 //   conditions: { match: 'all' | 'any', rules: [{ field, operator, value }] }
 // Pure and client-safe: the site's form renderer, the submission hook and the builder use it.
 
-import type { Field } from 'payload'
+import type { Block, Field } from 'payload'
+
+import { plainFieldBlock, type FormFieldBlockInput, type FormFieldBlockLike } from './fieldBlock'
 
 export const FORM_CONDITION_OPERATORS = ['equals', 'notEquals', 'contains', 'isEmpty', 'isNotEmpty'] as const
 
@@ -204,14 +206,17 @@ export function formConditionsField(): Field {
   } as Field
 }
 
-type BlockLike = { slug: string; fields: Field[] }
-
 /**
  * The block with the `conditions` field added, for the form-builder plugin's `fields` option:
  * `formBuilderPlugin({ fields: { text: withFormConditions(fields.text) } })`, with `fields` from
- * `@payloadcms/plugin-form-builder`. A block that has the field already stays as it is.
+ * `@payloadcms/plugin-form-builder`. A block that has the field already stays as it is. It takes
+ * the plugin's types as they are (a block or a function), so no cast is needed. A function
+ * (`payment`, `upload`) throws: call it first.
  */
-export function withFormConditions<T extends BlockLike>(block: T): T {
+export function withFormConditions<T extends FormFieldBlockLike>(block: T): T
+export function withFormConditions(block: FormFieldBlockInput): Block
+export function withFormConditions(input: FormFieldBlockInput): FormFieldBlockLike {
+  const block = plainFieldBlock(input, 'withFormConditions')
   if (block.fields.some((f) => 'name' in f && f.name === FORM_CONDITIONS_FIELD)) return block
   return { ...block, fields: [...block.fields, formConditionsField()] }
 }

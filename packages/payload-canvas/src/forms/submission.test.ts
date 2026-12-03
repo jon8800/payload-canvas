@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import { ValidationError } from 'payload'
 
-import { applyFormConditions, formSubmissionConditions } from './submission'
+import { applyFormConditions, FORM_CHECKED_CONTEXT, formSubmissionConditions } from './submission'
 
 /** The messages of a refused submission. */
 const messagesOf = (error: unknown) => ((error as ValidationError).data as { errors: Array<{ message: string }> }).errors.map((e) => e.message)
@@ -113,5 +113,15 @@ describe('formSubmissionConditions', () => {
     assert.equal(await run(data, 'update'), data)
     const missing = { form: 404, submissionData: [] }
     assert.equal(await run(missing), missing)
+  })
+
+  it('leaves a create alone when server code says it checked the answers', async () => {
+    const count = reads.length
+    const data = { form: 7, submissionData: [{ field: 'company', value: 'Acme' }] }
+    const result = await hook({ collection: { slug: 'form-submissions' }, data, operation: 'create', req, context: { [FORM_CHECKED_CONTEXT]: true } } as never)
+    assert.equal(result, data)
+    assert.equal(reads.length, count, 'the form is not even read')
+    // Any other value of the flag does not count.
+    await assert.rejects(hook({ collection: { slug: 'form-submissions' }, data, operation: 'create', req, context: { [FORM_CHECKED_CONTEXT]: 'yes' } } as never))
   })
 })

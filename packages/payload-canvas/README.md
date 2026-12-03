@@ -688,6 +688,7 @@ It also adds these endpoints (signed-in users only):
 |---|---|---|
 | `payload-canvas` | `payload.config.ts` (server) | `websiteBuilder`, `defineBlock`, `defaultBlocks`, `fromPayloadBlocks`, `migrateBlocksField`, `formSubmissionConditions`, types |
 | `payload-canvas/forms` | anywhere | form display conditions (`withFormConditions`, `hiddenFormFields`, `describeConditions`), field settings (`withFormFieldSettings`, `withStoredWidth`), answer checks (`formAnswerProblem`, `fileProblem`, `filesProblem`), the extra field types (`moreFormFields`), the email fields (`withFormEmailFields`) and merge tags (`mergeTags`, `formEmailMessage`), `formFieldType`, `formFieldSlug`, `FORM_SETTINGS_REGION`, forms on pages (`formBlocks`, `formBlockMode`, `formBlockFields`, `formDataFromBlock`, `formBlockFromDoc`, `withSavedFormFields`). See [Form builder](#form-builder). |
+| `payload-canvas/forms/react` | client components (its pure helpers anywhere) | the running form for your own renderer: `CanvasForm`, `useCanvasForm`, `useFormField`, `useFormSubmit`, `FormLookProvider`, `formBlockView`. See [Render forms with your own components](#render-forms-with-your-own-components). |
 | `payload-canvas/blocks` | anywhere | `defaultBlocks`, `defineBlock`, `linkField`, `fromPayloadBlocks`, `prepareBlocks`, `listCollectionsOf`, `BUILDER_CSS_CLASS`, `withBuilderCssClass` |
 | `payload-canvas/blocks/client` | your site's own client components | `filterHref` and its types. No block definitions, so it adds almost nothing to the browser's JavaScript. New in 0.6.11. |
 | `payload-canvas/core` | anywhere | layout types, `normalizeLayout`, `validateLayout`, `applyOperations`, tree helpers, `convertPayloadBlocksLayout`, `toPayloadBlock`, `fieldReferences`, `rowLabel` |
@@ -1804,7 +1805,9 @@ The form's `fields` stay a Payload `blocks` field: the builder edits it in place
    })
    ```
 
-   `LayoutOutlet` (from `payload-canvas/react`) is where the fields go. Its `className` styles their box, so fields with a width share a line as on the site. The submit button is the form settings region: a click on it selects the settings. In the preview, inputs should take no clicks (`pointer-events: none`), so a click selects the field. The starter's `FormParts.tsx`, `FormFieldBlock.tsx` and `FormFrame.tsx` are a complete example: the site's `FormView` and the preview render the same field component.
+   `LayoutOutlet` (from `payload-canvas/react`) is where the fields go. Its `className` styles their box, so fields with a width share a line as on the site. The submit button is the form settings region: a click on it selects the settings. In the preview, inputs should take no clicks (`pointer-events: none`), so a click selects the field. The starter's `FormParts.tsx`, `FormFieldBlock.tsx` and `FormFrame.tsx` are a complete example: the site's form and the preview render the same field component.
+
+   The fields in `LayoutOutlet` are not the frame's children, so the frame cannot give them props. To give them the form-wide looks (the same part classes as a Form block on a page), wrap `LayoutOutlet` in `<FormLookProvider parts={…} variant="…">` from `payload-canvas/forms/react`. It is a client component; a server frame may render it. The field blocks read it with `useFormLook()` or `useFormField()` (see [Render forms with your own components](#render-forms-with-your-own-components)).
 
 ### Add it to a site with its own form components
 
@@ -1869,7 +1872,12 @@ Build a form right on a page, like in Webflow: the fields are blocks inside a **
    ]
    ```
 
-   The plugin completes the Form block with the forms collection's own settings fields and adds one block per field type of the collection (`formText`, `formEmail`, …), so each field and each setting has one definition. Your site renders them with your components: `form`, `formSubmit` and every field type (the starter's `Form.tsx`, `FormFieldBlock.tsx`, `FormSubmitBlock.tsx` and `FormRuntime.tsx` are a complete renderer).
+   The plugin completes the Form block with the forms collection's own settings fields and adds one block per field type of the collection (`formText`, `formEmail`, …), so each field and each setting has one definition. Your site renders them with your components: `form`, `formSubmit` and every field type. `payload-canvas/forms/react` holds the running form (state, checks, conditions, submit), so your components only draw the fields (see [Render forms with your own components](#render-forms-with-your-own-components); the starter's `Form.tsx`, `FormFieldBlock.tsx`, `FormSubmitBlock.tsx` and `FormRuntime.tsx` use it).
+
+   **A site block with the type `form`.** The Form block's type is `form`, and every block type must be unique, so `websiteBuilder()` stops with an error when your own block has it too. The type is stored in each layout and used by the editor, MCP and the publish, so it cannot change. Pick one:
+
+   - **Your block shows a saved form and stores its id in `props.form`:** remove your block's definition and list `formBlocks()`. Stored layouts need no change: a `form` block without a `mode` that names a form opens as the Form block in "Use a saved form" mode. Render it with your Form block component (`formBlockView` reads both modes).
+   - **Your block stores something else:** give your block a new type (for example `siteForm`), then change `type` in the stored layouts with a script that reads each document through the Local API, renames the type in the layout tree and saves it. Run it once per environment.
 
 2. In the editor, **Form** in the Blocks tab adds a ready contact form: Name, Email, Message and a Submit button. The field blocks are in the **Fields** category. They go only inside a Form block, at any depth (in a grid or a stack inside it too); a drop or a click elsewhere is refused with the reason. Layers shows each field's name.
 
@@ -1906,6 +1914,7 @@ A form must send when JavaScript is off or failed to load. The starter's form is
 `withFormConditions(block)` adds a **Display conditions** group to a field block. **Show when** is "all rules match" or "any rule matches". Each rule is *field*, *test*, *value*. Tests: equals, does not equal, contains, is empty, is not empty. Text compares without case; a ticked checkbox equals `true`. In the builder, the rule's field is a list of the form's other fields, and the preview notes each field's conditions under it ("Shows when topic equals “website”"). The preview always shows every field.
 
 - **On the site:** `hiddenFormFields(fields, values)` from `payload-canvas/forms` returns the names of the fields the current answers hide. Do not render, check or send those fields. A rule that reads a hidden field sees it as empty, so chains of conditions work.
+- **Endpoints of your own** that check the answers themselves (with their own messages) can tell the hook to skip a submission they create: `payload.create({ collection: 'form-submissions', data, context: { [FORM_CHECKED_CONTEXT]: true } })` (`FORM_CHECKED_CONTEXT` from `payload-canvas`). Only server code can set `context`, so a visitor cannot skip the checks.
 - **On submission:** `formSubmissionConditions()` (a `beforeValidate` hook for the submissions collection) reads the form and drops the answers of hidden fields. It refuses a submission that leaves a shown required field empty (400, "Company: Enter your company.") or gives an answer in the wrong format (400, "Web address: Enter a web address like https://example.com."). Each message starts with the field's label. After a label that is a question there is no colon: "Have you worked here before? Choose an option." (`formProblemWithLabel`). The form-builder plugin has no server checks of its own; this hook adds them. `formAnswerProblem(field, value)` in `payload-canvas/forms` is the same check for the site's form, so both show the same messages.
 - **Messages for an empty required field** fit any label. A plain noun gets "Enter your first name." (title case goes, "CV" and "ABN" stay). A dropdown or radio buttons get "Choose an option.". Country and state get "Choose a country." and "Choose a state.". A file field gets "Choose a file.", and a box "Tick this box to continue.". A label that is a question gets "Please answer this question.". A sentence or an instruction ("Tell us about yourself") gets "Please fill in this field.". The field's own **Error message** replaces these (see [Field settings](#field-settings)).
 - `applyFormConditions(fields, submissionData)` (pure, in `payload-canvas`) is the same rule without Payload, for your own handlers.
@@ -1920,9 +1929,11 @@ A form must send when JavaScript is off or failed to load. The starter's form is
 | **Label visibility** (`labelVisibility`: `visible`, `hidden`) | all but hidden, message, checkbox and consent | `hidden` keeps the label for screen readers only |
 | **Placeholder** (`placeholder`) | text, email, long text, number, phone, web address, dropdown, country, state | grey text in the empty input; a dropdown's empty choice |
 | **Default value** (`defaultValue`) | email, country and state (the others have it already) | the starting answer |
-| **Display** (`display`: `list`, `inline`, `buttons`, `cards`) | radio | one option per line, on one line, joined buttons, or a box per option. Real radio inputs underneath, so arrow keys and screen readers work |
+| **Display** (`display`: `list`, `inline`, `buttons`, `cards`) | radio, checkboxes | one option per line, on one line, joined buttons, or a box per option. Real radio or checkbox inputs underneath, so the keyboard and screen readers work |
 | **Error message** (`errorMessage`) | all but hidden and message. It shows when **Required** is ticked, on the Validation tab | the message for an empty answer or an unticked box, on the site and from `formSubmissionConditions`. Empty: the message from the type and label |
 | **Classes** (hidden `cssClass` and `partClasses`) | all but hidden | the field's box and its parts, edited in the builder's Styles panel. Older "CSS class" values show there as the field's classes |
+
+`withFormFieldSettings` and `withFormConditions` take the form-builder plugin's field blocks as its `fields` export types them (a block or a function), so `withFormFieldSettings(withFormConditions(fields.text))` needs no cast and returns a Payload `Block`. `payment` and `upload` are functions in that plugin: call them first (`fields.upload(['media'])`); passing the function throws with that advice.
 
 `withFormFieldSettings` also hides the plugin's `width` (see [Field width](#field-width)). `radioDisplay`, `isLabelShown` and `maxFileCount` read the settings. The starter's `FormParts.tsx` renders every setting; its dropdown is the project's shadcn Select (Base UI, with a hidden input that submits the value).
 
@@ -1955,13 +1966,14 @@ Forms from before keep their look. The plugin's `width` (a percentage) becomes c
 
 ### More field types
 
-`moreFormFields` from `payload-canvas/forms` adds five field types to the plugin's `fields` option. Each has a label, an icon and a tooltip in the Blocks tab, and display conditions work with all of them.
+`moreFormFields` from `payload-canvas/forms` adds six field types to the plugin's `fields` option. Each has a label, an icon and a tooltip in the Blocks tab, and display conditions work with all of them.
 
 | Type | Stores | Checks |
 |---|---|---|
 | `phone` | text | 6 to 15 digits; `+`, spaces, `-`, `.`, `(` `)` allowed |
 | `url` | text | an http or https address; `example.com` counts |
 | `hidden` | its **Value**, sent with every answer | none. The preview shows it as a dashed note |
+| `checkboxes` | the ticked option values, joined by `", "` | **Required** needs one tick. **Fewest picks** and **Most picks** (Validation tab) limit the number. Each value must be an option, unless **Accept other answers** is on (for answers your site sets from elsewhere, such as a chat). An option value cannot hold a comma. **Display**: list, inline, buttons or cards. `formPicks(value)` reads the values back |
 | `consent` | `true` or `false` | must be ticked when required (the default). Its **Text** is rich text, so it can link to the privacy policy |
 | `file` | the files, in an upload collection | **Allowed file types** (`image/*, application/pdf, .docx`; empty: images, PDF, office documents, text and CSV), **Largest file (MB)** for each file (at most 10 MB), and **Allow several files** with **Most files** (default 5, at most 20). HTML, SVG, scripts and XML are never taken |
 
@@ -2040,7 +2052,64 @@ formBuilderPlugin({
 
 A blocked submission is not stored. The server logs it (`Form submission blocked`, with the reason) and answers with one generic message, "Your message could not be sent. Please try again later." (400, or 429 for the rate limit), so bots learn nothing.
 
-Your form sends the checks' values next to the answers: `{ form, submissionData, spam: { honeypot, elapsedMs, token } }`. `honeypot` is the value of the hidden input named `HONEYPOT_NAME`, `elapsedMs` the time since the form showed, `token` the Turnstile token. The hook removes `spam` before the submission is stored. `spamProtection.turnstileSiteKey` (a virtual field) holds the site key on read, only when the form uses Turnstile and both keys are set, so the renderer needs no environment variable. Server code (Local API) that sends no `spam` values and signed-in admins in the admin's create view are not checked; server code that sends them (the no-JavaScript route) is. The starter's `FormView.tsx` and `Turnstile.tsx` are a complete renderer.
+Your form sends the checks' values next to the answers: `{ form, submissionData, spam: { honeypot, elapsedMs, token } }`. `honeypot` is the value of the hidden input named `HONEYPOT_NAME`, `elapsedMs` the time since the form showed, `token` the Turnstile token. The hook removes `spam` before the submission is stored. `spamProtection.turnstileSiteKey` (a virtual field) holds the site key on read, only when the form uses Turnstile and both keys are set, so the renderer needs no environment variable. Server code (Local API) that sends no `spam` values and signed-in admins in the admin's create view are not checked; server code that sends them (the no-JavaScript route) is. `CanvasForm` from `payload-canvas/forms/react` sends all of this (see [Render forms with your own components](#render-forms-with-your-own-components)); the starter's `Turnstile.tsx` is a widget for it.
+
+- **Turnstile keys:** the site key is `TURNSTILE_SITE_KEY`, else `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (the name a Next.js site uses for its browser code). `TURNSTILE_SITE_KEY` wins when both are set. The secret key is `TURNSTILE_SECRET_KEY`. A site with other names passes `env` to both `spamProtectionField` and `formSpamProtection`.
+- **Plain REST posts:** a public post with no `spam` values at all (your own script, a REST client) skips the minimum fill time only. The honeypot cannot be filled, and Turnstile and the rate limit still apply. A post that sends `spam` without `elapsedMs` still counts as too fast, so the site's form is always checked. To refuse posts without `spam` too, pass `formSpamProtection({ requireSpamValues: true })`.
+- **Defaults for new forms:** `spamProtectionField({ defaults: { turnstile: true } })` starts each new form with Turnstile on (any setting: `honeypot`, `minFillSeconds`, `turnstile`, `rateLimit: { max, windowMinutes }`). Give `formSpamProtection({ defaults })` the same object, so forms saved before the field existed follow it too. A value stored on the form always wins.
+
+  ```ts
+  const spamDefaults = { turnstile: true }
+  formOverrides: { fields: ({ defaultFields }) => [...defaultFields, spamProtectionField({ defaults: spamDefaults })] },
+  formSubmissionOverrides: { hooks: { beforeValidate: [formSpamProtection({ defaults: spamDefaults, trustedIpHeader: 'x-forwarded-for' }), formSubmissionConditions()] } },
+  ```
+
+### Render forms with your own components
+
+`payload-canvas/forms/react` holds the running form: the answers, the checks (the same messages as the server), the display conditions, the spam values (honeypot, fill time, Turnstile token) and the submission. Your site writes only the field views: label, input, help text and error, in its own markup and controls (shadcn, Base UI or plain HTML).
+
+| Export | Does |
+|---|---|
+| `formBlockView({ block, props, partAttributes, defaultParts })` | Pure. Everything the Form block component needs: `mode`, `needsForm` (a saved form not chosen yet), `formId`, `fields`, `settings`, the form-wide `parts`, `hasSubmit`, and `savedFieldBlocks` (a saved form's fields as blocks, for the canvas). |
+| `<CanvasForm …>` | The `<form>` element with the form's state, the honeypot, and the context the field blocks read. Takes every `useCanvasForm` option, plus `parts`, `variant` (your own look name, for example `"chat"`), `className`, `formProps` (the canvas attributes; `method`, `action` and `encType` for a form that also posts without JavaScript), `renderSent(form)` and `honeypotClassName`. It sets `noValidate` only after hydration. |
+| `useCanvasForm(options)` | The same state without markup, for a site that renders its own `<form>` (give it `form.formRef` and `form.submit`, and wrap the fields in `<CanvasFormProvider form={form}>`). |
+| `useFormField({ block, props, className, partAttributes })` | One field block: `shown` (false when the answers hide it: render nothing), `preview`, `field`, `id`, `value`, `error`, `onChange`, `note` (its conditions, in a preview) and `classes` (its own part classes, else the form's). |
+| `useFormSubmit(label)` | The Submit button block: `label`, `submitting`, `preview`, `failure` (the problems or the message of a refused submission), `siteKey`, `setSpamToken`, `spamReset` and the form-wide `buttonClassName`. |
+| `<FormLookProvider parts variant>`, `useFormLook()` | The form-wide looks for fields outside a running form: the form builder's page frame. |
+| `initialFormValues`, `formInputProblem`, `formAnswerText`, `formSubmissionBody`, `formRefusal`, `richTextToPlain` | The pure parts, for code of your own. |
+
+`useCanvasForm` options: `formId`, `fields`, `settings`, `preview`; `values` and `onValueChange` (answers kept outside the form, see below); `endpoint` (default `/api/form-submissions`); `getSpamToken` (a Turnstile widget with a promise API, for example `getResponsePromise` of `@marsidev/react-turnstile`), else the token your widget sets with `setSpamToken`; `onSpamReset` (reset your widget after a refused submission: a token works once); `messages` (`connection`, `notLive`, `spamCheck`); `initialResult` (the result of a post without JavaScript); `onSent`.
+
+```tsx
+'use client'
+import { CanvasForm, formBlockView, useFormField, useFormSubmit } from 'payload-canvas/forms/react'
+import type { BlockComponentProps } from 'payload-canvas/react'
+
+export function FormBlock({ block, props, className, attributes, partAttributes, slots, mode }: BlockComponentProps) {
+  const view = formBlockView({ block, props, partAttributes })
+  if (view.needsForm) return null
+  return (
+    <CanvasForm formId={view.formId} fields={view.fields} settings={view.settings} parts={view.parts} preview={mode === 'canvas'} className={className} formProps={attributes}>
+      {slots.children}
+    </CanvasForm>
+  )
+}
+
+export function FieldBlock(props: BlockComponentProps) {
+  const field = useFormField(props)
+  if (!field.shown) return null
+  return <MyField {...field} attributes={props.attributes} /> // your markup: label, input, help text, error
+}
+
+export function SubmitBlock({ props, partAttributes }: BlockComponentProps) {
+  const submit = useFormSubmit(props.label)
+  return <MySubmitRow {...submit} className={partAttributes?.button?.className ?? submit.buttonClassName} />
+}
+```
+
+- **Answers kept outside the form:** pass `values` and `onValueChange(name, value)`, for example a chat that asks the same questions and shares the answers with the form. The form reads and checks them; only the form's own fields are sent, so other names in your store stay out of the submission. "Send another" (`form.reset()`) leaves your store alone.
+- **Answer values:** text, `true`/`false` for a checkbox or consent box, a list of values for `checkboxes`, a list of `File`s for a file field. With files the submission is multipart form data.
+- **The canvas:** with `preview`, nothing is sent and there is no honeypot; `useFormField` gives the default answer, the id `builder-<block id>` and the conditions note.
 
 ### Form submissions admin
 

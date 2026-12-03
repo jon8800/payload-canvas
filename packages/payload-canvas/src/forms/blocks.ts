@@ -43,6 +43,7 @@ const KNOWN: Record<string, { label: string; icon: string; description: string }
   select: { label: 'Dropdown', icon: 'select', description: 'One choice from a list of options.' },
   radio: { label: 'Radio buttons', icon: 'radio', description: 'One choice from a few options, all shown at once.' },
   checkbox: { label: 'Checkbox', icon: 'check', description: 'A box to tick, for example to join the newsletter.' },
+  checkboxes: { label: 'Checkboxes', icon: 'check', description: 'Several options, each with a box to tick. You can set the fewest and the most picks.' },
   consent: { label: 'Consent', icon: 'check', description: 'A box to tick next to text with a link, for example "I accept the privacy policy".' },
   country: { label: 'Country', icon: 'select', description: 'A list of countries.' },
   state: { label: 'State', icon: 'select', description: 'A list of US states.' },
@@ -72,6 +73,7 @@ const FIELD_PARTS_BY_SLUG: Record<string, FormFieldPartName[]> = {
   checkbox: ['label', 'help', 'error'],
   consent: ['label', 'help', 'error'],
   radio: ['label', 'options', 'help', 'error'],
+  checkboxes: ['label', 'options', 'help', 'error'],
   file: ['label', 'help', 'error'],
 }
 
@@ -96,6 +98,9 @@ const TAB_OF: Record<string, 'Validation' | 'Conditions'> = {
   maxSize: 'Validation',
   multiple: 'Validation',
   maxFiles: 'Validation',
+  minPicks: 'Validation',
+  maxPicks: 'Validation',
+  allowOther: 'Validation',
   uploadCollection: 'Validation',
   mimeTypes: 'Validation',
   maxFileSize: 'Validation',

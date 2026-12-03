@@ -5,8 +5,9 @@
 // are client components of their own).
 //
 // Field settings (payload-canvas `withFormFieldSettings`): `labelVisibility: 'hidden'` keeps the
-// label for screen readers only, `description` shows under the input, radio `display` is list,
-// inline, buttons or cards, and a file field takes several files when `multiple` is on.
+// label for screen readers only, `description` shows under the input, radio and checkboxes
+// `display` is list, inline, buttons or cards, and a file field takes several files when
+// `multiple` is on. The values, checks and types come from `payload-canvas/forms/react`.
 //
 // Looks come from the builder's Styles panel: `classes` holds the field's own classes (its box, its
 // width too) and the classes of its parts (label, input, help text, error, options). A part without
@@ -16,7 +17,18 @@
 import type { ReactNode } from 'react'
 import { renderRichText } from 'payload-canvas/react'
 import { BUILDER_CSS_CLASS } from 'payload-canvas/blocks'
-import { filesProblem, formAnswerProblem, isLabelShown, radioDisplay, withStoredWidth, type FormFieldConditions } from 'payload-canvas/forms'
+import { formPicks, isLabelShown, radioDisplay, withStoredWidth } from 'payload-canvas/forms'
+import {
+  isFileList,
+  richTextToPlain,
+  type FormFieldClasses,
+  type FormInputValue,
+  type FormInputValues,
+  type FormRendererDoc,
+  type FormRendererField,
+  type FormRendererSettings,
+  type NamedFormField,
+} from 'payload-canvas/forms/react'
 import { resolveLink } from '@/lib/links'
 import { FileDropZone } from './FileDropZone'
 import { FormSelect } from './FormSelect'
@@ -24,99 +36,14 @@ import { formClasses, join } from './formClasses'
 
 export { join } from './formClasses'
 
-export type FormField = {
-  id?: string | null
-  blockType: string
-  name?: string | null
-  label?: string | null
-  required?: boolean | null
-  defaultValue?: string | number | boolean | null
-  placeholder?: string | null
-  /** The plugin's width in percent, from before widths were classes (see `withStoredWidth`). */
-  width?: number | null
-  options?: Array<{ label: string; value: string }> | null
-  message?: unknown
-  /** Consent: the rich text next to the box. */
-  text?: unknown
-  /** Help text under the field. */
-  description?: string | null
-  /** "hidden": the label is for screen readers only. */
-  labelVisibility?: string | null
-  /** Radio: list, inline, buttons or cards. */
-  display?: string | null
-  /** File: allowed types (as in `<input accept>`), the largest size in MB, several files and their most. */
-  accept?: string | null
-  maxSize?: number | null
-  multiple?: boolean | null
-  maxFiles?: number | null
-  conditions?: FormFieldConditions | null
-  /** The message for an empty required answer (`formAnswerProblem` shows it). Empty: one from the type and label. */
-  errorMessage?: string | null
-}
-
-/** The form's settings the site reads: from the Form block (built on the page) or the saved form. */
-export type FormSettings = {
-  submitButtonLabel?: string | null
-  confirmationType?: 'message' | 'redirect' | null
-  confirmationMessage?: unknown
-  redirect?: { url?: string | null } | null
-  /** Spam protection settings. `turnstileSiteKey` is set on read when the form shows Turnstile. */
-  spamProtection?: { turnstileSiteKey?: string | null } | null
-}
-
-/** A saved form as the site loads it. */
-export type FormDoc = FormSettings & { id: string | number; fields?: FormField[] | null }
-
-/** Classes of a field: its box (the block's own classes) and its parts. Missing parts use the defaults. */
-export type FieldClasses = Partial<Record<'box' | 'label' | 'input' | 'help' | 'error' | 'options', string>>
-
-export type NamedField = FormField & { name: string }
-/** Text, a tick (checkbox, consent) or the chosen files. */
-export type Value = string | boolean | File[]
-export type Values = Record<string, Value>
-
-function nodeText(node: unknown): string {
-  const n = node as { text?: string; children?: unknown[] }
-  if (typeof n.text === 'string') return n.text
-  return (n.children ?? []).map(nodeText).join('')
-}
-
-/** Plain text of a Lexical rich text value, one line per top-level node. */
-export function lexicalToText(value: unknown): string {
-  if (typeof value === 'string') return value
-  const root = (value as { root?: { children?: unknown[] } } | null)?.root
-  if (!root?.children) return ''
-  return root.children.map(nodeText).join('\n')
-}
-
-/** The values a form starts with: each field's default value. A date default is its day. */
-export function initialValues(fields: FormField[]): Values {
-  const values: Values = {}
-  for (const field of fields) {
-    if (!field.name || field.blockType === 'file' || field.defaultValue === undefined || field.defaultValue === null) continue
-    if (typeof field.defaultValue === 'boolean') values[field.name] = field.defaultValue
-    else values[field.name] = field.blockType === 'date' ? String(field.defaultValue).slice(0, 10) : String(field.defaultValue)
-  }
-  return values
-}
-
-/** The text an answer sends: chosen files send their names (the files go in their own parts). */
-export const answerText = (value: Value) => (Array.isArray(value) ? value.map((file) => file.name).join(', ') : String(value))
-
-/** True for an answer that sends nothing: no text, or no files. */
-export const isEmptyAnswer = (value: Value | undefined) => value === undefined || value === '' || (Array.isArray(value) && value.length === 0)
-
-/**
- * The error text for one field, or '' when the value is fine. The same checks run on the server
- * (`formSubmissionConditions` and `formFileUploads` from payload-canvas).
- */
-export function validateField(field: NamedField, value: Value | undefined): string {
-  if (!Array.isArray(value) || value.length === 0) return formAnswerProblem(field, Array.isArray(value) ? '' : value)
-  return filesProblem(
-    value.map((file) => ({ name: file.name, mimetype: file.type, size: file.size })),
-    field,
-  )
-}
+export type FormField = FormRendererField
+export type FormSettings = FormRendererSettings
+export type FormDoc = FormRendererDoc
+export type FieldClasses = FormFieldClasses
+export type NamedField = NamedFormField
+/** Text, a tick (checkbox, consent), the ticked options (checkboxes) or the chosen files. */
+export type Value = FormInputValue
+export type Values = FormInputValues
 
 /** Input types of the one-line fields. */
 const TEXT_TYPES: Record<string, { type: string; autoComplete?: string; inputMode?: 'decimal' | 'tel' | 'url' | 'email' }> = {
@@ -206,6 +133,30 @@ function FieldInput({ field, id, value, error, onChange, describedBy, preview, l
           onChange={(e) => onChange(e.target.checked)}
         />
       )
+    case 'checkboxes': {
+      const layout = RADIO_LAYOUTS[radioDisplay(field.display)]
+      const picked = Array.isArray(value) && !isFileList(value) ? value : formPicks(text)
+      return (
+        <div className={layout.box}>
+          {field.options?.map((option, index) => (
+            <label key={option.value} className={join(classes.options ?? layout.option, previewClass)}>
+              <input
+                {...common}
+                // The first box has the field's id, so an error moves the focus to it. A box is never required on its own.
+                id={index === 0 ? id : `${id}-${index}`}
+                required={undefined}
+                type="checkbox"
+                value={option.value}
+                className={layout.input === formClasses.radio ? formClasses.checkbox : layout.input}
+                checked={picked.includes(option.value)}
+                onChange={(e) => onChange(e.target.checked ? [...picked, option.value] : picked.filter((choice) => choice !== option.value))}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </div>
+      )
+    }
     case 'radio': {
       const layout = RADIO_LAYOUTS[radioDisplay(field.display)]
       return (
@@ -233,7 +184,7 @@ function FieldInput({ field, id, value, error, onChange, describedBy, preview, l
         <FileDropZone
           id={id}
           name={field.name}
-          files={Array.isArray(value) ? value : []}
+          files={isFileList(value) ? value : []}
           accept={field.accept}
           maxSize={field.maxSize}
           multiple={field.multiple}
@@ -304,7 +255,7 @@ export function FormFieldView({ field, id, value, error = '', onChange = ignore,
   if (field.blockType === 'message') {
     return (
       <div {...attributes} className={box(formClasses.message)}>
-        <p className={formClasses.messageText}>{lexicalToText(field.message)}</p>
+        <p className={formClasses.messageText}>{richTextToPlain(field.message)}</p>
         {noteText}
       </div>
     )
@@ -358,7 +309,7 @@ export function FormFieldView({ field, id, value, error = '', onChange = ignore,
     )
   }
   const input = <FieldInput field={named} id={inputId} value={value} error={error} onChange={onChange} describedBy={describedBy} preview={preview} classes={classes} />
-  if (field.blockType === 'radio') {
+  if (field.blockType === 'radio' || field.blockType === 'checkboxes') {
     return (
       <fieldset {...attributes} className={box(formClasses.radioGroup)}>
         {field.label ? (

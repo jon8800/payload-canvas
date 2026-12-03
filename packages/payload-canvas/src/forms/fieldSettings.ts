@@ -7,12 +7,13 @@
 // builder sorts them into its Field / Validation tabs. Client-safe and pure: the site's form
 // renderer reads the same helpers.
 
-import type { Field } from 'payload'
+import type { Block as PayloadBlock, Field } from 'payload'
 
 import type { Block } from '../core/types'
 import { BLOCK_KEY_MARKER } from '../blocks/payload'
 import { BREAKPOINTS } from '../core/styles/types'
 import { FORM_CONDITIONS_FIELD } from './conditions'
+import { plainFieldBlock, type FormFieldBlockInput, type FormFieldBlockLike } from './fieldBlock'
 
 /** The row key of a field's own classes (the box around label and input). Older forms typed them as "CSS class". */
 export const FORM_FIELD_CLASS_KEY = 'cssClass'
@@ -127,14 +128,14 @@ export const isLabelShown = (field: { labelVisibility?: string | null }) => fiel
 
 /** The settings and the field types each one is for. */
 const SETTING_TYPES = {
-  description: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'consent', 'country', 'state', 'date', 'file'],
+  description: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'checkboxes', 'consent', 'country', 'state', 'date', 'file'],
   placeholder: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'country', 'state'],
   defaultValue: ['email', 'country', 'state'],
-  labelVisibility: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'country', 'state', 'date', 'file'],
-  display: ['radio'],
+  labelVisibility: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkboxes', 'country', 'state', 'date', 'file'],
+  display: ['radio', 'checkboxes'],
   multiple: ['file'],
-  errorMessage: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'consent', 'country', 'state', 'date', 'file'],
-  classes: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'consent', 'country', 'state', 'date', 'file', 'message'],
+  errorMessage: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'checkboxes', 'consent', 'country', 'state', 'date', 'file'],
+  classes: ['text', 'email', 'textarea', 'number', 'phone', 'url', 'select', 'radio', 'checkbox', 'checkboxes', 'consent', 'country', 'state', 'date', 'file', 'message'],
 } as const satisfies Record<string, readonly string[]>
 
 /** A file field's "Allow several files" box and its "Most files" number. */
@@ -217,7 +218,6 @@ const SETTINGS: Record<keyof typeof SETTING_TYPES, Field[]> = {
   ],
 } as Record<keyof typeof SETTING_TYPES, Field[]>
 
-type BlockLike = { slug: string; fields: Field[] }
 
 type LooseField = Record<string, unknown> & { name?: unknown; type?: unknown; fields?: unknown; admin?: unknown }
 
@@ -264,9 +264,14 @@ function fieldNames(fields: readonly Field[]): Set<string> {
  * Known types only; a setting the block has already stays as it is. For the form-builder plugin's
  * `fields` option: `withFormFieldSettings(fields.text)`. A new setting needs no migration when the database stores
  * blocks as JSON (`blocksAsJSON: true` on the Postgres or SQLite adapter, or MongoDB). Without it,
- * each setting is a column of the block's table, and production needs a migration.
+ * each setting is a column of the block's table, and production needs a migration. It takes the
+ * plugin's types as they are (a block or a function), so no cast is needed. A function
+ * (`payment`, `upload`) throws: call it first.
  */
-export function withFormFieldSettings<T extends BlockLike>(block: T): T {
+export function withFormFieldSettings<T extends FormFieldBlockLike>(block: T): T
+export function withFormFieldSettings(block: FormFieldBlockInput): PayloadBlock
+export function withFormFieldSettings(input: FormFieldBlockInput): FormFieldBlockLike {
+  const block = plainFieldBlock(input, 'withFormFieldSettings')
   const have = fieldNames(block.fields)
   const missing = (key: keyof typeof SETTING_TYPES) =>
     (SETTING_TYPES[key] as readonly string[]).includes(block.slug) ? SETTINGS[key].filter((field) => 'name' in field && !have.has(field.name)) : []

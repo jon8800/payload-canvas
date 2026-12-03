@@ -5,7 +5,7 @@ import { APIError, type PayloadRequest } from 'payload'
 
 import { memoryStore, WindowCounter } from './rateLimit'
 import { clientIp, filledTooFast, FORM_NO_SCRIPT_CONTEXT, formSpamProtection, honeypotFilled, spamProtectionField, TURNSTILE_NEEDS_SCRIPT_MESSAGE, turnstileKeys, verifyTurnstile } from './spam'
-import { FORM_SPAM_KEY, SPAM_BLOCKED_MESSAGE, SPAM_DEFAULTS, spamSettings } from './spamSettings'
+import { FORM_SPAM_KEY, SPAM_BLOCKED_MESSAGE, SPAM_DEFAULTS, spamDefaults, spamSettings } from './spamSettings'
 
 describe('spamSettings', () => {
   it('gives the defaults for a form without settings', () => {
@@ -38,6 +38,22 @@ describe('honeypotFilled and filledTooFast', () => {
     assert.equal(filledTooFast({ elapsedMs: 3000 }, settings), false)
     assert.equal(filledTooFast({}, settings), true, 'a missing time is too fast')
     assert.equal(filledTooFast(null, spamSettings({ minFillSeconds: 0 })), false, '0 turns it off')
+  })
+  it('passes when no spam values were sent at all, unless they are required', () => {
+    const settings = spamSettings({ minFillSeconds: 3 })
+    assert.equal(filledTooFast(null, settings), false)
+    assert.equal(filledTooFast(undefined, settings), false)
+    assert.equal(filledTooFast(null, settings, true), true)
+    assert.equal(filledTooFast({}, settings), true, 'sent values without a time are still too fast')
+  })
+})
+
+describe('spamSettings with defaults', () => {
+  it('fills missing values from the site defaults, and stored values win', () => {
+    const defaults = { turnstile: true, minFillSeconds: 5, rateLimit: { max: 3 } }
+    assert.deepEqual(spamSettings(null, defaults), { honeypot: true, minFillSeconds: 5, turnstile: true, rateLimit: { max: 3, windowMinutes: 10 } })
+    assert.deepEqual(spamSettings({ turnstile: false, minFillSeconds: 0, rateLimit: { max: 0 } }, defaults), { honeypot: true, minFillSeconds: 0, turnstile: false, rateLimit: { max: 0, windowMinutes: 10 } })
+    assert.deepEqual(spamDefaults({ minFillSeconds: -2 }), SPAM_DEFAULTS, 'bad numbers keep the plugin defaults')
   })
 })
 
@@ -95,6 +111,12 @@ describe('Turnstile', () => {
     assert.equal(turnstileKeys({ TURNSTILE_SITE_KEY: 'site' }), null)
     assert.deepEqual(turnstileKeys({ TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }), { siteKey: 'site', secretKey: 'secret' })
   })
+  it('takes NEXT_PUBLIC_TURNSTILE_SITE_KEY when TURNSTILE_SITE_KEY is empty', () => {
+    assert.deepEqual(turnstileKeys({ NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'public', TURNSTILE_SECRET_KEY: 'secret' }), { siteKey: 'public', secretKey: 'secret' })
+    assert.deepEqual(turnstileKeys({ TURNSTILE_SITE_KEY: 'own', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'public', TURNSTILE_SECRET_KEY: 'secret' }), { siteKey: 'own', secretKey: 'secret' }, 'TURNSTILE_SITE_KEY wins')
+    assert.deepEqual(turnstileKeys({ TURNSTILE_SITE_KEY: ' ', NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'public', TURNSTILE_SECRET_KEY: 'secret' }), { siteKey: 'public', secretKey: 'secret' })
+    assert.equal(turnstileKeys({ NEXT_PUBLIC_TURNSTILE_SITE_KEY: 'public' }), null)
+  })
   it('sends the token, secret and ip and reads success', async () => {
     let sent: URLSearchParams | null = null
     const fakeFetch = (async (_url: unknown, init?: RequestInit) => {
@@ -121,6 +143,20 @@ describe('spamProtectionField', () => {
     assert.equal(hook({ siblingData: { turnstile: false } }), null)
     const noKeys = spamProtectionField({ env: {} }) as typeof group
     assert.equal(noKeys.fields.find((f) => f.name === 'turnstileSiteKey')!.hooks!.afterRead![0]!({ siblingData: { turnstile: true } }), null)
+  })
+  it('starts new forms with the site defaults', () => {
+    type Group = { fields: Array<{ name: string; defaultValue?: unknown; fields?: Array<{ name: string; defaultValue?: unknown }>; hooks?: { afterRead?: Array<(a: unknown) => unknown> } }> }
+    const group = spamProtectionField({ env: { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }, defaults: { turnstile: true, minFillSeconds: 0, rateLimit: { max: 2 } } }) as Group
+    const byName = (name: string) => group.fields.find((f) => f.name === name)!
+    assert.equal(byName('turnstile').defaultValue, true)
+    assert.equal(byName('minFillSeconds').defaultValue, 0)
+    assert.equal(byName('honeypot').defaultValue, true)
+    assert.deepEqual(byName('rateLimit').fields!.map((f) => f.defaultValue), [2, 10])
+    // A form saved before the field existed follows the defaults too.
+    assert.equal(byName('turnstileSiteKey').hooks!.afterRead![0]!({ siblingData: {} }), 'site')
+    assert.equal(byName('turnstileSiteKey').hooks!.afterRead![0]!({ siblingData: { turnstile: false } }), null)
+    const plain = spamProtectionField() as Group
+    assert.equal(plain.fields.find((f) => f.name === 'turnstile')!.defaultValue, false)
   })
 })
 
@@ -167,7 +203,7 @@ describe('formSpamProtection', () => {
   it('refuses a filled honeypot and a fast submission with the generic message, and logs why', async () => {
     const hook = formSpamProtection({ store: memoryStore(), ...proxied })
     const { req, logged } = fakeReq({ id: 1 }, { ip: '1.1.1.1' })
-    for (const spam of [{ honeypot: 'x', elapsedMs: 8000 }, { elapsedMs: 500 }, undefined]) {
+    for (const spam of [{ honeypot: 'x', elapsedMs: 8000 }, { elapsedMs: 500 }, {}]) {
       await assert.rejects(run(hook, req, { form: 1, submissionData: [], [FORM_SPAM_KEY]: spam }), (error: unknown) => {
         assert.ok(error instanceof APIError)
         assert.equal(error.message, SPAM_BLOCKED_MESSAGE)
@@ -182,6 +218,29 @@ describe('formSpamProtection', () => {
     )
     assert.equal(logged[0]!.ip, '1.1.1.1')
     assert.equal(logged[0]!.form, 1)
+  })
+
+  it('skips the fill time of a plain REST post without spam values, unless told to require them', async () => {
+    const hook = formSpamProtection({ store: memoryStore() })
+    const { req } = fakeReq({ id: 1 })
+    assert.deepEqual(await run(hook, req, { form: 1, submissionData: [] }), { form: 1, submissionData: [] })
+    const strict = formSpamProtection({ store: memoryStore(), requireSpamValues: true })
+    await assert.rejects(run(strict, req, { form: 1, submissionData: [] }), (error: unknown) => error instanceof APIError && error.message === SPAM_BLOCKED_MESSAGE)
+    // Turnstile still needs its token without spam values.
+    const env = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }
+    const turnstile = fakeReq({ id: 1, spamProtection: { turnstile: true } })
+    const withKeys = formSpamProtection({ store: memoryStore(), env, fetch: (async () => Response.json({ success: true })) as typeof fetch })
+    await assert.rejects(run(withKeys, turnstile.req, { form: 1 }))
+  })
+
+  it('uses the site defaults for forms saved before the field existed', async () => {
+    const env = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }
+    const hook = formSpamProtection({ store: memoryStore(), env, defaults: { turnstile: true }, fetch: (async () => Response.json({ success: false })) as typeof fetch })
+    const old = fakeReq({ id: 1 })
+    await assert.rejects(run(hook, old.req, { form: 1, [FORM_SPAM_KEY]: { ...ok, token: 'x' } }))
+    assert.equal(old.logged.at(-1)!.reason, 'turnstile')
+    const off = fakeReq({ id: 1, spamProtection: { turnstile: false } })
+    assert.ok(await run(hook, off.req, { form: 1, [FORM_SPAM_KEY]: ok }), 'a stored value wins')
   })
 
   it('follows the form\'s own settings', async () => {

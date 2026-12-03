@@ -62,6 +62,14 @@ export type FormSubmissionConditionsOptions = {
   forms?: string
 }
 
+/**
+ * `context` flag for server code that checked the answers itself (an endpoint with its own
+ * messages): `payload.create({ collection: 'form-submissions', data, context: { [FORM_CHECKED_CONTEXT]: true } })`.
+ * `formSubmissionConditions` then leaves the submission as it is. Only server code can set
+ * `context`, so a visitor cannot skip the checks.
+ */
+export const FORM_CHECKED_CONTEXT = 'builderFormChecked'
+
 const idOf = (value: unknown): string | number | null => {
   if (typeof value === 'string' || typeof value === 'number') return value
   if (value && typeof value === 'object' && 'id' in value) return idOf((value as { id: unknown }).id)
@@ -71,12 +79,14 @@ const idOf = (value: unknown): string | number | null => {
 /**
  * The submissions hook. Add it to the form-builder plugin:
  * `formSubmissionOverrides: { hooks: { beforeValidate: [formSubmissionConditions()] } }`.
- * Runs on create only. A form that cannot be read is left to the plugin's own check.
+ * Runs on create only. A form that cannot be read is left to the plugin's own check. A create
+ * with `context[FORM_CHECKED_CONTEXT]` (server code that checked the answers) is not checked.
  */
 export function formSubmissionConditions(options: FormSubmissionConditionsOptions = {}): CollectionBeforeValidateHook {
   const formsSlug = options.forms ?? 'forms'
-  return async ({ collection, data, operation, req }) => {
+  return async ({ collection, context, data, operation, req }) => {
     if (operation !== 'create' || !data) return data
+    if (context?.[FORM_CHECKED_CONTEXT] === true) return data
     const id = idOf(data.form)
     if (id === null) return data
     const form = (await req.payload

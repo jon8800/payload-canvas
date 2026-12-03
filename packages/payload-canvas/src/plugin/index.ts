@@ -485,6 +485,11 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
     // With forms on pages the field blocks are in `blocks` already.
     const allTypes = [...blocks, ...(forms && !pageForms ? forms.blocks : [])]
     const duplicate = allTypes.find((b, i) => allTypes.findIndex((other) => other.type === b.type) !== i)
+    if (duplicate?.type === FORM_BLOCK && forms) {
+      throw new Error(
+        `[websiteBuilder] Two blocks have the type "${FORM_BLOCK}". With \`forms\` on, the Form block of formBlocks() takes this type. Rename your own "${FORM_BLOCK}" block, or remove it: layouts whose "${FORM_BLOCK}" block stores the form's id in \`props.form\` open as the Form block in "Use a saved form" mode. See "A site block with the type form" in the README.`,
+      )
+    }
     if (duplicate) {
       throw new Error(
         `[websiteBuilder] Two blocks have the type "${duplicate.type}". Every block type must be unique. For blocks made with fromPayloadBlocks(), set \`prefix\` (for example \`prefix: 'site'\` makes "${duplicate.type}" "site${duplicate.type.charAt(0).toUpperCase()}${duplicate.type.slice(1)}").`,

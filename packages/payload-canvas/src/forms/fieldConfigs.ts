@@ -1,5 +1,5 @@
 // More field types for `@payloadcms/plugin-form-builder`, as Payload block configs for the
-// plugin's `fields` option: phone, web address, hidden field, consent box and file upload. And the
+// plugin's `fields` option: phone, web address, hidden field, consent box, checkboxes and file upload. And the
 // email fields of a form, Contact Form 7 style, for the plugin's `formOverrides.fields`.
 // Client-safe. The app renders the field types; `formSubmissionConditions` checks their answers
 // and `formFileUploads` stores the files.
@@ -64,6 +64,58 @@ export const consentFormField: Block = {
   ],
 }
 
+/** A checkboxes option value may not hold a comma: the answer joins the ticked values with ", ". */
+const noComma = (value: unknown) => (typeof value === 'string' && value.includes(',') ? 'A value cannot have a comma. The answer joins the ticked values with commas.' : true)
+
+/**
+ * Several options, each with its own box. The answer is the ticked option values joined by ", ".
+ * **Fewest picks** and **Most picks** limit how many the visitor ticks; **Required** needs at
+ * least one. Answers must be options unless **Accept other answers** is on.
+ */
+export const checkboxesFormField: Block = {
+  slug: 'checkboxes',
+  labels: { singular: 'Checkboxes', plural: 'Checkboxes' },
+  fields: [
+    { type: 'row', fields: [name, label] },
+    {
+      type: 'row',
+      fields: [
+        width,
+        { name: 'defaultValue', type: 'text', label: 'Ticked at the start', admin: { description: 'Option values, separated by commas.' } },
+      ],
+    },
+    {
+      name: 'options',
+      type: 'array',
+      label: 'Options',
+      labels: { singular: 'Option', plural: 'Options' },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            { name: 'label', type: 'text', label: 'Label', localized: true, required: true },
+            { name: 'value', type: 'text', label: 'Value', required: true, validate: noComma },
+          ],
+        },
+      ],
+    } as Field,
+    required,
+    {
+      type: 'row',
+      fields: [
+        { name: 'minPicks', type: 'number', label: 'Fewest picks', min: 0, admin: { description: 'Empty: no lower limit (one when required).' } },
+        { name: 'maxPicks', type: 'number', label: 'Most picks', min: 1, admin: { description: 'Empty: no upper limit.' } },
+      ],
+    },
+    {
+      name: 'allowOther',
+      type: 'checkbox',
+      label: 'Accept other answers',
+      admin: { description: 'Accept values that are not options, for example answers your site sets from a chat. Off: only the options count.' },
+    },
+  ],
+}
+
 /** Default and upper limit of a file field's size, in MB. */
 export const FILE_FIELD_MAX_MB = 10
 
@@ -101,6 +153,7 @@ export const moreFormFields = {
   url: urlFormField,
   hidden: hiddenFormField,
   consent: consentFormField,
+  checkboxes: checkboxesFormField,
   file: fileFormField,
 } as const
 

@@ -13,7 +13,9 @@ import {
   FORM_SPAM_FIELD,
   FORM_SPAM_KEY,
   SPAM_BLOCKED_MESSAGE,
+  spamDefaults,
   spamSettings,
+  type FormSpamDefaults,
   type FormSpamSettings,
   type FormSpamSettingsInput,
   type FormSpamValues,
@@ -23,9 +25,13 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
 
 type Env = Record<string, string | undefined>
 
-/** The Turnstile keys from `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Null unless both are set. */
+/**
+ * The Turnstile keys. The site key is `TURNSTILE_SITE_KEY`, else `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+ * (the name a Next.js site uses for its browser code). The secret key is `TURNSTILE_SECRET_KEY`.
+ * Null unless both are set.
+ */
 export function turnstileKeys(env: Env = process.env): { siteKey: string; secretKey: string } | null {
-  const siteKey = env.TURNSTILE_SITE_KEY?.trim()
+  const siteKey = env.TURNSTILE_SITE_KEY?.trim() || env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
   const secretKey = env.TURNSTILE_SECRET_KEY?.trim()
   return siteKey && secretKey ? { siteKey, secretKey } : null
 }
@@ -37,6 +43,12 @@ export function turnstileKeys(env: Env = process.env): { siteKey: string; secret
 export type SpamProtectionFieldOptions = {
   /** Where the Turnstile keys come from. Default `process.env`. */
   env?: Env
+  /**
+   * The settings a new form starts with, for example `{ turnstile: true }`. Missing keys keep the
+   * plugin's defaults (`SPAM_DEFAULTS`). Give `formSpamProtection` the same object, so forms saved
+   * before the field existed get the same settings.
+   */
+  defaults?: FormSpamDefaults
 }
 
 /**
@@ -46,6 +58,7 @@ export type SpamProtectionFieldOptions = {
  * Turnstile and both keys are set, so the site's form knows whether to show the widget.
  */
 export function spamProtectionField(options: SpamProtectionFieldOptions = {}): Field {
+  const defaults = spamDefaults(options.defaults)
   return {
     name: FORM_SPAM_FIELD,
     type: 'group',
@@ -56,23 +69,23 @@ export function spamProtectionField(options: SpamProtectionFieldOptions = {}): F
         name: 'honeypot',
         type: 'checkbox',
         label: 'Honeypot',
-        defaultValue: true,
+        defaultValue: defaults.honeypot,
         admin: { description: 'A hidden input that people never see. Bots that fill it in are blocked.' },
       },
       {
         name: 'minFillSeconds',
         type: 'number',
         label: 'Minimum fill time (seconds)',
-        defaultValue: 3,
+        defaultValue: defaults.minFillSeconds,
         min: 0,
-        admin: { description: 'Submissions sent faster than this after the form shows are blocked. 0 turns it off.' },
+        admin: { description: 'Submissions sent faster than this after the form shows are blocked. 0 turns it off. Checked when the form sends its spam values (the site’s form always does).' },
       },
       {
         name: 'turnstile',
         type: 'checkbox',
         label: 'Cloudflare Turnstile',
-        defaultValue: false,
-        admin: { description: 'Shows a Turnstile check. Needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on the server; without them it stays off.' },
+        defaultValue: defaults.turnstile,
+        admin: { description: 'Shows a Turnstile check. Needs TURNSTILE_SITE_KEY (or NEXT_PUBLIC_TURNSTILE_SITE_KEY) and TURNSTILE_SECRET_KEY on the server; without them it stays off.' },
       },
       {
         name: 'rateLimit',
@@ -80,8 +93,8 @@ export function spamProtectionField(options: SpamProtectionFieldOptions = {}): F
         label: 'Rate limit',
         admin: { description: 'At most this many submissions per visitor (IP address) in the time window.' },
         fields: [
-          { name: 'max', type: 'number', label: 'Submissions', defaultValue: 5, min: 0, admin: { description: '0 turns the limit off.' } },
-          { name: 'windowMinutes', type: 'number', label: 'Minutes', defaultValue: 10, min: 1 },
+          { name: 'max', type: 'number', label: 'Submissions', defaultValue: defaults.rateLimit.max, min: 0, admin: { description: '0 turns the limit off.' } },
+          { name: 'windowMinutes', type: 'number', label: 'Minutes', defaultValue: defaults.rateLimit.windowMinutes, min: 1 },
         ],
       },
       {
@@ -92,7 +105,7 @@ export function spamProtectionField(options: SpamProtectionFieldOptions = {}): F
         hooks: {
           afterRead: [
             ({ siblingData }) => {
-              if ((siblingData as FormSpamSettingsInput | undefined)?.turnstile !== true) return null
+              if (!spamSettings(siblingData as FormSpamSettingsInput | undefined, options.defaults).turnstile) return null
               return turnstileKeys(options.env)?.siteKey ?? null
             },
           ],
@@ -117,9 +130,13 @@ export function honeypotFilled(values: FormSpamValues | null | undefined): boole
  * True when the form was sent faster than the form allows. A missing time counts as too fast. A
  * heuristic only: the visitor's browser measures the time, so a bot can send any value. The real
  * checks are the honeypot, the rate limit and Turnstile.
+ *
+ * Without spam values at all (`values` null or undefined: a plain REST post, not the site's form)
+ * the check passes, unless `required` is true. The site's form always sends them.
  */
-export function filledTooFast(values: FormSpamValues | null | undefined, settings: FormSpamSettings): boolean {
+export function filledTooFast(values: FormSpamValues | null | undefined, settings: FormSpamSettings, required = false): boolean {
   if (settings.minFillSeconds <= 0) return false
+  if (!values && !required) return false
   const elapsed = values?.elapsedMs
   if (typeof elapsed !== 'number' || !Number.isFinite(elapsed)) return true
   return elapsed < settings.minFillSeconds * 1000
@@ -188,6 +205,18 @@ export type FormSpamProtectionOptions = {
   trustedIpHeader?: TrustedIpHeader
   /** The visitor's IP, for other setups. Wins over `trustedIpHeader`. Without an IP the rate limit does not apply. */
   ipOf?: (req: PayloadRequest) => string | null
+  /**
+   * The settings of forms saved before the `spamProtection` field existed (missing values). Give
+   * it the same object as `spamProtectionField({ defaults })`.
+   */
+  defaults?: FormSpamDefaults
+  /**
+   * Refuse a public submission without `spam` values when its form has a minimum fill time.
+   * Default false: a plain REST post without `spam` skips the fill time only. The honeypot,
+   * Turnstile and the rate limit still apply. The site's form always sends `spam`, so its fill
+   * time is always checked.
+   */
+  requireSpamValues?: boolean
 }
 
 /**
@@ -209,6 +238,8 @@ const idOf = (value: unknown): string | number | null => {
 type CheckArgs = {
   values: FormSpamValues | null | undefined
   settings: FormSpamSettings
+  /** Check the fill time also when no spam values were sent (`requireSpamValues`). */
+  requireSpamValues?: boolean
   ip: string | null
   formId: string | number | null
   env: Env
@@ -221,7 +252,7 @@ type CheckArgs = {
 export async function checkSubmission(args: CheckArgs): Promise<{ ok: true } | { ok: false; reason: SpamReason }> {
   const { settings, values } = args
   if (settings.honeypot && honeypotFilled(values)) return { ok: false, reason: 'honeypot' }
-  if (filledTooFast(values, settings)) return { ok: false, reason: 'too-fast' }
+  if (filledTooFast(values, settings, args.requireSpamValues)) return { ok: false, reason: 'too-fast' }
   const keys = settings.turnstile ? turnstileKeys(args.env) : null
   if (keys && !(await verifyTurnstile({ token: values?.token, secretKey: keys.secretKey, ip: args.ip, fetch: args.fetch }))) {
     return { ok: false, reason: 'turnstile' }
@@ -253,13 +284,14 @@ export function formSpamProtection(options: FormSpamProtectionOptions = {}): Col
     const adminUser = req.user && req.user.collection === req.payload.config.admin?.user
     if (adminUser && raw === undefined) return rest
 
+    // An empty `spam` object counts as sent: the fill time is checked, and fails without a time.
     const values = raw && typeof raw === 'object' ? (raw as FormSpamValues) : null
     const formId = idOf(rest.form)
     const form =
       formId === null
         ? null
         : ((await req.payload.findByID({ collection: formsSlug as never, id: formId, depth: 0, req, overrideAccess: true }).catch(() => null)) as Record<string, unknown> | null)
-    const stored = spamSettings(form?.[FORM_SPAM_FIELD] as FormSpamSettingsInput | undefined)
+    const stored = spamSettings(form?.[FORM_SPAM_FIELD] as FormSpamSettingsInput | undefined, options.defaults)
     const noScript = context?.[FORM_NO_SCRIPT_CONTEXT] === true
     if (noScript && stored.turnstile && turnstileKeys(options.env ?? process.env)) throw new APIError(TURNSTILE_NEEDS_SCRIPT_MESSAGE, 400, null, true)
     // Without JavaScript the fill time is not measured: that check passes. The honeypot and the rate limit stay.
@@ -268,6 +300,7 @@ export function formSpamProtection(options: FormSpamProtectionOptions = {}): Col
     const result = await checkSubmission({
       values,
       settings,
+      requireSpamValues: options.requireSpamValues,
       ip,
       formId,
       env: options.env ?? process.env,

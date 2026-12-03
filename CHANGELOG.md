@@ -4,6 +4,26 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.21] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.21`.
+
+### Added
+
+- **`payload-canvas/forms/react`: the running form for a site's own renderer.** It holds the answers, the checks, the display conditions, the spam values and the submission, so a site writes only its field views. `CanvasForm` (the `<form>` element, the honeypot and the context), `useCanvasForm` (the same state without markup), `useFormField` (one field block: shown, preview, value, error, change handler, conditions note, classes), `useFormSubmit` (the Submit button block: label, state, the refused submission's problems, the Turnstile key and token setter), `formBlockView` (pure: everything the Form block component needs from its props) and the pure helpers (`initialFormValues`, `formInputProblem`, `formAnswerText`, `formSubmissionBody`, `formRefusal`, `richTextToPlain`). Answers can live outside the form: `values` and `onValueChange`. Only the form's own fields are sent. The starter's form renderer uses it now. See the README, "Render forms with your own components".
+- **`FormLookProvider`** gives the form-wide part classes and a site's look name to field blocks outside a running form, such as the form builder's page frame. The README explains why the frame cannot pass them as props.
+- **A built-in `checkboxes` field type** (`moreFormFields.checkboxes`, `checkboxesFormField`): several options, each with its own box. The answer is the ticked values joined by `", "`. **Required**, **Fewest picks**, **Most picks** and **Accept other answers** are checked on the site and by `formSubmissionConditions`. It takes **Display** (list, inline, buttons, cards), description, label visibility and an error message. New exports: `formPicks`, `CHECKBOXES_FIELD_TYPE`. A site that spreads `moreFormFields` gets the new type: without `blocksAsJSON`, production needs a migration.
+- **`spamProtectionField({ defaults })`** sets the spam settings new forms start with, for example `{ turnstile: true }`. **`formSpamProtection({ defaults })`** applies the same object to forms saved before the field existed. New exports: `spamDefaults`, `FormSpamDefaults`; `spamSettings(value, defaults)` takes them as a second argument.
+- **`FORM_CHECKED_CONTEXT`**: server code that checked the answers itself sets `context[FORM_CHECKED_CONTEXT]` on its `payload.create`, and `formSubmissionConditions` leaves that submission alone.
+- **`formSpamProtection({ requireSpamValues: true })`** keeps the old rule: a public post without `spam` values fails the minimum fill time.
+
+### Changed
+
+- **Turnstile reads `NEXT_PUBLIC_TURNSTILE_SITE_KEY` too.** The site key is `TURNSTILE_SITE_KEY`, else `NEXT_PUBLIC_TURNSTILE_SITE_KEY`. The secret key stays `TURNSTILE_SECRET_KEY`.
+- **A public post with no `spam` values skips the minimum fill time.** Before, every plain REST post was refused as too fast. The honeypot, Turnstile and the rate limit still apply, and a post that sends `spam` without a time is still too fast, so the site's form is checked as before.
+- **`withFormConditions` and `withFormFieldSettings` take the form-builder plugin's field types as they are** (a block or a function), so `withFormFieldSettings(withFormConditions(fields.text))` needs no cast. A function (`payment`, `upload`) throws with advice: call it first.
+- **Two blocks with the type `form`** (a site block next to `formBlocks()` with `forms` on) stop with a message that explains the clash and the two ways out. The README has a migration note, "A site block with the type `form`".
+
 ## [0.6.20] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.20`.

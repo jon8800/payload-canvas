@@ -20,7 +20,8 @@ export {
   type FormValue,
 } from './conditions'
 export { FORM_FIELD_CATEGORY, FORM_SETTINGS_REGION, FORM_FIELD_PREFIX, formFieldBlocks, formFieldSlug, formFieldType } from './blocks'
-export { formAnswerProblem, formLabelNoun, formProblemWithLabel, isDateText, isPhoneNumber, isWebAddress, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
+export { CHECKBOXES_FIELD_TYPE, formAnswerProblem, formLabelNoun, formPicks, formProblemWithLabel, isDateText, isPhoneNumber, isWebAddress, TICK_FIELD_TYPES, type FormAnswerField } from './answers'
+export { type FormFieldBlockFactory, type FormFieldBlockInput, type FormFieldBlockLike } from './fieldBlock'
 export {
   addressLine,
   ALL_ANSWERS_TAG,
@@ -36,6 +37,7 @@ export {
   type FormEmailMessage,
 } from './mergeTags'
 export {
+  checkboxesFormField,
   consentFormField,
   FILE_FIELD_MAX_MB,
   fileFormField,
@@ -85,7 +87,9 @@ export {
   HONEYPOT_NAME,
   SPAM_BLOCKED_MESSAGE,
   SPAM_DEFAULTS,
+  spamDefaults,
   spamSettings,
+  type FormSpamDefaults,
   type FormSpamSettings,
   type FormSpamSettingsInput,
   type FormSpamValues,

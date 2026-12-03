@@ -2,11 +2,12 @@
 
 // The Submit button block (payload-canvas `formBlocks()`): the button that sends the Form block it
 // sits in, with the spam check (Cloudflare Turnstile, when the form uses it) and the reason of a
-// refused submission above it. Its own classes go on the row around the button; the button takes
-// its `button` part classes, else the form's button classes, else the default look.
+// refused submission above it. `useFormSubmit` gives its state. Its own classes go on the row
+// around the button; the button takes its `button` part classes, else the form's button classes,
+// else the default look.
 import type { BlockComponentProps } from 'payload-canvas/react'
+import { useFormSubmit } from 'payload-canvas/forms/react'
 import { SubmitButton, join } from './FormParts'
-import { useFormRuntime } from './FormRuntime'
 import { Turnstile } from './Turnstile'
 import { formClasses } from './formClasses'
 
@@ -21,12 +22,11 @@ type ContentProps = {
 
 /** The row with the check, the problems of a refused submission and the button. */
 export function SubmitContent({ label, className, attributes, buttonClassName }: ContentProps) {
-  const runtime = useFormRuntime()
-  const text = (typeof label === 'string' && label.trim()) || runtime?.submitLabel
-  const failure = runtime?.failure
+  const submit = useFormSubmit(label)
+  const failure = submit.failure
   return (
     <div {...attributes} className={join(formClasses.footer, className)}>
-      {runtime?.siteKey ? <Turnstile siteKey={runtime.siteKey} resetKey={runtime.turnstileReset} onToken={runtime.setToken} /> : null}
+      {submit.siteKey ? <Turnstile siteKey={submit.siteKey} resetKey={submit.spamReset} onToken={submit.setSpamToken} /> : null}
       {failure ? (
         <div className={formClasses.error} role="alert">
           {failure.problems.length > 0 ? (
@@ -43,7 +43,7 @@ export function SubmitContent({ label, className, attributes, buttonClassName }:
           )}
         </div>
       ) : null}
-      <SubmitButton label={text} submitting={runtime?.submitting} preview={!runtime || runtime.preview} className={buttonClassName ?? runtime?.parts.button} />
+      <SubmitButton label={submit.label} submitting={submit.submitting} preview={submit.preview} className={buttonClassName ?? submit.buttonClassName} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { sectionLibrary } from './data/sections/library'
 import { buildConfig } from 'payload'
-import type { Block, EmailAdapter, Field } from 'payload'
+import type { EmailAdapter, Field } from 'payload'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
@@ -311,7 +311,7 @@ export default buildConfig({
       // CSS class, radio display). The site's form renderer and the submissions hook below apply them.
       // The extra types (phone, web address, hidden, consent, file) come from payload-canvas.
       fields: {
-        ...Object.fromEntries(PLUGIN_FORM_FIELD_SLUGS.map((slug) => [slug, withFormFieldSettings(withFormConditions(formFieldConfigs[slug] as Block))])),
+        ...Object.fromEntries(PLUGIN_FORM_FIELD_SLUGS.map((slug) => [slug, withFormFieldSettings(withFormConditions(formFieldConfigs[slug]))])),
         ...Object.fromEntries(MORE_FORM_FIELD_SLUGS.map((slug) => [slug, withFormFieldSettings(withFormConditions(moreFormFields[slug]))])),
       },
       redirectRelationships: ['pages'],
