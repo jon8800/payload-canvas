@@ -41,6 +41,7 @@ import { createThumbnailService, type ThumbnailService } from './sections/thumbn
 import type { CollaboratorCursor, LiveState, Peer, PeerCursor } from './live'
 import { initialTemplateState, type TemplateState } from './templates/state'
 import { createRegionsController, type RegionsController } from './regions/controller'
+import type { FramePartRef } from './parts/select'
 import { createClassesController, type ClassesController } from './classes/controller'
 import { createCommentsController, type CommentsController } from './comments/controller'
 
@@ -130,6 +131,11 @@ export type Runtime = {
    * layout, shown by the page frame. Null without regions: the editor works on the layout alone.
    */
   regions: RegionsController | null
+  /**
+   * Parts of the page frame that show other builder documents (the site's header and footer):
+   * the one under the pointer and the selected one. They are read only on this page.
+   */
+  frameParts: { hovered: ValueStore<FramePartRef | null>; selected: ValueStore<FramePartRef | null> }
   /** Blocks the assistant just changed, with the time of the change. The overlay flashes them. */
   assistantFlash: ValueStore<ReadonlyMap<string, number>>
   /** Set to the current time to focus the assistant's input (the panel opened). */
@@ -225,6 +231,7 @@ export function createRuntime(
     api,
     document: { collection: document.collection, id: document.id },
     ...(config.regions?.length ? { regions: config.regions } : {}),
+    ...(config.frame ? { frame: true } : {}),
     ...(config.relations && Object.keys(config.relations).length > 0 ? { relations: config.relations } : {}),
     ...(config.classes ? { classesEndpoint: config.classes.endpoint } : {}),
     ...(config.savedSections ? { savedSections: config.savedSections.collection } : {}),
@@ -278,6 +285,7 @@ export function createRuntime(
     problemsRequest,
     assistant: null,
     regions: null,
+    frameParts: { hovered: createValueStore<FramePartRef | null>(null), selected: createValueStore<FramePartRef | null>(null) },
     classes: null,
     comments: null,
     assistantFlash: createValueStore<ReadonlyMap<string, number>>(new Map()),
@@ -317,12 +325,15 @@ export function createRuntime(
         else if (runtime.follow.get()) runtime.follow.set(null)
         else if (runtime.comments && closeComment(runtime.comments)) return
         else if (runtime.regions?.selected.get()) runtime.regions.selected.set(null)
+        else if (runtime.frameParts.selected.get()) runtime.frameParts.selected.set(null)
         else store.select(null)
       }
       if (key === 'delete' && selectedId) removeBlock(runtime, selectedId)
       // A fixed region is part of the page frame, never of the layout.
       const region = runtime.regions?.region(runtime.regions.selected.get())
       if (key === 'delete' && !selectedId && region) runtime.notify(`${region.label} is a fixed part of the page. It cannot be deleted or moved.`)
+      const part = runtime.frameParts.selected.get()
+      if (key === 'delete' && !selectedId && !region && part) runtime.notify(`${part.label} has its own document. Open it in the builder to change it.`)
     },
     notify: (text) => notice.set({ text, at: Date.now() }),
     warn: (text) => notice.set({ text, at: Date.now(), tone: 'warning' }),
@@ -369,6 +380,16 @@ export function createRuntime(
       notify: (text) => runtime.notify(text),
     })
   }
+  // A selected frame part, a selected block and a selected region exclude each other.
+  const { frameParts } = runtime
+  frameParts.selected.subscribe(() => {
+    if (!frameParts.selected.get()) return
+    if (store.getState().selectedId) store.select(null)
+    if (runtime.regions?.selected.get()) runtime.regions.selected.set(null)
+  })
+  store.subscribe(() => {
+    if (store.getState().selectedId && frameParts.selected.get()) frameParts.selected.set(null)
+  })
   if (config.regions?.length) {
     const regions = createRegionsController({
       regions: config.regions,
@@ -395,7 +416,9 @@ export function createRuntime(
       if (store.getState().selectedId && regions.selected.get()) regions.selected.set(null)
     })
     regions.selected.subscribe(() => {
-      if (regions.selected.get()) store.select(null)
+      if (!regions.selected.get()) return
+      store.select(null)
+      if (frameParts.selected.get()) frameParts.selected.set(null)
     })
     // Another language: the fields load in it (the canvas asks for the frame by itself).
     let locale = store.getState().locale

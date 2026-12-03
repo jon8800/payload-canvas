@@ -158,6 +158,13 @@ export type BuilderCollectionOptions = {
    */
   regions?: RegionOption[]
   /**
+   * `true`: the canvas shows the app's page frame (`createCanvasServer({ frame })`) around the
+   * layout also without regions, for example the site's header and footer. Mark a part that is
+   * another builder document with `part(…)` in the frame: the editor shows it read only and offers
+   * to open it in the builder. Collections with `regions` always show the frame.
+   */
+  frame?: boolean
+  /**
    * How the layout is translated when Payload's `localization` is on. `'props'` (the default):
    * one layout structure for every locale; props whose field says `localized: true` hold a value
    * per locale. `false`: the layout is not translated (one set of values for every locale).
@@ -180,6 +187,12 @@ export type TemplatesOptions = {
   admin?: CollectionConfig['admin']
   /** `false`: template layouts are not translated. Default: as the collections (`'props'`). */
   localization?: 'props' | false
+  /**
+   * `true`: the canvas shows the app's page frame around a template's layout, as the collection
+   * option `frame` does for pages. The frame gets the template as `document` and the sample
+   * document as `context`.
+   */
+  frame?: boolean
 }
 
 export type { FontFamilies }
@@ -449,7 +462,11 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           admin: options.templates?.admin,
         }),
       ]
-      builderOptions[templatesSlug] = { field: TEMPLATE_LAYOUT_FIELD, ...(options.templates?.localization === false ? { localization: false } : {}) }
+      builderOptions[templatesSlug] = {
+        field: TEMPLATE_LAYOUT_FIELD,
+        ...(options.templates?.localization === false ? { localization: false } : {}),
+        ...(options.templates?.frame ? { frame: true } : {}),
+      }
     }
 
     // Saved sections: a collection of sections people saved from the editor.
@@ -580,6 +597,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           ...(o.legacyFields?.length ? { legacyFields: o.legacyFields } : {}),
           localization: localizationOf(slug),
           ...(regionsOf[slug] ? { regions: regionsOf[slug] } : {}),
+          ...(o.frame ? { frame: true } : {}),
           ...(blocksStorageOf[slug] ? { payloadBlocks: blocksStorageOf[slug] } : blocks.some((def) => def.upgrade) ? { blocks } : {}),
         },
       ]),
@@ -703,6 +721,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           ...(regionsOf[collection.slug]
             ? { regions: toJsonSafe(regionsOf[collection.slug].map((r) => ({ ...r, fields: r.fields.map((f) => ({ ...f, field: withBuilderConditions(f.field) })) }))) }
             : {}),
+          ...(collectionOptions.frame ? { frame: true } : {}),
           ...(storage ? { storage: 'payload-blocks' as const, payloadRootTypes: [...storage.rootTypes] } : {}),
           ...(Object.keys(relations).length > 0 ? { relations } : {}),
           ...(forms ? { forms: { collection: forms.slug, submissions: forms.submissions } } : {}),

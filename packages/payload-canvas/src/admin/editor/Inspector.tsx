@@ -29,6 +29,7 @@ import { Select } from './ui/Select'
 import { usePayloadControlNames } from './ui/payloadA11y'
 import { useOptionalValue, useValue, useValueSelector } from './valueStore'
 import { RegionPane } from './regions/RegionPane'
+import { FramePartPane } from './parts/FramePartPane'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { ComponentBanner, ComponentValuesPanel } from './sections/ComponentFields'
 
@@ -156,6 +157,8 @@ function BlockPane() {
   const focusRequest = useValue(runtime.focusRequest)
   // A selected page region shows its own pane.
   const region = useOptionalValue(runtime.regions?.selected ?? null)
+  // So does a selected frame part (the site's header or footer).
+  const part = useValue(runtime.frameParts.selected)
   // A block that was just added keeps its content open while it stays selected, also after the
   // focus request clears.
   const [addedId, setAddedId] = useState<string | null>(null)
@@ -188,6 +191,7 @@ function BlockPane() {
   }, [block, focusRequest, runtime])
 
   if (!block) {
+    if (part && !region) return <FramePartPane key={`${part.collection}:${part.id}`} part={part} />
     // A selected region shows its pane. Without a selection, a panel region (a form's settings) shows its fields.
     const shownRegion = region ?? runtime.regions?.config.find((r) => r.panel)?.name ?? null
     return shownRegion && runtime.regions ? <RegionPane key={shownRegion} regions={runtime.regions} name={shownRegion} /> : <EmptyState />

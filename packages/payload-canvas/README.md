@@ -48,6 +48,7 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
    - [Cache Components](#cache-components)
 7. [Server components in the canvas](#server-components-in-the-canvas)
    - [Whole-page editing: regions outside the layout](#whole-page-editing-regions-outside-the-layout)
+   - [The site's header and footer on the canvas](#the-sites-header-and-footer-on-the-canvas)
 8. [Custom blocks](#custom-blocks)
    - [Interactive blocks on the canvas](#interactive-blocks-on-the-canvas)
    - [Validation, hooks and access on block fields](#validation-hooks-and-access-on-block-fields)
@@ -617,6 +618,7 @@ websiteBuilder({
 | `collections[slug].templates` | `boolean` | Documents render through templates. See [Templates](#templates-and-binding). |
 | `collections[slug].legacyFields` | `string[]` | Top-level fields the builder replaced but the collection still has (the old `blocks` field after `migrateBlocksField`). **Publish** in the builder keeps their published value, so only the builder content goes live. See [Using existing Payload blocks](#using-existing-payload-blocks), step 7. |
 | `collections[slug].regions` | `{ name, label?, fields, panel?, sections? }[]` | Fixed parts of the page that show ordinary document fields outside the layout (a header made of the title and an image). The builder shows and edits the whole page. Left out: the layout alone. `panel: true`: the right panel edits the region's fields itself, and shows them when no block is selected (the form builder's settings use it). `sections: [{ label, fields }]` puts a panel region's fields under headings that open and close (the first starts open); a `group` field in no section gets a section of its own. See [Whole-page editing](#whole-page-editing-regions-outside-the-layout). |
+| `collections[slug].frame` | `boolean` | `true`: the canvas shows the app's page frame around the layout also without regions, for example the site's header and footer. See [The site's header and footer on the canvas](#the-sites-header-and-footer-on-the-canvas). |
 | `collections[slug].sections` | `false` | The editor of this collection offers no sections: no Sections tab and no "Save as section…". The `forms` option sets it. |
 | `collections[slug].localization` | `'props' \| false` | With Payload `localization` on: `'props'` (the default) translates localized props in one shared layout; `false` keeps one set of values. See [Localization](#localization). |
 | `blocks` | `BlockDefinition[]` | The blocks editors can use. Default `defaultBlocks()`. |
@@ -629,6 +631,7 @@ websiteBuilder({
 | `templates.slug` | `string` | Slug of the templates collection. Default `builder-templates`. |
 | `templates.hooks` | `CollectionConfig['hooks']` | Hooks for the templates collection, for example to revalidate pages. |
 | `templates.admin` | `CollectionConfig['admin']` | Merged into the templates collection's `admin` options, for example `group` or `hidden`. |
+| `templates.frame` | `boolean` | `true`: the canvas shows the app's page frame around a template's layout. See [The site's header and footer on the canvas](#the-sites-header-and-footer-on-the-canvas). |
 | `live.heartbeatMs` | `number` | Interval of the keep-alive message on the live event stream. Default 10 s. |
 | `multiplayer` | `boolean` | Deprecated, no effect. Several people can always edit a layout at once, and Payload's document lock stays on for the other fields. See [Multiplayer editing](#multiplayer-editing). |
 | `ai` | `AiOptions` | Turns on the AI assistant in the editor. See [AI assistant](#ai-assistant). |
@@ -857,7 +860,7 @@ The canvas renders a block on the server when:
 | `components` | The server map. |
 | `resolveLink` | The same link resolver as the site. |
 | `pageData` | `({ payload, user, document, context, locale }) => data`: the page data. `locale` is the language the editor shows (null without localization); load your data in it. See below. |
-| `frame` | `({ doc, layout, region, … }) => ReactNode`: the page around the layout, for collections with `regions`. See [Whole-page editing](#whole-page-editing-regions-outside-the-layout). |
+| `frame` | `({ doc, layout, region, part, … }) => ReactNode`: the page around the layout, for collections with `regions` or `frame: true`. See [Whole-page editing](#whole-page-editing-regions-outside-the-layout). |
 | `frameDepth` | The `depth` of the document `frame` gets. Default 1. |
 
 How it works in the editor:
@@ -1021,7 +1024,75 @@ Limits:
 - The canvas edits text, textarea, rich text and upload fields of a region. Edit other field types (selects, checkboxes, relationships, dates) in the settings drawer.
 - Typing in a region reaches other editors when the editing ends, not letter by letter.
 - AI tools (MCP and the assistant) edit the layout only.
-- Templates show no frame: a template's regions would be its sample document's fields.
+- Templates have no regions: a template's regions would be its sample document's fields. A template can show a frame without regions (`templates.frame`, below).
+
+### The site's header and footer on the canvas
+
+Many sites render every page between a header and a footer that are documents of their own, for example a "template parts" collection built in the builder. Without a frame, the canvas shows the page's layout alone, with no site bar and no footer. The `frame` option shows them around the layout. They are read only on the page: a click selects one, and **Edit** opens it in the builder.
+
+**1. Turn on the frame** for the collections that render inside the header and footer. No regions are needed:
+
+```ts
+websiteBuilder({
+  collections: {
+    pages: { url: (doc) => `/${doc.slug}`, frame: true },
+    posts: { templates: true, url: (doc) => `/posts/${doc.slug}` },
+    'template-parts': {},
+  },
+  // Posts render through templates: show the frame around templates too.
+  templates: { frame: true },
+  // ...
+})
+```
+
+**2. Render the parts in the `frame` option** of `createCanvasServer`, and mark each one with `part`. Load them as the site does, as the latest drafts:
+
+```tsx
+// src/app/(builder-canvas)/builder-canvas/actions.tsx
+'use server'
+
+import config from '@payload-config'
+import { createCanvasServer, type CanvasServerRequest } from 'payload-canvas/react/server'
+import { blocks } from '@/builder'
+import { serverComponents } from '@/components/blocks.server'
+import { loadSiteParts } from '@/lib/siteParts'
+import { SitePart } from '@/components/SitePart'
+
+const canvas = createCanvasServer({
+  config,
+  blocks,
+  components: serverComponents,
+  frame: async ({ payload, document, context, layout, part }) => {
+    // A header or footer itself shows without a frame. `context` is a template's sample document.
+    if (document.collection === 'template-parts') return layout
+    const { header, footer } = await loadSiteParts(payload, context?.collection ?? document.collection, { draft: true })
+    return (
+      <>
+        {header && part({ collection: 'template-parts', id: header.id, label: 'Header' }, <SitePart doc={header} />)}
+        <main>{layout}</main>
+        {footer && part({ collection: 'template-parts', id: footer.id, label: 'Footer' }, <SitePart doc={footer} />)}
+      </>
+    )
+  },
+})
+
+export async function builderCanvas(request: CanvasServerRequest) {
+  return canvas(request)
+}
+```
+
+`SitePart` stands for the site's own code that renders a part's layout: `loadLayoutData`, `compilePageCss` and `<RenderLayout>` with the server map. Render it in `'site'` mode (the default), so its blocks get no editor marks.
+
+`part({ collection, id, label? }, node)` adds no element. In the canvas it puts the part's marks on the first element of `node`. `collection` must be a builder collection; else the part shows, but cannot be opened, and the server log says so. `label` defaults to the collection's singular label. On the site, pass `sitePart`, which returns `node` as it is, so one frame component can serve both.
+
+**What editors see:**
+
+- Hover a part: a dashed outline with its name.
+- Click it: the inspector says it is read only on this page, and the action bar shows **Edit Header**. Both open the part in the full-screen builder. **Back** returns to the page.
+- Its blocks are not in the page's Layers and cannot be selected, dragged or edited on the page.
+- A change to a part shows on the page when you open the page again.
+
+**Limits:** the canvas asks for the frame once when it opens, again for another language, and after a save of the page's own fields. A part edited in another tab shows after a reload.
 
 ## Custom blocks
 

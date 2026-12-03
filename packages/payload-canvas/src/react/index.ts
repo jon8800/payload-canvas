@@ -44,7 +44,7 @@ export {
   type PayloadBuilderProps,
 } from './render/payload'
 export { renderOnServer, withClientLinks, withLinkComponent, withPageData } from './render/marks'
-export { LAYOUT_ROOT_ATTRIBUTE, REGION_ATTRIBUTE, siteRegion, type RegionMark } from './render/regions'
+export { LAYOUT_ROOT_ATTRIBUTE, PART_ATTRIBUTE, REGION_ATTRIBUTE, sitePart, siteRegion, type FramePart, type PartMark, type RegionMark } from './render/regions'
 export { LayoutOutlet } from './render/LayoutOutlet'
 export type {
   CanvasDocumentRef,

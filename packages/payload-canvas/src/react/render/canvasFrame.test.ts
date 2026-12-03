@@ -7,7 +7,7 @@ import { BUILDER_CONFIG_KEY } from '../../live/document'
 import { renderCanvasFrame, type CanvasFrameArgs } from './canvasFrame'
 import { LayoutOutlet } from './LayoutOutlet'
 import { PayloadRoot } from './PayloadRoot'
-import { REGION_ATTRIBUTE, siteRegion } from './regions'
+import { PART_ATTRIBUTE, PART_ID_ATTRIBUTE, PART_LABEL_ATTRIBUTE, REGION_ATTRIBUTE, sitePart, siteRegion } from './regions'
 
 const fields = [
   { name: 'title', type: 'text' },
@@ -19,11 +19,13 @@ const regions = resolveRegions('pages', fields, [{ name: 'header', fields: ['tit
 const user = { id: 1, collection: 'users' }
 const scope = { document: { collection: 'pages', id: 5 }, context: null }
 
-function fakePayload(options: { regions?: boolean; fail?: boolean } = {}) {
+function fakePayload(options: { regions?: boolean; fail?: boolean; frame?: boolean } = {}) {
   const reads: Record<string, unknown>[] = []
   const warnings: string[] = []
+  const pages = { field: 'layout', ...(options.regions === false ? {} : { regions }), ...(options.frame ? { frame: true } : {}) }
   const payload = {
-    config: { custom: { [BUILDER_CONFIG_KEY]: { collections: { pages: { field: 'layout', ...(options.regions === false ? {} : { regions }) } }, templates: null } } },
+    config: { custom: { [BUILDER_CONFIG_KEY]: { collections: { pages, 'template-parts': { field: 'layout' } }, templates: null } } },
+    collections: { 'template-parts': { config: { labels: { singular: 'Template part' } } } },
     logger: { warn: (text: string) => warnings.push(text), error() {} },
     async findByID(args: Record<string, unknown>) {
       reads.push(args)
@@ -108,5 +110,41 @@ describe('page frame', () => {
   it('gives the site the node as it is', () => {
     const node = h('header')
     assert.equal(siteRegion('header', node), node)
+    assert.equal(sitePart({ collection: 'template-parts', id: 1 }, node), node)
+  })
+
+  it('renders the frame without regions when the collection sets `frame`', async () => {
+    const { payload } = fakePayload({ regions: false, frame: true })
+    const response = await renderCanvasFrame({ frame: (args) => h('main', null, args.layout) }, { payload, ...base })
+    assert.ok(response.kind === 'frame' && isValidElement(response.node))
+    assert.deepEqual(response.kind === 'frame' && response.values, {})
+    const missing = await renderCanvasFrame({}, { payload, ...base })
+    assert.ok(missing.kind === 'frame' && missing.missing)
+  })
+
+  it('marks a part with its document, and leaves a part outside the builder collections unmarked', async () => {
+    const { payload, warnings } = fakePayload({ regions: false, frame: true })
+    let marked: unknown = null
+    let named: unknown = null
+    let unmarked: unknown = null
+    const footer = h('footer')
+    await renderCanvasFrame(
+      {
+        frame: ({ part, layout }) => {
+          marked = part({ collection: 'template-parts', id: 7, label: 'Header' }, h('header'))
+          named = part({ collection: 'template-parts', id: 8 }, h('footer'))
+          unmarked = part({ collection: 'media', id: 1 }, footer)
+          return h('main', null, layout)
+        },
+      },
+      { payload, ...base },
+    )
+    const root = marked as ReactElement<{ attributes: Record<string, string>; label: string }>
+    assert.equal(root.type, PayloadRoot)
+    assert.deepEqual(root.props.attributes, { [PART_ATTRIBUTE]: 'template-parts', [PART_ID_ATTRIBUTE]: '7', [PART_LABEL_ATTRIBUTE]: 'Header' })
+    // Without a label: the collection's singular label.
+    assert.equal((named as ReactElement<{ attributes: Record<string, string> }>).props.attributes[PART_LABEL_ATTRIBUTE], 'Template part')
+    assert.equal(unmarked, footer)
+    assert.match(warnings.join(' '), /"media", which is not a builder collection/)
   })
 })

@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.16] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.16`.
+
+### Added
+
+- **The canvas can show the site's header and footer around a page.** Many sites render every page between a header and a footer that are documents of their own (for example a "template parts" collection). The canvas showed the page's layout alone. New collection option `frame: true` (and `templates.frame` for templates): the canvas asks the app's page frame (`createCanvasServer({ frame })`) also without regions. The frame gets a new `part` mark: `part({ collection, id, label }, node)` marks a part that shows another builder document. The editor shows the part read only, with a dashed outline and its name. A click selects it, and **Edit** (in the action bar and the inspector) opens it in the builder; **Back** returns to the page. `sitePart` is the site's version: it returns the node as it is. New exports: `sitePart`, `PartMark`, `FramePart` (from `payload-canvas/react` and `payload-canvas/react/server`) and `PART_ATTRIBUTE` (from `payload-canvas/react`). See the README, "The site's header and footer on the canvas".
+
+### Fixed
+
+- **A server-rendered block inside a live saved section renders on the canvas.** The canvas looked for each server block in the stored layout, where a saved section's blocks are not (they come in with the data loading, `attachSections`). Such a block never asked the server and showed its gray "loading" box for ever, for example a contact section saved as a component and placed on every page. Now the canvas sends server blocks from the stored layout with the saved sections' blocks put in. Section thumbnails do the same.
+
 ## [0.6.15] - 2026-12-03
 
 `payload-canvas` only.

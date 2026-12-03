@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { defaultResolveLink, RenderLayout, type PageData } from '../../index'
 import type { BuilderCanvasProps } from '../BuilderCanvas'
-import { resolveCanvasLayout } from '../resolveLayout'
+import { resolveCanvasLayouts } from '../resolveLayout'
 import { ServerBlocksContext } from '../ServerBlock'
 import { createServerBlocks } from '../serverBlocks'
 import { withServerBlocks } from '../serverComponents'
@@ -124,8 +124,8 @@ export function ThumbnailCanvas({ blocks, components, plugins, resolveLink, serv
     const pageData: Promise<PageData | null> = serverBlocks ? serverBlocks.pageData() : Promise.resolve(null)
 
     const run = async (request: ThumbnailRequest) => {
-      const stored: Layout = { version: 1, blocks: request.blocks }
-      const layout = await resolveCanvasLayout(stored, null, init.api, definitions, linkResolver)
+      // Server blocks are sent from the stored blocks with their live saved sections put in.
+      const { sections: stored, resolved: layout } = await resolveCanvasLayouts({ version: 1, blocks: request.blocks }, null, init.api, definitions, linkResolver, null, null, init.savedSections)
       const sheet = await classes
       const css = `${sheet.css}
 ${(await compiler).build(withoutClassNames(collectClasses(layout, definitions), new Set(sheet.names)))}`

@@ -26,6 +26,11 @@ export type CanvasInit = {
    * the layout alone.
    */
   regions?: RegionConfig[]
+  /**
+   * Ask for the page frame also without regions (the collection's `frame` option): the app's page
+   * around the layout, such as the site's header and footer.
+   */
+  frame?: boolean
   /** Collection -> relationship field path -> related collection, for `<path>.$url` bindings. */
   relations?: Record<string, Record<string, string>>
   /**

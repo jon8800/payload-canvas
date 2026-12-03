@@ -8,12 +8,29 @@ import { createRestFetchDocs, fetchListPage } from './fetchDocs'
 /** One shuffle per canvas: `$random` lists keep their order while someone edits. */
 const CANVAS_SEED = Math.floor(Math.random() * 4_294_967_296)
 
+/** The two layouts one canvas resolve makes. */
+export type CanvasLayouts = {
+  /**
+   * The stored layout with the blocks of its live saved sections put in (`attachSections`), and no
+   * other data loaded. Server blocks are sent from it: a block inside a saved section is not in the
+   * stored layout.
+   */
+  sections: Layout
+  /** The layout as the canvas renders it. */
+  resolved: Layout
+}
+
 /**
  * The layout as the canvas renders it: bound to the template's document (when there is one),
  * collection lists loaded, and upload and relationship IDs replaced with documents (over REST).
  * Documents load in `locale` (the editor's locale), as the site loads them in the page's locale.
  */
-export async function resolveCanvasLayout(
+export async function resolveCanvasLayout(...args: Parameters<typeof resolveCanvasLayouts>): Promise<Layout> {
+  return (await resolveCanvasLayouts(...args)).resolved
+}
+
+/** `resolveCanvasLayout`, and the layout with the saved sections put in (see `CanvasLayouts`). */
+export async function resolveCanvasLayouts(
   layout: Layout,
   context: TemplateContext | null,
   api: string,
@@ -22,7 +39,7 @@ export async function resolveCanvasLayout(
   locale?: string | null,
   relations?: Record<string, Record<string, string>> | null,
   savedSections?: string | null,
-): Promise<Layout> {
+): Promise<CanvasLayouts> {
   const fetchDocs = createRestFetchDocs(api, locale)
   // Live saved sections: their current blocks, shown as repeats (not editable here).
   const withSections = await attachSections(layout, definitions, fetchDocs, savedSections ?? undefined)
@@ -35,5 +52,5 @@ export async function resolveCanvasLayout(
   // A paginated list shows page 1 with its page links.
   const pages = new Map(queries.flatMap((query, i) => (query.page ? [[query.blockId, pageLinks(null, query.page, lists[i]!.totalPages, query.pageParam)] as const] : [])))
   const withItems = withPageParams(attachListItems(bound, new Map(queries.map((query, i) => [query.blockId, lists[i]!.docs])), pages), queries)
-  return resolveLayoutData(withItems, definitions, fetchDocs)
+  return { sections: withSections, resolved: await resolveLayoutData(withItems, definitions, fetchDocs) }
 }

@@ -20,6 +20,7 @@ import {
   stopInlineEditing,
 } from './inline'
 import { regionAt, selectOwner } from './regions/select'
+import { partAt, samePart } from './parts/select'
 import { blockName } from './names'
 import { MenuButton } from './menu/Menu'
 import { playMotion } from './motion/play'
@@ -145,6 +146,7 @@ export function Canvas() {
           if (message.kind === 'leave') {
             store.hover(null)
             runtime.regions?.hovered.set(null)
+            runtime.frameParts.hovered.set(null)
             window.clearTimeout(spotTimer)
             spotTimer = window.setTimeout(() => runtime.insertSpot.set(null), SPOT_LINGER_MS)
             return
@@ -153,6 +155,7 @@ export function Canvas() {
           if (message.control) {
             store.hover(null)
             runtime.regions?.hovered.set(null)
+            runtime.frameParts.hovered.set(null)
             setSpot(null)
             return
           }
@@ -163,6 +166,9 @@ export function Canvas() {
           // Over no block: maybe over a fixed region of the page frame.
           const region = !hit && runtime.regions ? regionAt(m, message) : null
           if (runtime.regions && runtime.regions.hovered.get() !== region) runtime.regions.hovered.set(region)
+          // Over a part that shows another builder document (the site's header or footer).
+          const part = !hit && !region ? partAt(m, message) : null
+          if (!samePart(runtime.frameParts.hovered.get(), part)) runtime.frameParts.hovered.set(part)
           if (message.kind === 'move') {
             store.hover(hit)
             const band = Math.max(EDGE_BAND, SPOT_BAND_PX / (runtime.frame.get().zoom || 1))
@@ -173,6 +179,7 @@ export function Canvas() {
             setSpot(inline.get() ? null : insertSpotAt(layout, runtime.config.blocks, m, message, { band, selected, button }))
           }
           if (message.kind === 'click') {
+            runtime.frameParts.selected.set(part)
             if (region && runtime.regions) runtime.regions.selected.set(region)
             else {
               runtime.regions?.selected.set(null)

@@ -17,7 +17,7 @@ export { loadTemplate, type LoadedTemplate, type LoadTemplateArgs } from './rend
 export { loadedLists, type LoadedList } from './render/lists'
 export { localeArgs, localizeLayout, type RenderLocale } from './render/locale'
 export { createCanvasServer, type CanvasFrameArgs, type CanvasServerOptions, type PageDataArgs } from './render/canvasServer'
-export { siteRegion, type RegionMark } from './render/regions'
+export { sitePart, siteRegion, type FramePart, type PartMark, type RegionMark } from './render/regions'
 export type { CanvasServerRequest, CanvasServerResponse } from './render/canvasServerTypes'
 export { loadTheme, ThemeStyle, type LoadedTheme, type ThemeStyleProps } from './theme/ThemeStyle'
 export { ClassesStyle, CLASSES_PRECEDENCE, loadClassesSheet, type ClassesStyleProps } from './classes/ClassesStyle'

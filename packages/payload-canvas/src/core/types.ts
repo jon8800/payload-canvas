@@ -428,6 +428,11 @@ export type BuilderClientConfig = {
    */
   regions?: RegionConfig[]
   /**
+   * The canvas shows the page through the app's frame also without regions (the collection's
+   * `frame` option), for example with the site's header and footer around the layout.
+   */
+  frame?: boolean
+  /**
    * `payload-blocks`: the layout field is the collection's own Payload `blocks` field, the one
    * source of truth, and `blocks` lists only its block types. The builder then keeps nothing a
    * blocks field cannot hold: no Tailwind classes, animations, bindings, hidden blocks or
@@ -482,6 +487,9 @@ export type RegionConfig = {
 
 /** A region on the canvas: its name and its box, in iframe viewport coordinates. */
 export type RegionRect = { name: string; rect: Rect }
+
+/** A part of the page frame that shows another builder document (`part(…)` in the frame), and its box. */
+export type FramePartRect = { collection: string; id: string; label: string; rect: Rect }
 
 /**
  * What the builder needs from Payload's `localization` config (`localeSettingsOf`). Plain data, so
@@ -703,6 +711,8 @@ export type CanvasMeasurement = {
   root?: Rect
   /** Fixed regions of the page frame. Left out without a frame. */
   regions?: RegionRect[]
+  /** Parts of the page frame that show other builder documents (a header, a footer). Left out without a frame. */
+  parts?: FramePartRect[]
   /** Boxes over the page (open popups), outermost first. Left out when none is open. */
   layers?: LayerRect[]
   viewport: { width: number; height: number }

@@ -56,6 +56,8 @@ export type BuilderCollectionServer = {
   localization?: LocaleSettings | null
   /** Fixed regions of the page outside the layout (the collection's `regions` option). Left out: none. */
   regions?: RegionConfig[]
+  /** The canvas shows the app's page frame also without regions (the collection's `frame` option). */
+  frame?: boolean
   /**
    * The layout field is the collection's own Payload `blocks` field: the block types it holds.
    * Left out: the builder's JSON layout field.

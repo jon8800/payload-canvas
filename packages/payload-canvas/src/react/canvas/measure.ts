@@ -1,6 +1,6 @@
-import type { Axis, CanvasMeasurement, LayerRect, Rect, RegionRect, SlotRect } from '../../core'
+import type { Axis, CanvasMeasurement, FramePartRect, LayerRect, Rect, RegionRect, SlotRect } from '../../core'
 
-import { LAYOUT_ROOT_ATTRIBUTE, REGION_ATTRIBUTE } from '../render/regions'
+import { LAYOUT_ROOT_ATTRIBUTE, PART_ATTRIBUTE, PART_ID_ATTRIBUTE, PART_LABEL_ATTRIBUTE, REGION_ATTRIBUTE } from '../render/regions'
 import { inTopLayer, TOP_LAYER_SELECTOR } from './controls'
 
 const sameRect = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
@@ -26,6 +26,12 @@ export function sameMeasurement(a: CanvasMeasurement | null, b: CanvasMeasuremen
   if (ra.length !== rb.length) return false
   for (let i = 0; i < ra.length; i++) {
     if (ra[i].name !== rb[i].name || !sameRect(ra[i].rect, rb[i].rect)) return false
+  }
+  const pa = a.parts ?? []
+  const pb = b.parts ?? []
+  if (pa.length !== pb.length) return false
+  for (let i = 0; i < pa.length; i++) {
+    if (pa[i].collection !== pb[i].collection || pa[i].id !== pb[i].id || pa[i].label !== pb[i].label || !sameRect(pa[i].rect, pb[i].rect)) return false
   }
   const la = a.layers ?? []
   const lb = b.layers ?? []
@@ -191,6 +197,7 @@ export function measure(root: HTMLElement): CanvasMeasurement {
   // box come from the outlet, so fixed regions never count as part of the layout.
   const outlet = root.querySelector<HTMLElement>(`[${LAYOUT_ROOT_ATTRIBUTE}]`)
   const regions: RegionRect[] = []
+  const parts: FramePartRect[] = []
   if (outlet) {
     for (const el of root.querySelectorAll<HTMLElement>(`[${REGION_ATTRIBUTE}]`)) {
       const rect = el.getBoundingClientRect()
@@ -198,13 +205,22 @@ export function measure(root: HTMLElement): CanvasMeasurement {
       if (rect.width === 0 && rect.height === 0) continue
       regions.push({ name: el.getAttribute(REGION_ATTRIBUTE) ?? '', rect: toRect(rect) })
     }
+    // Parts that show other builder documents (the site's header and footer).
+    for (const el of root.querySelectorAll<HTMLElement>(`[${PART_ATTRIBUTE}]`)) {
+      const rect = el.getBoundingClientRect()
+      if (rect.width === 0 && rect.height === 0) continue
+      const collection = el.getAttribute(PART_ATTRIBUTE) ?? ''
+      const id = el.getAttribute(PART_ID_ATTRIBUTE) ?? ''
+      if (!collection || !id) continue
+      parts.push({ collection, id, label: el.getAttribute(PART_LABEL_ATTRIBUTE) || collection, rect: toRect(rect) })
+    }
   }
 
   return {
     blocks,
     slots: [...slots.values()],
     rootAxis: axisOf(outlet ?? root),
-    ...(outlet ? { root: toRect(outlet.getBoundingClientRect()), regions } : {}),
+    ...(outlet ? { root: toRect(outlet.getBoundingClientRect()), regions, ...(parts.length > 0 ? { parts } : {}) } : {}),
     ...(layers.length > 0 ? { layers } : {}),
     viewport: { width: window.innerWidth, height: window.innerHeight },
     scroll: { x: window.scrollX, y: window.scrollY },

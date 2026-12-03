@@ -17,6 +17,7 @@ import { MenuButton } from './menu/Menu'
 import { blockName, componentMark, isComponent } from './names'
 import { PeerCursors, PeerSelections } from './live/PresenceUI'
 import { RegionOverlay } from './regions/RegionOverlay'
+import { FramePartOverlay } from './parts/FramePartOverlay'
 import { SectionVariantSwitch } from './sections/variants'
 import { shortName } from './live/presence'
 import { useContentMode } from './contentMode'
@@ -223,6 +224,7 @@ export function Overlay() {
         </>
       )}
       <RegionOverlay tagProps={tagProps} editedRect={inline?.region ? editedRect(runtime.iframeRef.current) : null} zoom={zoom} />
+      <FramePartOverlay tagProps={tagProps} zoom={zoom} />
       <InsertHandle />
       <ImageEditor barRight={barInside && selectedRect ? selectedRect.x + selectedRect.width : null} barTop={barInside && selectedRect ? selectedRect.y : null} />
       <BlockContextMenu />

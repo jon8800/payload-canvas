@@ -50,7 +50,7 @@ import { bindingFor, inlineKind, valueAtPath, withPropValue } from './inline/mod
 import { startPlainSession, type InlineSession, type SessionOptions } from './inline/session'
 import { measure, sameMeasurement } from './measure'
 import { createCanvasMotion } from './motion'
-import { resolveCanvasLayout } from './resolveLayout'
+import { resolveCanvasLayouts } from './resolveLayout'
 import { ServerBlocksContext } from './ServerBlock'
 import { createServerBlocks } from './serverBlocks'
 import { withServerBlocks } from './serverComponents'
@@ -250,6 +250,9 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
   // The editor's locale: related documents and server blocks load in it. Null: the default locale.
   const [locale, setLocale] = useState<string | null>(null)
   const [resolved, setResolved] = useState<Layout | null>(null)
+  // The stored layout with its live saved sections put in, from the same resolve as `resolved`.
+  // Server blocks are sent from it (a block inside a saved section is not in `layout`).
+  const [withSections, setWithSections] = useState<Layout | null>(null)
   const [compiler, setCompiler] = useState<Compiler>({ status: 'loading' })
   const rootRef = useRef<HTMLDivElement>(null)
   const frameRequest = useRef(0)
@@ -963,16 +966,18 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
   useEffect(() => {
     if (!layout || !init || !definitions) return
     const run = ++resolveRun.current
-    resolveCanvasLayout(layout, context, init.api, definitions, linkResolver, locale, init.relations, init.savedSections)
-      .then((next) => {
+    resolveCanvasLayouts(layout, context, init.api, definitions, linkResolver, locale, init.relations, init.savedSections)
+      .then(({ sections, resolved: next }) => {
         if (run !== resolveRun.current) return
         resolvedFrom.current = layout
+        setWithSections(sections)
         setResolved((current) => shareStructure(current, next))
         setResolvedSeq(seqOf.current.get(layout) ?? 0)
       })
       .catch((error: unknown) => {
         if (run !== resolveRun.current) return
         resolvedFrom.current = layout
+        setWithSections(layout)
         setResolved(layout)
         setResolvedSeq(seqOf.current.get(layout) ?? 0)
         send({ type: 'error', message: `Canvas data failed to load: ${String(error)}` })
@@ -994,8 +999,8 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     }
   }, [serverBlocks, init, context, locale])
   // The page frame: asked for when the document has regions, again for another scope (locale) and
-  // after a region's field changed (`frameRefresh`). Without regions nothing is asked for.
-  const wantsFrame = Boolean(init?.regions?.length)
+  // after a region's field changed (`frameRefresh`). Without regions and the `frame` option nothing is asked for.
+  const wantsFrame = Boolean(init?.regions?.length || init?.frame)
   const frameScope = useMemo(() => (init ? canvasScope(init, context, locale) : null), [init, context, locale])
   const frameRun = useRef(0)
   useEffect(() => {
@@ -1025,12 +1030,14 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     mapper.schedule()
   }, [regions, mapper])
 
-  // The stored layout server blocks are sent from. A prop being edited inline keeps its value from
-  // the start of editing (as on screen), so the block around it asks again only once editing ends.
+  // The stored layout server blocks are sent from, with the blocks of live saved sections (from
+  // the resolve on screen). A prop being edited inline keeps its value from the start of editing
+  // (as on screen), so the block around it asks again only once editing ends.
   const editing = freeze && freeze.release === null ? freeze : null
+  const serverSource = withSections ?? layout
   const serverLayout = useMemo(
-    () => (layout && editing ? withPropValue(layout, editing.id, editing.key, editing.value) : layout),
-    [layout, editing],
+    () => (serverSource && editing ? withPropValue(serverSource, editing.id, editing.key, editing.value) : serverSource),
+    [serverSource, editing],
   )
   const serverContext = useMemo(
     () => (serverBlocks ? { store: serverBlocks, layout: serverLayout, version: serverVersion } : null),
