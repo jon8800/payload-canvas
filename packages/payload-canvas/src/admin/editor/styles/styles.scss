@@ -323,6 +323,20 @@
     min-height: 28px;
   }
 
+  // A checkbox with its words, in a row's control column (Pin).
+  .builder-styles__check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--theme-text);
+    cursor: pointer;
+
+    input {
+      margin: 0;
+      accent-color: var(--bs-accent);
+    }
+  }
+
   // The label and, after it, the override dot.
   .builder-styles__label-cell {
     display: flex;

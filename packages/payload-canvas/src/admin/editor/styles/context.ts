@@ -37,6 +37,11 @@ export type StylesContextValue = {
   canvasBreakpoint: Breakpoint
   /** Sets (or with `null` clears) one property at the current variant. */
   set: (property: string, value: string | null, options?: { negative?: boolean }) => void
+  /**
+   * Changes several classes in one step (one undo step): `change` gets the latest classes and
+   * returns the new ones. `key` names the edit, so quick repeats merge into one undo step.
+   */
+  update: (key: string, change: (className: string) => string) => void
   /** Last refused value ("lg" is not a text color), shown under the variant bar. */
   error: ValueStore<string | null>
 }
@@ -68,6 +73,18 @@ export function writeClassName(runtime: Runtime, target: StyleTarget, next: stri
     ? ({ type: 'update', id: blockId, partClassName: { [part]: normalized || null } } as const)
     : ({ type: 'update', id: blockId, className: normalized || null } as const)
   runtime.store.apply(op, { mergeKey })
+}
+
+/** Applies `change` to the latest classes of the block or part, as one undo step per `mergeKey`. */
+export function updateClassName(runtime: Runtime, target: StyleTarget, change: (className: string) => string, mergeKey: string) {
+  writeClassName(runtime, target, change(currentClassName(runtime, target)), mergeKey)
+}
+
+/** Applies `change` to an editable class's styles, like `updateClassName` does for a block. */
+export function updateClassStyles(classes: ClassesController, id: string | number, change: (className: string) => string, mergeKey: string) {
+  const before = classes.byId(id)?.styles ?? ''
+  const next = change(before)
+  if (next !== before) classes.edit(id, 'styles', next || null, mergeKey)
 }
 
 /** Returns an error message when the class model refuses the value. */

@@ -176,10 +176,27 @@ describe('tabs block', () => {
     assert.deepEqual(starterSlots(builtinBlocks(), 'tabs', () => `n${++n}`), { tabs: [{ id: 'n1', type: 'tab' }, { id: 'n2', type: 'tab' }] })
   })
 
-  it('has the tab row, each tab and each panel as parts', () => {
+  it('has the tab row, each tab, each panel, the progress line and the pause button as parts', () => {
     const def = builtinBlocks().find((b) => b.type === 'tabs')!
-    assert.deepEqual(Object.keys(def.parts ?? {}), ['list', 'tab', 'panel'])
+    assert.deepEqual(Object.keys(def.parts ?? {}), ['list', 'tab', 'panel', 'progress', 'pause'])
     assert.match(def.parts?.tab?.defaultClassName ?? '', /aria-selected:/)
+  })
+
+  it('offers autoplay (seconds only with it) and the list layout, both off by default', () => {
+    const def = builtinBlocks().find((b) => b.type === 'tabs')!
+    const field = (name: string) => def.fields?.find((f) => 'name' in f && f.name === name) as Record<string, any> | undefined
+    assert.equal(field('autoplay')?.defaultValue, false)
+    assert.equal(field('seconds')?.defaultValue, 5)
+    assert.deepEqual(field('seconds')?.admin?.custom?.builderCondition, { field: 'autoplay', truthy: true })
+    assert.equal(field('stackBelow')?.defaultValue, 'never')
+    assert.deepEqual(field('stackBelow')?.options.map((o: { value: string }) => o.value), ['never', 'sm', 'md', 'lg', 'xl'])
+  })
+
+  it('a tab holds blocks in its tab, but no links or controls', () => {
+    const def = builtinBlocks().find((b) => b.type === 'tab')!
+    assert.deepEqual(Object.keys(def.slots ?? {}), ['item', 'content'])
+    assert.ok(def.slots?.item?.disallow?.includes('link'))
+    assert.ok(def.slots?.item?.disallow?.includes('button'))
   })
 })
 

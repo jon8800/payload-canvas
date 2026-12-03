@@ -4,6 +4,22 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.23] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.23`.
+
+### Added
+
+- **Blocks in a tab.** The `tab` block has an `item` slot: blocks shown in the tab itself, in place of its `label`, for example a heading and a line of text. The slot refuses links and other controls (the tab is a `<button>`). On the canvas a click on a block in a tab selects the block and opens the tab.
+- **Tabs autoplay.** `autoplay` and `seconds` (default 5) open the next tab while the block is on screen, with a pause button (part `pause`) and a line on the open tab that fills over the time (part `progress`). Pointing at a tab with a mouse opens it. Autoplay holds while a mouse is over the block, while the focus is in it, and while it is off screen. It stops when the visitor picks a tab or presses pause, and starts paused with reduced motion. The editor never autoplays. New labels: `pauseLabel`, `playLabel`.
+- **Tabs as a list on small screens.** `stackBelow` (`sm`, `md`, `lg` or `xl`): below that width each tab shows with its panel under it, all open, with no tab roles and no autoplay. A small stylesheet that the block adds once per page sets the layout, so it is right from the first paint.
+- **Pin while the parent scrolls.** The Styles panel's Layout section has **Pin** and **Pin top**: `sticky`, a top offset and `self-start` at the edited breakpoint, in one undo step. The top takes a spacing step, a length or a variable. Turning it off at a breakpoint where a smaller one pins writes `static` and `self-auto`. New core exports: `pinAt`, `setPin`, `pinTopValue`, `PinState`.
+
+### Changed
+
+- **The tabs block renders its tabs from the tab blocks.** Each `tab` block renders its own button in the tab row and its panel in the panel box, so a tab can hold blocks. The HTML of existing tabs stays the same, with a new `data-tab-for` attribute on each tab and `data-tabs` on the block.
+- A new tabs block's `tab` part starts with `relative`, for the progress line.
+
 ## [0.6.22] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.22`.

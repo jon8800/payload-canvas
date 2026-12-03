@@ -30,3 +30,4 @@ export {
 export { STYLE_PROPERTIES, HIDDEN_STYLE_PROPERTIES, getStyleProperty } from './styles/properties'
 export { parseClassName, parseVariant, variantPrefix } from './styles/parse'
 export { getStyleValue, setStyleValue, styleClass, unmanagedClasses, variantsInUse } from './styles/edit'
+export { pinAt, pinTopValue, setPin, type PinState } from './styles/pin'

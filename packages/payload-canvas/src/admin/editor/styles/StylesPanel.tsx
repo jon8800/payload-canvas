@@ -16,8 +16,8 @@ import { createValueStore, useValue } from '../valueStore'
 import { ClassBar, ClassExtras } from './ClassBar'
 import { ClassCss } from './ClassCss'
 import { ClassDialog } from './ClassDialog'
-import { StylesContext, writeClassStyle, writeStyle, type StylesContextValue } from './context'
-import { createReader } from './model'
+import { StylesContext, updateClassName, updateClassStyles, writeClassStyle, writeStyle, type StylesContextValue } from './context'
+import { createReader, variantKey } from './model'
 import { stopEditorKeys } from './popover'
 import { StyleSections } from './sections'
 import { BREAKPOINTS, breakpointAt, breakpointWidths, reloadStyleTokens, useStyleTokens, withFallback } from './tokens'
@@ -95,6 +95,11 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
             ? writeClassStyle(classes, editing.id, variant, tokens, property, v, options)
             : writeStyle(runtime, { blockId, part }, variant, tokens, property, v, options),
         ),
+      update: (key, change) => {
+        error.set(null)
+        if (editing && classes) updateClassStyles(classes, editing.id, change, `class:${editing.id}:${key}:${variantKey(variant)}`)
+        else updateClassName(runtime, { blockId, part }, change, `style:${blockId}:${part ?? ''}:${key}:${variantKey(variant)}`)
+      },
       error,
     }),
     [runtime, classes, editing, blockId, part, block.type, className, variant, tokens, error, canvasBreakpoint],

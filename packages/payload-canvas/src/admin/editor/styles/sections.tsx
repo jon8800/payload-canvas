@@ -4,7 +4,7 @@
 
 import { useState, type ReactNode } from 'react'
 
-import { getBlockDefinition, type StyleGroup } from '../../../core'
+import { getBlockDefinition, pinAt, pinTopValue, setPin, type StyleGroup } from '../../../core'
 import { useRuntime } from '../runtime'
 import { BoxModel, MiniField, MiniRow } from './BoxModel'
 import { useStyles } from './context'
@@ -12,7 +12,7 @@ import { mainGroup } from './mainGroup'
 import { AutoControl, PositionGrid, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
 import type { Suggestion } from './popover'
 import * as I from './icons'
-import { propertiesIn, propertyDef } from './model'
+import { displayValue, propertiesIn, propertyDef } from './model'
 
 // ---------------------------------------------------------------------------
 // Collapsible sections. A section opens when it has a value, or when it is the main group for the
@@ -185,6 +185,7 @@ function LayoutSection() {
           <MiniField prop="gap-y" caption="Y" />
         </MiniRow>
       )}
+      <PinControl />
       <SubSection title="As a child" props={['align-self', 'flex', 'grow', 'shrink', 'basis', 'order', 'col-span', 'row-span']}>
         <Row prop="align-self" label="Align self">
           <Segmented prop="align-self" items={[{ match: ['auto'], label: 'Auto', text: 'Auto' }, ...ALIGN]} />
@@ -205,6 +206,70 @@ function LayoutSection() {
         <Row prop="overflow-y" label="Overflow Y" />
       </SubSection>
     </Section>
+  )
+}
+
+const PIN_HINT =
+  'Sticks to the top of the window while its parent scrolls past (position: sticky). ' +
+  'Set it at a breakpoint to pin from that width up; turn it off at a breakpoint to stop there.'
+
+/**
+ * "Pin while the parent scrolls" at the edited breakpoint: `sticky`, a top offset and
+ * `self-start` in one step, and the top offset (a spacing step, a CSS length or a variable).
+ */
+function PinControl() {
+  const { className, variant, tokens, update } = useStyles()
+  const pin = pinAt(className, variant, tokens)
+  const shown = pin.top ? displayValue(pin.top) : '0'
+  const [draft, setDraft] = useState<string | null>(null)
+  const commitTop = (text: string) => {
+    setDraft(null)
+    if (text.trim() === shown) return
+    update('pin-top', (current) => setPin(current, variant, { top: pinTopValue(text) }, tokens))
+  }
+  return (
+    <>
+      <div className="builder-styles__row">
+        <span className="builder-styles__label-cell" data-source={pin.set ? 'set' : pin.pinned ? 'inherited' : 'none'}>
+          <span className="builder-styles__label" data-tooltip={PIN_HINT} data-tooltip-side="top">
+            Pin
+          </span>
+        </span>
+        <label className="builder-styles__control builder-styles__check">
+          <input
+            type="checkbox"
+            checked={pin.pinned}
+            onChange={(e) => update('pin', (current) => setPin(current, variant, e.target.checked ? { top: pin.top?.value ?? '0' } : null, tokens))}
+          />
+          While the parent scrolls
+        </label>
+        <span />
+      </div>
+      {pin.pinned && (
+        <div className="builder-styles__row">
+          <span className="builder-styles__label-cell" data-source={pin.top?.source ?? 'none'}>
+            <span className="builder-styles__label" data-tooltip="Distance from the top of the window: 0, a spacing step (24), a length (5rem) or a variable (--header-height)." data-tooltip-side="top">
+              Pin top
+            </span>
+          </span>
+          <div className="builder-styles__control">
+            <input
+              className="builder-styles__input"
+              aria-label="Pin top"
+              value={draft ?? shown}
+              spellCheck={false}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={(e) => draft !== null && commitTop(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitTop(e.currentTarget.value)
+                if (e.key === 'Escape') setDraft(null)
+              }}
+            />
+          </div>
+          <span />
+        </div>
+      )}
+    </>
   )
 }
 
