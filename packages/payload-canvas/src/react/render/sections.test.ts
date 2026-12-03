@@ -89,7 +89,7 @@ describe('sectionRef rendering', () => {
   test('the canvas selects the ref; the section blocks are repeats, not editable', async () => {
     const layout = await attachSections(page(ref('r', 7)), blocks, fakeFetch([]))
     const html = render(layout, 'canvas')
-    assert.match(html, /<div data-block-id="r" data-block-type="sectionRef" style="display:contents"><div data-builder-repeat="" data-builder-component="" class="flex gap-4 builder-css">/)
+    assert.match(html, /<div data-block-id="r" data-block-type="sectionRef" data-builder-contents="" style="display:contents"><div data-builder-repeat="" data-builder-component="" class="flex gap-4 builder-css">/)
     assert.doesNotMatch(html, /data-block-id="r_/)
     assert.doesNotMatch(html, /data-slot-owner="r"/)
     assert.match(render(page(ref('r')), 'canvas'), /data-block-id="r"[^>]*data-builder-placeholder=""[^>]*>Component: pick one/)
@@ -166,5 +166,29 @@ describe('component copies', () => {
     assert.equal(y.props![SECTION_REF_MISSING], true)
     assert.equal(y.slots, undefined)
     assert.match(render(out, 'canvas'), /Component not found/)
+  })
+})
+
+describe('attachSections with keepLoaded', () => {
+  test('keeps filled sections and loads nothing again', async () => {
+    const calls: Calls = []
+    const loaded = await attachSections(page(ref('r1', 7)), blocks, fakeFetch(calls))
+    assert.equal(calls.length, 1)
+    const again = await attachSections(loaded, blocks, fakeFetch(calls), undefined, { keepLoaded: true })
+    assert.equal(calls.length, 1)
+    assert.equal(again, loaded)
+    // Without it (the canvas), the section loads again.
+    await attachSections(loaded, blocks, fakeFetch(calls))
+    assert.equal(calls.length, 2)
+  })
+
+  test('loads a new ref beside a filled one', async () => {
+    const calls: Calls = []
+    const loaded = await attachSections(page(ref('r1', 7)), blocks, fakeFetch(calls))
+    const mixed: Layout = { ...loaded, blocks: [...loaded.blocks, ref('r2', 7)] }
+    const out = await attachSections(mixed, blocks, fakeFetch(calls), undefined, { keepLoaded: true })
+    assert.deepEqual(calls, [['builder-sections', [7]], ['builder-sections', [7]]])
+    assert.equal(out.blocks[1], loaded.blocks[1])
+    assert.equal(out.blocks[2]!.slots![SECTION_REF_SLOT]![0]!.id, 'r2_cta')
   })
 })

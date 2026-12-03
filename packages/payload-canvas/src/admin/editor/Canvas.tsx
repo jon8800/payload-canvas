@@ -116,6 +116,74 @@ export function Canvas() {
       window.clearTimeout(spotTimer)
       if (!sameSpot(spot, runtime.insertSpot.get())) runtime.insertSpot.set(spot)
     }
+    type PointerMessage = Extract<CanvasToAdmin, { type: 'pointer' }>
+    // Pointer moves are handled once per animation frame, with the latest position: a fast mouse
+    // sends more moves than the screen shows, and each one runs hit tests over every block.
+    // A click or a leave runs at once and drops a waiting move.
+    let pendingMove: PointerMessage | null = null
+    let moveFrame = 0
+    const onPointer = (message: PointerMessage) => {
+      // Others see this pointer, relative to the block under it.
+      if (message.kind === 'leave') runtime.pointer.set(null)
+      else {
+        const m = measurement.get()
+        if (m) runtime.pointer.set(cursorAt(store.getState().layout, m, message))
+      }
+      if (drag.get()) {
+        setSpot(null)
+        return
+      }
+      if (message.kind === 'leave') {
+        store.hover(null)
+        runtime.regions?.hovered.set(null)
+        runtime.frameParts.hovered.set(null)
+        window.clearTimeout(spotTimer)
+        spotTimer = window.setTimeout(() => runtime.insertSpot.set(null), SPOT_LINGER_MS)
+        return
+      }
+      // Over a canvas control (a carousel's arrow): it acts as on the site, so no hover and no "+".
+      if (message.control) {
+        store.hover(null)
+        runtime.regions?.hovered.set(null)
+        runtime.frameParts.hovered.set(null)
+        setSpot(null)
+        return
+      }
+      const m = measurement.get()
+      if (!m) return
+      const { layout } = store.getState()
+      const hit = deepestBlockAt(layout, m, message)
+      // Over no block: maybe over a fixed region of the page frame.
+      const region = !hit && runtime.regions ? regionAt(m, message) : null
+      if (runtime.regions && runtime.regions.hovered.get() !== region) runtime.regions.hovered.set(region)
+      // Over a part that shows another builder document (the site's header or footer).
+      const part = !hit && !region ? partAt(m, message) : null
+      if (!samePart(runtime.frameParts.hovered.get(), part)) runtime.frameParts.hovered.set(part)
+      if (message.kind === 'move') {
+        store.hover(hit)
+        const band = Math.max(EDGE_BAND, SPOT_BAND_PX / (runtime.frame.get().zoom || 1))
+        // Not on the selected block's own edges, where its frame, name tag and action bar are.
+        const { selectedId } = store.getState()
+        const selected = selectedId ? { id: selectedId, tolerance: SELECTED_EDGE_PX / (runtime.frame.get().zoom || 1) } : undefined
+        const button = INSERT_BUTTON / (runtime.frame.get().zoom || 1)
+        // The hit test above is the one the spot needs: it is not run twice.
+        setSpot(inline.get() ? null : insertSpotAt(layout, runtime.config.blocks, m, message, { band, selected, button, hit }))
+      }
+      if (message.kind === 'click') {
+        runtime.frameParts.selected.set(part)
+        if (region && runtime.regions) runtime.regions.selected.set(region)
+        else {
+          runtime.regions?.selected.set(null)
+          store.select(hit)
+        }
+      }
+    }
+    const runPendingMove = () => {
+      moveFrame = 0
+      const message = pendingMove
+      pendingMove = null
+      if (message) onPointer(message)
+    }
     const onMessage = (event: MessageEvent) => {
       const message = unwrap<CanvasToAdmin>(event, iframeRef.current?.contentWindow)
       if (!message) return
@@ -133,59 +201,15 @@ export function Canvas() {
           return
         }
         case 'pointer': {
-          // Others see this pointer, relative to the block under it.
-          if (message.kind === 'leave') runtime.pointer.set(null)
-          else {
-            const m = measurement.get()
-            if (m) runtime.pointer.set(cursorAt(store.getState().layout, m, message))
-          }
-          if (drag.get()) {
-            setSpot(null)
-            return
-          }
-          if (message.kind === 'leave') {
-            store.hover(null)
-            runtime.regions?.hovered.set(null)
-            runtime.frameParts.hovered.set(null)
-            window.clearTimeout(spotTimer)
-            spotTimer = window.setTimeout(() => runtime.insertSpot.set(null), SPOT_LINGER_MS)
-            return
-          }
-          // Over a canvas control (a carousel's arrow): it acts as on the site, so no hover and no "+".
-          if (message.control) {
-            store.hover(null)
-            runtime.regions?.hovered.set(null)
-            runtime.frameParts.hovered.set(null)
-            setSpot(null)
-            return
-          }
-          const m = measurement.get()
-          if (!m) return
-          const { layout } = store.getState()
-          const hit = deepestBlockAt(layout, m, message)
-          // Over no block: maybe over a fixed region of the page frame.
-          const region = !hit && runtime.regions ? regionAt(m, message) : null
-          if (runtime.regions && runtime.regions.hovered.get() !== region) runtime.regions.hovered.set(region)
-          // Over a part that shows another builder document (the site's header or footer).
-          const part = !hit && !region ? partAt(m, message) : null
-          if (!samePart(runtime.frameParts.hovered.get(), part)) runtime.frameParts.hovered.set(part)
           if (message.kind === 'move') {
-            store.hover(hit)
-            const band = Math.max(EDGE_BAND, SPOT_BAND_PX / (runtime.frame.get().zoom || 1))
-            // Not on the selected block's own edges, where its frame, name tag and action bar are.
-            const { selectedId } = store.getState()
-            const selected = selectedId ? { id: selectedId, tolerance: SELECTED_EDGE_PX / (runtime.frame.get().zoom || 1) } : undefined
-            const button = INSERT_BUTTON / (runtime.frame.get().zoom || 1)
-            setSpot(inline.get() ? null : insertSpotAt(layout, runtime.config.blocks, m, message, { band, selected, button }))
+            pendingMove = message
+            if (!moveFrame) moveFrame = requestAnimationFrame(runPendingMove)
+            return
           }
-          if (message.kind === 'click') {
-            runtime.frameParts.selected.set(part)
-            if (region && runtime.regions) runtime.regions.selected.set(region)
-            else {
-              runtime.regions?.selected.set(null)
-              store.select(hit)
-            }
-          }
+          cancelAnimationFrame(moveFrame)
+          moveFrame = 0
+          pendingMove = null
+          onPointer(message)
           return
         }
         case 'key':
@@ -290,6 +314,7 @@ export function Canvas() {
     sendAll()
     return () => {
       window.clearTimeout(spotTimer)
+      cancelAnimationFrame(moveFrame)
       window.removeEventListener('message', onMessage)
       document.removeEventListener('pointerdown', onPointerDown, true)
     }

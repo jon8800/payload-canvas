@@ -390,6 +390,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/*': [
       './src/app/\\(frontend\\)/globals.css',
+      // Every local stylesheet the entry imports, e.g. `@import "./tones.css"`:
+      './src/app/\\(frontend\\)/tones.css',
       './node_modules/tailwindcss/package.json',
       './node_modules/tailwindcss/*.css',
       // If the entry imports payload-canvas/forms/widths.css:
@@ -401,7 +403,9 @@ const nextConfig: NextConfig = {
 }
 ```
 
-Escape `(` and `)` in route group names: the paths are globs. `tracingIncludes(entry)` from `payload-canvas/css` returns these globs for the starter's packages.
+Escape `(` and `)` in route group names: the paths are globs. `tracingIncludes(entry)` from `payload-canvas/css` returns these globs for the starter's packages, plus the local stylesheets the entry imports. It reads the entry from disk, relative to the folder the app starts in; pass the app folder as the second argument when that differs.
+
+A local stylesheet that the entry imports counts like the entry itself (0.6.17). A change in `tones.css` gives new CSS on the canvas and a new compile on the next save. Before, only a change in the entry file did.
 
 ### 9. Turn off Next's compression
 
@@ -456,6 +460,8 @@ The top bar, left to right:
 - The AI assistant (with the `ai` option), the keyboard shortcuts, and **Publish changes**. Its menu has **Unpublish**, **Revert to published** (drops all draft changes, after a confirmation), **Versions** and **API** (Payload's own screens, in a drawer over the builder), **All fields** (Payload's edit form) and a link to the live page. In the Versions drawer, open a version to compare it, then **Restore as draft**: every open editor gets the restored layout, and the site keeps the published version until you publish.
 
 The left sidebar has three tabs: **Layers** (the block tree), **Blocks** and **Sections** (only when there are sections to insert or a place to save them). Each fills the sidebar. Alt+1, Alt+2 and Alt+3 (⌥1, ⌥2, ⌥3 on a Mac) open them, and the browser keeps the last tab. As in Webflow, adding a block or section from **Blocks** or **Sections** opens **Layers**: a click shows the new block there, selected; a drag opens Layers when it starts, so you can drop on the canvas or anywhere in the tree (an empty tree too).
+
+**Layers** has a search field (0.6.17). It shows the blocks whose name, type, text or item name ("Slide 2") holds every word you type, with the blocks around them opened. Escape clears it. **Collapse to top sections** closes everything inside the page's sections, so a long page fits on one screen. When the layout has one root block with children (a page wrapper), its children are the sections and the wrapper stays open. On large pages (about 250 blocks) the canvas sends one pointer move per animation frame, and the editor looks up block rects in a map built once per measurement.
 
 The sidebars resize: drag the edge, or focus it with Tab and use the arrow keys (Shift for larger steps). A double-click or Enter resets the default size. The sizes are kept in the browser.
 
@@ -865,8 +871,8 @@ The canvas renders a block on the server when:
 
 How it works in the editor:
 
-- The first render shows a gray box with the block's name. Then the server output shows.
-- After a change to the block (its props, its classes or its children), the canvas asks again 250 ms after the last change, and at the latest after 1 s. The changes of several blocks go in one request, because Next runs server actions one at a time. The old output stays on the screen until the new one is ready. It dims only when the answer takes longer than 300 ms.
+- The first render shows a dashed box with the block's name. Then the server output shows. The box and the empty-slot boxes take their colour from the text colour around them (`currentColor`), so they read on a light and on a dark ground (0.6.17).
+- After a change to the block (its props, its classes or its children), the canvas asks again 250 ms after the last change, and at the latest after 1 s. The changes of several blocks go in one request, because Next runs server actions one at a time. One request holds at most 100 blocks; more go in the next requests, one after another (0.6.17; before, the blocks after the 100th got "No answer from the server"). The old output stays on the screen until the new one is ready. It dims only when the answer takes longer than 300 ms.
 - The canvas keeps the results by the block's content, so undo shows the earlier output at once. A block that did not change never asks again while the editor is open. Animation settings are not part of the content: the canvas puts them on the output itself, so the Motion tab never asks the server. When the editor saves a document (an image's alt text), the server blocks on screen ask again and keep their output meanwhile. Data that changes somewhere else (a new post) shows when you open the editor again.
 - The data loads as on the site (`loadLayoutData`): the latest drafts, uploads and relationships one level deep, and the user's access for collection lists. In a template, bindings use the sample document.
 - Only signed-in users of the admin collection get an answer.
@@ -1090,9 +1096,12 @@ export async function builderCanvas(request: CanvasServerRequest) {
 - Hover a part: a dashed outline with its name.
 - Click it: the inspector says it is read only on this page, and the action bar shows **Edit Header**. Both open the part in the full-screen builder. **Back** returns to the page.
 - Its blocks are not in the page's Layers and cannot be selected, dragged or edited on the page.
-- A change to a part shows on the page when you open the page again.
+- A change to a part shows on the page when you open the page again, or when you come back to its tab (0.6.17).
+- The page waits for its frame before it shows, so it does not jump when the header arrives (0.6.17; before, only pages with regions waited).
 
-**Limits:** the canvas asks for the frame once when it opens, again for another language, and after a save of the page's own fields. A part edited in another tab shows after a reload.
+**The parts' CSS on the canvas** (0.6.17). The canvas compiles the classes of the parts' blocks (elements with `builder-css` outside the layout's box) with the page's own classes, into one sheet, and switches off the parts' own `<style data-builder-css>` tags. Two sheets would undo each other's breakpoints: a page's `hidden` after a header's `md:flex`. On the site, `compilePageCss` with every layout of the page does the same.
+
+**Limits:** the canvas asks for the frame when it opens, again for another language, after a save of the page's own fields, and when its tab becomes visible again.
 
 ## Custom blocks
 
@@ -1132,7 +1141,9 @@ export const blocks = [...defaultBlocks({ linkCollections: ['pages'] }), pricing
 - `upgrade(block)` turns a block stored in an older shape into the current one. The builder runs it when it opens a stored layout (the editor, the MCP tools), so the next save stores the new shape. Until then the component must still read the old shape. Return the same block when nothing changes. The form field blocks use it to turn the plugin's old `width` into classes ([Field width](#field-width)).
 - `classes`: classes your component uses itself that your site's CSS does not have. Components in your app need no list: Tailwind finds their classes in your files, and the site's CSS has them on the site and on the canvas. List classes only for a component in a package that your CSS entry does not scan (no `@source` for it). The generated CSS styles only elements with the class `builder-css` (`BUILDER_CSS_CLASS` from `payload-canvas/blocks`), so add that class to each element that uses the listed classes. The built-in Menu block does this for its toggle, panel and links.
 - Block fields keep Payload's `validate`, `hooks` and `access`. See [Validation, hooks and access on block fields](#validation-hooks-and-access-on-block-fields).
+- `admin.condition` on a block field works in the inspector when it tests one sibling field, such as `(_, siblingData) => siblingData?.paint === 'client'` (0.6.17; before, the inspector always showed the field). The plugin turns it into a JSON rule (`admin.custom.builderCondition`), as for [existing Payload blocks](#using-existing-payload-blocks). For any other condition, set the rule yourself: `admin: { condition, custom: { builderCondition: { field: 'paint', equals: 'client' } } }` (also `notEquals` and `truthy`). The server lists, at startup, each block field whose condition it cannot read.
 - `parts` names inner elements that take classes of their own, for example a carousel's arrows. See [Classes on inner elements](#classes-on-inner-elements).
+- `defaultTab` (`'content'` or `'styles'`, 0.6.17) sets the inspector tab a block opens on when it is selected. Without it, a block with fields and no `defaultClassName` (on the block or any of its parts) opens on **Content**: its look comes from its props, not its classes. Other blocks open on the tab the user picked last (**Styles** at first). A tab the user picks by hand is kept for that block type in this browser and comes first. Every block with `slots` counts as a container in the Styles panel, so its **Layout** section starts open. When the **Style target** is a part, the canvas draws a dashed outline around that part's element (the renderer marks it with `data-builder-style-part` in the editor).
 - `admin.custom.builderFormat` on a `text` field names a value check, for example `custom: { builderFormat: 'videoUrl' }` (the Video block's URL). The inspector shows the message while the user types, and a bad value blocks **Publish** but not draft saves. `videoUrl` is the only built-in format. Formats live in a registry in `payload-canvas/core` (`FORMATS`, `formatProblem`). The renderer can use the same parser (`parseVideoUrl`).
 - `linkField()` stores `{ type, url, reference, newTab }`. The component receives it resolved, with `href`, `target` and `rel`.
 - The 15 default blocks are `stack`, `grid`, `heading`, `text`, `richText`, `image`, `video`, `button`, `link`, `menu`, `list` with its `listItem` blocks, `divider`, `collectionList` (documents from a collection), `field` (a field of the document a template renders) and `repeat` (the rows of an array or hasMany field of that document).
@@ -2117,7 +2128,8 @@ An inserted section is a copy: later edits of the saved section do not reach the
 - The plugin adds the block when saved sections are on (the default), pointed at their collection (`savedSections.slug`). Your own block list does not need it, and `defaultComponents` has its component. `loadLayoutData` reads the collection from the Payload config.
 - Prop: `section`, a relationship to the saved sections collection. It has no classes and no slots. On the site it renders the section's blocks with no element of its own.
 - `loadLayoutData` loads the sections first, so their lists, images, bindings and translations load like the page's own. The canvas does the same. Copies of the section's blocks get ids prefixed with the ref's id (`<ref id>_<block id>`). A `sectionRef` inside a saved section loads too, up to 5 levels. A section never includes itself: saving one that would is refused, and such a ref renders nothing.
-- CSS: the save hook compiles only the page's own classes. Output the page CSS with `compilePageCss(payload, [{ layout: loaded }])` (from `payload-canvas/react/server`), with the layout `loadLayoutData` returned, so the section's classes are in it.
+- CSS: the save hook compiles only the page's own classes. Output the page CSS with `compilePageCss(payload, [{ layout: loaded }])` (from `payload-canvas/react/server`), with the layout `loadLayoutData` returned, so the section's classes are in it. Since 0.6.17 `compilePageCss` keeps the sections such a layout holds and loads none again (`attachSections(…, { keepLoaded: true })`), so a page reads its saved sections once.
+- On the site (`draft` off), documents that props point at load only when published, for collections with drafts (0.6.17). A link to a page that was never published gets no `href`; before, it linked to the draft's address.
 - On the canvas the section's blocks show as on the site, at full strength, but cannot be edited there: a click selects the `sectionRef`. Components have their own colour (purple, as in Figma) for the hover and selection outline, the name tag, the action bar and their Layers row. Change it with the `--be-component`, `--be-component-solid` and `--be-component-text` CSS variables on `.builder-editor`. **Detach section** in its **…** menu replaces it with a copy of the blocks (new ids), as one undo step. A component's copy keeps its own values in the blocks.
 - A deleted section shows "Component not found" on the canvas and nothing on the site.
 - References: the saved section lists the pages that show it (**Used in**), and it cannot be deleted while a page uses it, as with media. With saved sections on, the references field also points at the saved sections collection: run `pnpm payload migrate:create` for production.
@@ -2126,15 +2138,15 @@ An inserted section is a copy: later edits of the saved section do not reach the
 
 A component is a saved section with **properties**: the parts each copy may change, like a title, a text, an image, a link or whether a button shows. The design stays in one place: change the component, and every copy follows. This works like Webflow's components.
 
-**Make one.** Save a section, then open it with **Edit section**. Select a block and open its **Content** tab. Next to a text, rich text, image or link field, click the ◆ button (**Make it a property**) and give the property a name. The field now shows a **Property** chip; its own value is the default every copy starts with. The **Visible** row under the fields makes a property that shows or hides the block. Use the same name on two fields to fill both with one value. The **×** on the chip makes it a normal field again. A banner on top of the inspector says how many places use the component.
+**Make one.** Save a section, then open it with **Edit section**. Select a block and open its **Content** tab. Next to a text, rich text, image, link, select or checkbox field, click the ◆ button (**Make it a property**) and give the property a name. The field now shows a **Property** chip; its own value is the default every copy starts with. The **Visible** row under the fields makes a property that shows or hides the block. Use the same name on two fields to fill both with one value. The **×** on the chip makes it a normal field again. A banner on top of the inspector says how many places use the component.
 
-**Use one.** Components are in **Add › Sections** under **Saved**, with a ◆ mark and "Component". A click or a drag adds a copy that stays in sync (a `sectionRef` block). Select it to see the component's properties as normal fields; an empty field shows the component's own content. **Edit component** opens the component; **Back** returns to the page. The card's **…** menu adds the component as plain blocks instead. A saved section without properties still goes in as plain blocks; its **…** menu adds a copy that stays in sync.
+**Use one.** Components are in **Add › Sections** under **Saved**, with a ◆ mark and "Component". A click or a drag adds a copy that stays in sync (a `sectionRef` block). Select it to see the component's properties as normal fields; an empty field shows the component's own content. The editor loads the newest 200 saved sections for the library; a copy of an older one loads its section by id (0.6.17; before, it said the component was deleted). **Edit component** opens the component; **Back** returns to the page. The card's **…** menu adds the component as plain blocks instead. A saved section without properties still goes in as plain blocks; its **…** menu adds a copy that stays in sync.
 
 **Detach.** **Detach section** in the copy's **…** menu turns it into plain blocks with the copy's values in them.
 
 How it is stored:
 
-- A property is a binding inside the saved section that reads `$component.<name>`, for example `bindings: { text: '$component.title' }` on a heading. The bindings are the only record of the properties: no extra field, no migration. The type comes from the bound field (`text`, `richText`, `image` for an upload, `link` for a link group), the default is the prop's own value. A visible property uses the binding key `$visible`: `bindings: { $visible: '$component.showButton' }`.
+- A property is a binding inside the saved section that reads `$component.<name>`, for example `bindings: { text: '$component.title' }` on a heading. The bindings are the only record of the properties: no extra field, no migration. The type comes from the bound field (`text`, `richText`, `image` for an upload, `link` for a link group, `select` for a select or radio field with one value, `checkbox`; the last two since 0.6.17), the default is the prop's own value. A select property takes one of the field's options. On a copy, a select or checkbox input shows the component's value until the copy picks its own, and the field's own help text (`admin.description`) shows under every property input. A visible property uses the binding key `$visible`: `bindings: { $visible: '$component.showButton' }`.
 - A copy stores its values in `props.values` of the `sectionRef` block, by property name. Images are stored as `{ relationTo, value }`, so the page's references and **Used in** count them.
 - `attachSections` (used by `loadLayoutData` and the canvas) puts the values into the section's blocks before the rest of the data loading, so it works on the site, on the canvas and in server-rendered blocks. A template string may mix both: `{{$component.title}} for {{title}}`.
 - `core`: `componentProperties(blocks, definitions)`, `applyComponentValues(blocks, values, definitions)`, `checkComponentValues(properties, values)`.
@@ -2300,7 +2312,22 @@ import { ClassesStyle, ThemeStyle } from 'payload-canvas/react/server'
 ```
 
 - **One stylesheet for all published classes.** The classes collection's hooks compile it after every publish, unpublish and delete, with the plugin's Tailwind compile against your CSS entry, so theme tokens and plugins work. It is stored with a hash of its CSS in a hidden global (`builder-classes-sheet`). Drafts never reach it.
-- **Cached by the browser.** `ClassesStyle` renders `<link rel="stylesheet" href="/api/builder/classes-sheet/<hash>.css">`, served with `Cache-Control: public, max-age=31536000, immutable`. A publish makes a new hash, and the plugin clears Next's page cache (`revalidatePath('/', 'layout')`). An old hash gets the current stylesheet, cached for 60 s.
+- **Cached by the browser.** `ClassesStyle` renders `<link rel="stylesheet" href="/api/builder/classes-sheet/<hash>.css">`, served with `Cache-Control: public, max-age=31536000, immutable`. A publish makes a new hash, and the plugin clears Next's page cache (`revalidatePath('/', 'layout')`) and the classes' cache tag. An old hash gets the current stylesheet, cached for 60 s.
+- **Cache Components** (0.6.17). `ClassesStyle` reads the database inside its own `<Suspense>` boundary, like `ThemeStyle`, and takes `payload` as a `Payload` or the promise `getPayload` returns. To keep it in the static shell, render it in your own `'use cache'` component with `cacheTag(classesCacheTag(payload))` (default tag `builder-classes`, set another with `classes: { cacheTag }`). The plugin calls `revalidateTag(tag, { expire: 0 })` when the published stylesheet changes. A component that caches `ThemeStyle` and `ClassesStyle` together needs both tags:
+
+  ```tsx
+  async function SiteStyles() {
+    'use cache'
+    const payload = await getPayload({ config })
+    cacheTag(DEFAULT_THEME_SLUG, classesCacheTag(payload))
+    return (
+      <>
+        <ThemeTags payload={payload} />
+        <ClassesTags payload={payload} />
+      </>
+    )
+  }
+  ```
 - **Size.** 15 typical classes (cards, buttons, type styles, a gradient and a keyframes animation) compile to 13.9 KB, 2.4 KB gzipped, in about 50 ms. The link loads at the same time as Next's own CSS file, which also blocks the first paint, and the browser keeps it for every later page. `mode="inline"` puts the CSS in a `<style>` tag in each page instead: no extra request, but no browser cache. `origin` puts a host before the path when the site and Payload run on different hosts.
 - **After a deploy** with a changed CSS entry, the first request compiles the stylesheet again.
 - **The page's CSS leaves the classes out.** `compilePageCss` and the stored `<field>Css` compile no rule for a class name, with or without a variant prefix, so a code `@utility` with the same name never comes back on the page.
@@ -2769,6 +2796,21 @@ const itemLists = loadedLists(layout).map((list) => ({
 }))
 ```
 
+#### The tag around the items (`as`)
+
+The collection list and the repeat block take `as` (0.6.17 for the list, and for `ul` and `ol` on both), in the inspector's **Tag** select:
+
+| `as` | What renders |
+| --- | --- |
+| `div` (default) | A `div` with the block's classes around the items. |
+| `ul`, `ol` | A list with the block's classes. Make the item's block a stack with the tag `li`. |
+| `none` | No element. The items are direct children of the parent block: the cells of a grid, the slides of a carousel, the cards of a container block of your own. The block's own classes and animations do nothing. The "When empty" slot keeps its own element, and the page links follow the items. On the canvas the list is an element with `display: contents` and `data-builder-contents`, so the editor still selects and outlines it. |
+
+Container blocks that number or measure their children can use two helpers from `payload-canvas/blocks/client` (client-safe) and `payload-canvas/react`:
+
+- `listChildren(element)` returns the element's children, with the children of each canvas box (`data-builder-contents`) in its place. The canvas and the site give the same list. `LIST_CHILDREN_SELECTOR` is the same rule as a selector for `:scope` (Embla's `slides` option). The built-in carousel uses it for a list with `as: "none"`.
+- `countSlotItems(blocks)` counts the items a slot shows from the data: each block counts once, a list with `as: "none"` counts as its loaded documents or rows. Hidden blocks count only with `{ includeHidden: true }`. Use it to render counts on the server (a deck's depth, the carousel's first dots).
+
 #### Repeat the rows of a field
 
 The **Repeat** block (`repeat`) repeats its `item` slot once per row of a list field of the current document. Use it for an array field (FAQs `faqs: [{ question, answer }]`, plans `plans: [{ name, price }]`), a hasMany upload (a gallery), a hasMany relationship (the authors of a post) or a hasMany text or select field (tags).
@@ -2779,7 +2821,7 @@ The **Repeat** block (`repeat`) repeats its `item` slot once per row of a list f
 | `limit` | number | The most rows to show. Empty shows every row. |
 | `offset` | number | Rows to skip at the start. `1` skips the first photo. |
 | `collection` | text (a select of the collections with a `url` when the plugin knows them) | For a relationship field: the related collection, so `$url` links to each document. A `{ relationTo, value }` row names its own collection. |
-| `as` | select: `div` (default), `none` | `div` wraps the rows in a `div` that takes the repeat's classes. `none` renders the rows with no wrapper, so they are direct children of the parent block: the cells of a grid, or the `li` items of a stack with `as: ul`. With `none`, the repeat's own classes and animations do nothing. On the canvas a `none` repeat is an element with `display: contents`, so the editor still selects and outlines it. |
+| `as` | select: `div` (default), `ul`, `ol`, `none` | `div` wraps the rows in a `div` that takes the repeat's classes; `ul` and `ol` in a list (see [The tag around the items](#the-tag-around-the-items-as)). `none` renders the rows with no wrapper, so they are direct children of the parent block: the cells of a grid, or the `li` items of a stack with `as: ul`. With `none`, the repeat's own classes and animations do nothing. On the canvas a `none` repeat is an element with `display: contents`, so the editor still selects and outlines it. |
 
 Blocks in the `item` slot bind to the **row**:
 

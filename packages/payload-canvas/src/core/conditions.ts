@@ -174,15 +174,34 @@ function escape(text: string): string {
  * A field that has a rule already keeps it. For document fields the inspector edits (regions
  * with `panel`); `fromPayloadBlocks` does the same for block fields.
  */
-export function withBuilderConditions<T>(field: T): T {
+export function withBuilderConditions<T>(field: T, onUnsupported?: (name: string) => void): T {
   if (!isPlainObject(field)) return field
   const out: Record<string, unknown> = { ...field }
   const admin = isPlainObject(field.admin) ? field.admin : null
   if (admin && typeof admin.condition === 'function' && !readCondition(field)) {
     const condition = conditionFromFunction(admin.condition)
     if (condition) out.admin = { ...admin, custom: { ...(isPlainObject(admin.custom) ? admin.custom : {}), builderCondition: condition } }
+    else onUnsupported?.(typeof field.name === 'string' ? field.name : String(field.type ?? 'field'))
   }
-  if (Array.isArray(field.fields)) out.fields = field.fields.map(withBuilderConditions)
-  if (Array.isArray(field.tabs)) out.tabs = field.tabs.map(withBuilderConditions)
+  const nested = (list: unknown[]) => list.map((f) => withBuilderConditions(f, onUnsupported))
+  if (Array.isArray(field.fields)) out.fields = nested(field.fields)
+  if (Array.isArray(field.tabs)) out.tabs = nested(field.tabs)
+  // A blocks field: the fields of each of its blocks.
+  if (Array.isArray(field.blocks)) out.blocks = field.blocks.map((b) => (isPlainObject(b) && Array.isArray(b.fields) ? { ...b, fields: nested(b.fields) } : b))
   return out as T
+}
+
+/**
+ * Block definitions whose fields carry their simple `admin.condition` functions as JSON rules
+ * (`withBuilderConditions`), so the inspector shows and hides them. The functions themselves do not
+ * reach the browser. `onUnsupported` gets each condition that cannot become a rule (block type and
+ * field name): that field always shows in the inspector. Set `admin.custom.builderCondition` on it.
+ */
+export function blocksWithBuilderConditions<T extends { type: string; fields?: unknown[] }>(
+  blocks: readonly T[],
+  onUnsupported?: (block: string, field: string) => void,
+): T[] {
+  return blocks.map((def) =>
+    Array.isArray(def.fields) ? { ...def, fields: def.fields.map((f) => withBuilderConditions(f, onUnsupported && ((name) => onUnsupported(def.type, name)))) } : def,
+  )
 }

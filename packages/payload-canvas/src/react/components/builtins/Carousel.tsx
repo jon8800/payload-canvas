@@ -7,6 +7,8 @@ import { CAROUSEL_CLASS_MAP as C, CAROUSEL_LABELS } from '../../../blocks/client
 import { joinClasses, labelOf } from '../../../blocks/client/helpers'
 import { COLLECTION_LIST_BLOCK, REPEAT_BLOCK } from '../../../core/blockNames'
 import type { Block } from '../../../core/types'
+import { countSlotItems, isUnwrappedList } from '../../../core/slotItems'
+import { LIST_CHILDREN_SELECTOR } from '../../render/listChildren'
 import { useCanvasMode } from '../../render/canvasMode'
 import { CANVAS_CONTROL_ATTRIBUTE, useCanvasReveal } from '../../render/reveal'
 import type { BlockComponentProps } from '../../render/types'
@@ -23,13 +25,13 @@ const CONTROL = { [CANVAS_CONTROL_ATTRIBUTE]: '' }
 
 /**
  * True when the slides slot holds one collection list or repeat that renders a wrapper: the track
- * unwraps it, so its items are the slides. A repeat with `as: 'none'` has no wrapper.
+ * unwraps it, so its items are the slides. A list with `as: 'none'` has no wrapper.
  */
 export function unwrapsList(slides: readonly Block[]): boolean {
   const shown = slides.filter((block) => !block.hidden)
   if (shown.length !== 1) return false
   const only = shown[0]!
-  return only.type === COLLECTION_LIST_BLOCK || (only.type === REPEAT_BLOCK && only.props?.as !== 'none')
+  return (only.type === COLLECTION_LIST_BLOCK || only.type === REPEAT_BLOCK) && only.props?.as !== 'none'
 }
 
 export type CarouselLabels = Partial<typeof CAROUSEL_LABELS>
@@ -79,10 +81,12 @@ export function Carousel({ block, props, className, attributes, partAttributes, 
   const autoplay = typeof props.autoplay === 'number' && props.autoplay > 0 && !canvas ? props.autoplay : 0
   const blocks = block.slots?.slides ?? []
   const list = unwrapsList(blocks)
+  // Slides from a list with `as: "none"`: on the canvas they sit in a `display: contents` box.
+  const slidesSelector = list ? LIST_SLIDES : blocks.some(isUnwrappedList) ? LIST_CHILDREN_SELECTOR : null
 
   const options = useMemo<EmblaOptions>(
-    () => ({ loop, align, watchDrag: !canvas, duration: 28, ...(list ? { slides: LIST_SLIDES } : {}) }),
-    [loop, align, canvas, list],
+    () => ({ loop, align, watchDrag: !canvas, duration: 28, ...(slidesSelector ? { slides: slidesSelector } : {}) }),
+    [loop, align, canvas, slidesSelector],
   )
   const plugins = useMemo(() => (fade ? [fadePlugin()] : []), [fade])
   const [viewportRef, api] = useEmblaCarousel(options, plugins)
@@ -90,7 +94,7 @@ export function Carousel({ block, props, className, attributes, partAttributes, 
 
   // Before the script runs (server HTML), count the slides from the data, so the controls render
   // at once. A list's items are known only in the browser.
-  const initial = list ? 0 : canvas ? blocks.length : blocks.filter((child) => !child.hidden).length
+  const initial = list ? 0 : countSlotItems(blocks, { includeHidden: canvas })
   const [view, setView] = useState<View>({ stops: initial, slides: initial, index: 0, canPrevious: loop, canNext: initial > 1 })
   // The visitor's choice with the pause button (or a swipe, which stops). Without one, autoplay runs
   // unless the visitor asks for less motion. `paused`: hover or focus.
@@ -135,16 +139,16 @@ export function Carousel({ block, props, className, attributes, partAttributes, 
 
   // A list's items can change inside its wrapper, where Embla does not look.
   useEffect(() => {
-    if (!api || !list) return
+    if (!api || !slidesSelector) return
     const container = api.containerNode()
     const observer = new MutationObserver(() => {
-      const now = container.querySelectorAll(LIST_SLIDES)
+      const now = container.querySelectorAll(slidesSelector)
       const before = api.slideNodes()
       if (now.length !== before.length || Array.from(now).some((slide, i) => slide !== before[i])) api.reInit()
     })
     observer.observe(container, { childList: true, subtree: true })
     return () => observer.disconnect()
-  }, [api, list])
+  }, [api, slidesSelector])
 
   // Canvas: the slides move by transform, which the editor does not see. A `scroll` event from
   // the viewport tells it to measure the blocks again.

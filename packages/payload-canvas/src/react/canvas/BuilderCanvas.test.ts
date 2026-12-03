@@ -39,7 +39,7 @@ function frame(title = 'Old'): CanvasServerResponse {
   }
 }
 
-async function setup(t: TestContext, getFrame: () => Promise<CanvasServerResponse>) {
+async function setup(t: TestContext, getFrame: () => Promise<CanvasServerResponse>, options: { frameOnly?: boolean } = {}) {
   const window = new DOMWindow({ url: 'http://localhost:3000/builder-canvas' }) as Window & { happyDOM: { abort(): Promise<void> } }
   const outbox: CanvasToAdmin[] = []
   Object.defineProperty(window, 'parent', { configurable: true, value: { postMessage(message: { payload: CanvasToAdmin }) { outbox.push(message.payload) } } })
@@ -84,7 +84,9 @@ async function setup(t: TestContext, getFrame: () => Promise<CanvasServerRespons
   }
   await send({ type: 'init', init: {
     blocks, cssEndpoint: '/api/css', api: '/api', document: { collection: 'pages', id: 1 },
-    regions: [{ name: 'header', label: 'Header', fields: [{ path: 'title', label: 'Title', tabs: [], field: { name: 'title', type: 'text' } }] }],
+    ...(options.frameOnly
+      ? { frame: true }
+      : { regions: [{ name: 'header', label: 'Header', fields: [{ path: 'title', label: 'Title', tabs: [], field: { name: 'title', type: 'text' } }] }] }),
   } })
   await send({ type: 'layout', layout: { version: 1, blocks: [{ id: 'one', type: 'test' }] } })
   return { window, container, send, outbox, layouts: () => container.querySelectorAll('[data-test-layout]') }
@@ -221,5 +223,74 @@ describe('canvas frame lifecycle', () => {
     await act(async () => old.resolve(frame()))
     assert.equal(edited.textContent, 'New')
     assert.ok(edited.isConnected)
+  })
+})
+
+const partFrame = (label = 'Site header'): CanvasServerResponse => ({
+  kind: 'frame', values: {},
+  node: createElement('div', null,
+    createElement('style', { 'data-builder-css': '', dangerouslySetInnerHTML: { __html: '.x{}' } }),
+    createElement('nav', { className: 'hidden md:flex builder-css', 'data-test-part': '' }, label),
+    createElement(LayoutOutlet)),
+})
+
+describe('canvas page frame without regions (frame: true)', () => {
+
+  it('waits for the frame before it shows the layout', async (t) => {
+    const first = deferred<CanvasServerResponse>()
+    const canvas = await setup(t, () => first.promise, { frameOnly: true })
+    assert.equal(canvas.layouts().length, 0, 'no bare layout before the frame')
+    await act(async () => first.resolve(partFrame()))
+    assert.equal(canvas.layouts().length, 1)
+    assert.ok(canvas.container.querySelector('[data-test-part]'))
+  })
+
+  it('switches the frame\'s own generated CSS off and compiles its classes with the page', async (t) => {
+    const canvas = await setup(t, async () => partFrame(), { frameOnly: true })
+    const style = canvas.container.querySelector<HTMLStyleElement>('style[data-builder-css]:not([data-builder-layout] style)')!
+    assert.ok(style)
+    assert.equal(style.media, 'not all')
+    const { frameClassKey, frameStyles } = await import('./BuilderCanvas')
+    assert.equal(frameClassKey(canvas.container), 'hidden md:flex')
+    assert.deepEqual(frameStyles(canvas.container), [style])
+  })
+
+  it('asks for the frame again when the tab becomes visible', async (t) => {
+    let calls = 0
+    let label = 'Old header'
+    const canvas = await setup(t, async () => {
+      calls++
+      return partFrame(label)
+    }, { frameOnly: true })
+    const before = calls
+    label = 'New header'
+    await act(async () => {
+      canvas.window.document.dispatchEvent(new (Reflect.get(canvas.window, 'Event') as typeof Event)('visibilitychange'))
+    })
+    assert.equal(calls, before + 1)
+    assert.equal(canvas.container.querySelector('[data-test-part]')?.textContent, 'New header')
+  })
+})
+
+describe('observedElements', () => {
+  it('observes the children of a display: contents block instead of the block', async () => {
+    const window = new DOMWindow()
+    const root = window.document.createElement('div')
+    root.innerHTML = '<div data-block-id="a"></div><div data-block-id="ref" style="display: contents"><section id="x"></section><p id="y"></p></div>'
+    const { observedElements } = await import('./BuilderCanvas')
+    const ids = observedElements(root as unknown as ParentNode).map((el) => el.getAttribute('data-block-id') ?? el.id)
+    assert.deepEqual(ids, ['a', 'x', 'y'])
+    await window.happyDOM.abort()
+  })
+})
+
+describe('editor placeholders on dark grounds', () => {
+  it('mix currentColor instead of fixed black', async () => {
+    const { EDITOR_CSS } = await import('./BuilderCanvas')
+    assert.doesNotMatch(EDITOR_CSS, /rgb\(0 0 0/)
+    const rule = (selector: string) => EDITOR_CSS.slice(EDITOR_CSS.indexOf(`${selector} {`), EDITOR_CSS.indexOf('}', EDITOR_CSS.indexOf(`${selector} {`)))
+    assert.match(rule('[data-slot-empty]'), /currentColor 25%/)
+    assert.match(rule("[data-builder-server='loading']"), /currentColor/)
+    assert.match(rule('[data-builder-server]'), /color: color-mix\(in srgb, currentColor 70%/)
   })
 })

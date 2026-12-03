@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BlockDefinition, Layout } from '../../core'
+import { defaultBlocks } from '../../blocks'
 import { loadLayoutData, resolveLayoutData, type FetchDocs } from '../index'
 
 const blocks: BlockDefinition[] = [
@@ -262,4 +263,34 @@ test('resolveLayoutData walks link groups, arrays, blocks fields and rich text',
   // Unchanged nodes keep their identity.
   assert.equal(links[1], body.root.children[1]!.children![1])
   assert.equal(root.children[2], body.root.children[2])
+})
+
+test('loadLayoutData loads only published documents of collections with drafts, outside draft mode', async () => {
+  const calls: Array<Record<string, unknown>> = []
+  const payload = {
+    collections: { pages: { config: { versions: { drafts: true } } }, media: { config: {} } },
+    find: async (args: Record<string, unknown>) => {
+      calls.push(args)
+      return { docs: [] }
+    },
+  }
+  const linked: Layout = {
+    version: 1,
+    blocks: [
+      { id: 'a', type: 'image', props: { image: 'm1' } },
+      { id: 'b', type: 'button', props: { label: 'Go', link: { type: 'reference', reference: { relationTo: 'pages', value: 'p1' } } } },
+    ],
+  }
+  const withButton = [...blocks, ...defaultBlocks({ linkCollections: ['pages'] }).filter((b) => b.type === 'button')]
+  const defs = [...new Map(withButton.map((b) => [b.type, b])).values()]
+  const out = await loadLayoutData(linked, defs, payload as never)
+  const whereOf = (collection: string) => calls.find((c) => c.collection === collection)?.where
+  assert.deepEqual(whereOf('pages'), { and: [{ id: { in: ['p1'] } }, { _status: { equals: 'published' } }] })
+  assert.deepEqual(whereOf('media'), { id: { in: ['m1'] } })
+  // The unpublished page stays an id, so the link gets no href.
+  assert.equal((out.blocks[1]!.props!.link as { reference: { value: unknown } }).reference.value, 'p1')
+
+  calls.length = 0
+  await loadLayoutData(linked, defs, payload as never, { draft: true })
+  assert.deepEqual(whereOf('pages'), { id: { in: ['p1'] } })
 })

@@ -19,8 +19,9 @@ export { localeArgs, localizeLayout, type RenderLocale } from './render/locale'
 export { createCanvasServer, type CanvasFrameArgs, type CanvasServerOptions, type PageDataArgs } from './render/canvasServer'
 export { sitePart, siteRegion, type FramePart, type PartMark, type RegionMark } from './render/regions'
 export type { CanvasServerRequest, CanvasServerResponse } from './render/canvasServerTypes'
-export { loadTheme, ThemeStyle, type LoadedTheme, type ThemeStyleProps } from './theme/ThemeStyle'
-export { ClassesStyle, CLASSES_PRECEDENCE, loadClassesSheet, type ClassesStyleProps } from './classes/ClassesStyle'
+export { loadTheme, ThemeStyle, ThemeTags, type LoadedTheme, type ThemeStyleProps } from './theme/ThemeStyle'
+export { ClassesStyle, ClassesTags, classesCacheTag, CLASSES_PRECEDENCE, loadClassesSheet, type ClassesStyleProps } from './classes/ClassesStyle'
+export { DEFAULT_CLASSES_CACHE_TAG } from '../classes/config'
 
 /** One layout rendered on a page, with the CSS stored for it (used when the compile is not possible). */
 export type PageCssPart = { layout: Layout; css?: string | null } | null | undefined
@@ -35,7 +36,8 @@ export type PageCssPart = { layout: Layout; css?: string | null } | null | undef
  * The classes of the live saved sections a layout shows (`sectionRef`, nested ones too) count:
  * their blocks are loaded the same way `loadLayoutData` loads them. Nothing here is cached by
  * document, so a changed saved section shows in the next compile; a site that caches its pages
- * clears them when a saved section changes (the `savedSections.hooks` option).
+ * clears them when a saved section changes (the `savedSections.hooks` option). Pass the layouts
+ * `loadLayoutData` returned: their sections are in them already, so they are not loaded again.
  *
  * Uses the plugin's CSS options (the Tailwind entry and plugins) from the Payload config. The
  * result is cached by class set, so a page costs one compile per distinct set of classes.
@@ -74,7 +76,8 @@ async function withSavedSections(payload: Payload, layout: Layout, blocks: reado
     return await attachSections(layout, blocks, async (slug, ids) => {
       const { docs } = await payload.find({ collection: slug as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { blocks: true } as never })
       return new Map((docs as Array<Record<string, unknown>>).map((doc) => [doc.id as string | number, doc]))
-    }, collection)
+      // A layout from `loadLayoutData` has its sections already: no second query.
+    }, collection, { keepLoaded: true })
   } catch (error) {
     payload.logger.error({ err: error, msg: '[builder] Could not load the saved sections of a layout for its CSS.' })
     return layout

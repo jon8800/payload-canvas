@@ -71,6 +71,26 @@ export function pickedDocumentsField(slugs: readonly string[] | undefined): Fiel
 }
 
 /**
+ * The `as` field of the collection list and the repeat: the tag around the items. `none` renders
+ * the items as direct children of the parent block (cells of its grid, slides of a carousel).
+ */
+function listTagField(items: 'items' | 'rows'): Field {
+  return {
+    name: 'as',
+    type: 'select',
+    label: 'Tag',
+    defaultValue: 'div',
+    options: [
+      { label: 'div', value: 'div' },
+      { label: 'ul (list)', value: 'ul' },
+      { label: 'ol (numbered list)', value: 'ol' },
+      { label: 'none', value: 'none' },
+    ],
+    admin: { description: `None: the ${items} go straight into the parent. ul and ol: make each ${items === 'items' ? 'item' : 'row'} a list item (a stack with the tag li).` },
+  }
+}
+
+/**
  * The default blocks: stack, grid, heading, text, richText, image, button, link, menu, list (with
  * its listItem blocks), divider, video, and the dynamic blocks field, collectionList and repeat.
  */
@@ -680,6 +700,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       },
       { name: 'limit', type: 'number', label: 'Number of items', defaultValue: 3, min: 1, max: 100 },
       { name: 'offset', type: 'number', label: 'Skip first', min: 0, admin: { placeholder: '0' } },
+      listTagField('items'),
       {
         name: 'paginate',
         type: 'select',
@@ -719,7 +740,10 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'Lists the latest documents of a collection (e.g. "latest posts"). The "item" slot is the design of ONE ' +
         'item: it repeats for every document. Blocks in it bind to the ITEM\'s fields with "bindings", e.g. a ' +
         'heading with bindings { "text": "title" } and a link with bindings { "link": "$url" } (the item\'s URL). ' +
-        'Only published documents show on the site. ' +
+        'Only published documents show on the site. "as": "div" (default) wraps the items in a div that takes the ' +
+        'className; "ul"/"ol" wrap them in a list (make the item block a stack with as "li"); "none" renders ' +
+        'the items as direct children of the parent (e.g. cells of a grid, slides of a carousel), and then className ' +
+        'and motion do nothing. ' +
         'To list documents related to the current document (templates only; on normal pages the list is empty), set ' +
         '"filterField" (a field name) and "filterBy": "current" (default) lists documents whose filterField holds ' +
         'the current document (e.g. on a category template, posts whose "categories" include this category); ' +
@@ -785,17 +809,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         required: false,
         description: 'For links to each row.',
       }),
-      {
-        name: 'as',
-        type: 'select',
-        label: 'Tag',
-        defaultValue: 'div',
-        options: [
-          { label: 'div', value: 'div' },
-          { label: 'none', value: 'none' },
-        ],
-        admin: { description: 'None: the rows go straight into the parent.' },
-      },
+      listTagField('rows'),
     ],
     slots: { [LIST_ITEM_SLOT]: { label: 'Row' } },
     defaultClassName: 'flex flex-col gap-4',
@@ -809,7 +823,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         `itself: an upload for an image, a text for a text block), "${INDEX_PATH}" (the row number from 1), ` +
         `"${PARENT_PATH}.<field>" (the enclosing document, e.g. "${PARENT_PATH}.name") and "${PAGE_PATH}.<field>" (the page's ` +
         'document). "limit" and "offset" pick rows (offset 1 skips the first). "as": "div" (default) wraps the rows in ' +
-        'a div that takes the className; "none" renders the rows with no wrapper, as direct children of the parent ' +
+        'a div that takes the className; "ul"/"ol" wrap them in a list (make each row block a stack with as "li"); "none" renders the rows with no wrapper, as direct children of the parent ' +
         '(e.g. cells of a grid, items of a stack with as "ul"), and then className and motion do nothing. ' +
         'On a page without a current document ' +
         'it shows nothing. Example 2 (photos): { "type": "repeat", "props": { "path": "gallery", "offset": 1 }, ' +

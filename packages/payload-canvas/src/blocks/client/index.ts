@@ -4,3 +4,5 @@
 // block definition (labels, field options, AI notes) to each visitor. A test checks this entry.
 
 export { filterHref, type FilterLinkTarget, type FilterQuery } from './filterLink'
+export { CONTENTS_ATTRIBUTE, LIST_CHILDREN_SELECTOR, listChildren } from '../../react/render/listChildren'
+export { countSlotItems, isUnwrappedList } from '../../core/slotItems'

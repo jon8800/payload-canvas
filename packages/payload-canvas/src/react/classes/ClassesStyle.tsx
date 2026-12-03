@@ -1,8 +1,8 @@
 // Server-only: the stylesheet of the published editable classes, for the site's `<head>`.
 import type { Payload } from 'payload'
-import { cache } from 'react'
+import { cache, Suspense } from 'react'
 
-import { classesConfigOf } from '../../classes/config'
+import { classesConfigOf, DEFAULT_CLASSES_CACHE_TAG } from '../../classes/config'
 import { loadClassesSheet as loadStoredSheet, type StoredClassSheet } from '../../classes/sheet'
 
 /**
@@ -17,7 +17,11 @@ export const CLASSES_PRECEDENCE = 'payload-canvas-classes'
 export const loadClassesSheet = cache(async (payload: Payload): Promise<StoredClassSheet | null> => loadStoredSheet(payload))
 
 export type ClassesStyleProps = {
-  payload: Payload
+  /**
+   * The Payload instance, or the promise `getPayload` returns. Pass the promise with Next's Cache
+   * Components: then the connection is made inside the component's `<Suspense>` boundary.
+   */
+  payload: Payload | Promise<Payload>
   /**
    * `link` (default): a `<link>` to `{api}/builder/classes-sheet/<hash>.css`, cached by the browser
    * for a year and shared by every page; a publish changes the hash. `inline`: the CSS in a
@@ -31,8 +35,28 @@ export type ClassesStyleProps = {
 /**
  * The editable classes for the site's `<head>`. Put it in the root layout after `ThemeStyle`.
  * Renders nothing without published classes or with `classes: false`.
+ *
+ * The database read sits in its own `<Suspense>` boundary (fallback: nothing), so a route with
+ * Next's Cache Components does not fail on it. To keep the classes in the static shell, render it
+ * inside your own `'use cache'` component tagged with `classesCacheTag(payload)`: the plugin
+ * clears that tag when the published stylesheet changes.
  */
-export async function ClassesStyle({ payload, mode = 'link', origin = '' }: ClassesStyleProps) {
+export function ClassesStyle(props: ClassesStyleProps) {
+  return (
+    <Suspense fallback={null}>
+      <ClassesTags {...props} />
+    </Suspense>
+  )
+}
+
+/** The cache tag the plugin clears when the published classes stylesheet changes. */
+export function classesCacheTag(payload: Payload): string {
+  return classesConfigOf(payload)?.cacheTag ?? DEFAULT_CLASSES_CACHE_TAG
+}
+
+/** The tags of `ClassesStyle`, after the read. */
+export async function ClassesTags({ payload: payloadOrPromise, mode = 'link', origin = '' }: ClassesStyleProps) {
+  const payload = await payloadOrPromise
   const config = classesConfigOf(payload)
   const sheet = config ? await loadClassesSheet(payload) : null
   if (!config || !sheet?.css || !sheet.hash) return null

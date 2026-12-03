@@ -177,8 +177,7 @@ export async function detachSection(runtime: Runtime, id: string): Promise<void>
   const ref = findBlock(runtime.store.getState().layout, id)
   const sectionId = ref ? sectionRefId(ref.props?.section) : null
   if (sectionId === null) return
-  await runtime.sections.load()
-  const section = runtime.sections.saved.get()?.find((s) => s.savedId !== undefined && String(s.savedId) === String(sectionId))
+  const section = await runtime.sections.find(sectionId)
   if (!section) {
     runtime.notify('This saved section cannot be loaded. It may be deleted.')
     return

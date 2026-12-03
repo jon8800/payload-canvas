@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { conditionFromFunction, conditionMet, readCondition, withBuilderConditions } from './conditions'
+import { blocksWithBuilderConditions, conditionFromFunction, conditionMet, readCondition, withBuilderConditions } from './conditions'
 
 describe('conditionFromFunction', () => {
   const cases: Array<[string, unknown, unknown]> = [
@@ -84,5 +84,30 @@ describe('withBuilderConditions', () => {
   it('keeps a rule that is there', () => {
     const field = { name: 'a', type: 'text', admin: { condition: () => true, custom: { builderCondition: { field: 'b', truthy: true } } } }
     assert.deepEqual(readCondition(withBuilderConditions(field)), { field: 'b', truthy: true })
+  })
+})
+
+describe('blocksWithBuilderConditions', () => {
+  it('gives block fields their rules and lists the ones it cannot read', () => {
+    const blocks = [
+      {
+        type: 'card',
+        fields: [
+          { name: 'paint', type: 'select' },
+          { name: 'from', type: 'text', admin: { condition: (_: unknown, sibling: { paint?: string }) => sibling?.paint === 'client' } },
+          { name: 'odd', type: 'text', admin: { condition: (data: { a?: number }) => (data?.a ?? 0) > 2 } },
+          { name: 'rows', type: 'blocks', blocks: [{ slug: 'row', fields: [{ name: 'x', type: 'text', admin: { condition: (_: unknown, s: { on?: boolean }) => s?.on } }] }] },
+        ],
+      },
+      { type: 'plain' },
+    ]
+    const unsupported: string[] = []
+    const out = blocksWithBuilderConditions(blocks, (block, field) => unsupported.push(`${block}.${field}`))
+    assert.deepEqual(readCondition(out[0]!.fields![1]), { field: 'paint', equals: 'client' })
+    const rows = out[0]!.fields![3] as { blocks: Array<{ fields: unknown[] }> }
+    assert.deepEqual(readCondition(rows.blocks[0]!.fields[0]), { field: 'on', truthy: true })
+    assert.deepEqual(unsupported, ['card.odd'])
+    assert.equal(out[1], blocks[1])
+    assert.equal(readCondition(blocks[0]!.fields![1]), null)
   })
 })

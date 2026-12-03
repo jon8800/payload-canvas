@@ -124,7 +124,7 @@ describe('repeat rendering', () => {
     assert.equal(html.match(/<div/g)?.length, 3)
     assert.ok(html.includes('Second question'))
     const canvas = render({ layout: layoutOf(bare), context: product, mode: 'canvas' })
-    assert.match(canvas, /^<div data-block-id="faq" data-block-type="repeat" data-slot-owner="faq" data-slot="item" style="display:contents">/)
+    assert.match(canvas, /^<div data-block-id="faq" data-block-type="repeat" data-slot-owner="faq" data-slot="item" data-builder-contents="" style="display:contents">/)
     // The default keeps the wrapper with its classes.
     assert.match(render({ layout: layoutOf({ ...faq, className: 'flex' }), context: product }), /^<div class="flex builder-css">/)
   })

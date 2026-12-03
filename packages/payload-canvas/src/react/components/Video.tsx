@@ -24,7 +24,7 @@ const INVALID_BOX: CSSProperties = {
   border: '1px dashed rgb(217 119 6 / 0.7)',
   borderRadius: 4,
   background: 'rgb(217 119 6 / 0.08)',
-  color: 'rgb(128 128 128)',
+  color: 'color-mix(in srgb, currentColor 70%, transparent)',
   font: '12px/1.4 system-ui, sans-serif',
   textAlign: 'center',
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import type { BlockDefinition, CanvasMeasurement, Layout } from '../../../core/types'
+import { deepestBlockAt } from '../../../core/dropTarget'
 import { insertSpotAt, sameSpot, spotPosition, tooSmallForInsert } from './spots'
 import type { Rect } from '../../../core/types'
 
@@ -225,5 +226,22 @@ describe('the "+" and small blocks', () => {
   it('keeps the "+" between normal blocks', () => {
     const spot = insertSpotAt(smallLayout, blocks, sm, { x: 200, y: 50 })
     assert.deepEqual(spot && spotPosition(spot), { parentId: null, slot: 'children', index: 1 })
+  })
+})
+
+describe('insertSpotAt with the hit given', () => {
+  it('gives the same spot as its own hit test, at every point', () => {
+    for (let y = 5; y < 550; y += 15) {
+      for (let x = 5; x < 400; x += 45) {
+        const p = { x, y }
+        const hit = deepestBlockAt(layout, m, p)
+        assert.deepEqual(insertSpotAt(layout, blocks, m, p, { hit }), insertSpotAt(layout, blocks, m, p), `at ${x},${y}`)
+      }
+    }
+  })
+
+  it('uses the given hit: no block under the pointer gives a spot in the root list', () => {
+    const spot = insertSpotAt(layout, blocks, m, { x: 100, y: 80 }, { hit: null })
+    assert.equal(spot?.parentId, null)
   })
 })

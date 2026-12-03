@@ -30,6 +30,7 @@ import { defaultResolveLink, resolveLinkValue } from './link'
 import { listItemsOf } from './lists'
 import { MotionRuntime } from '../motion/MotionRuntime'
 import { ActiveStyle } from './ActiveStyle'
+import { STYLE_PART_ATTRIBUTE } from '../../protocol'
 import { MotionStyle } from '../motion/style'
 import { readsClientLinks, readsLinkComponent, readsPageData } from './marks'
 import { relationsIn, RELATIONS_PROP } from './relations'
@@ -286,6 +287,8 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
     const own = (partAttributes[name] ??= {})
     const partClass = withBuilderCssClass(stored.partClassName?.[name])
     if (partClass) own.className = partClass
+    // The editor outlines the part the Styles panel edits.
+    if (editor) own[STYLE_PART_ATTRIBUTE] = name
   }
 
   const props = componentPropsOf(block, ctx)

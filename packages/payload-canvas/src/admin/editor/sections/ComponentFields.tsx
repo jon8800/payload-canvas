@@ -6,7 +6,7 @@
 
 import { useConfig, useRouteTransition } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Field } from 'payload'
 
 import { SECTION_REF_VALUES, sectionRefId } from '../../../blocks/builtins/sectionRef'
@@ -35,8 +35,8 @@ function propertyField(property: ComponentProperty): Field {
   const base = (property.field ?? { type: 'json' }) as Record<string, unknown>
   const { defaultValue: _default, required: _required, localized: _localized, validate: _validate, ...rest } = base
   const admin = { ...(base.admin as Record<string, unknown> | undefined) }
+  // The field's own help text stays (`admin.description`); its condition reads the master's fields.
   delete admin.condition
-  delete admin.description
   if (admin.custom && typeof admin.custom === 'object') {
     const { builderCondition: _condition, ...custom } = admin.custom as Record<string, unknown>
     admin.custom = custom
@@ -45,22 +45,28 @@ function propertyField(property: ComponentProperty): Field {
   return { ...rest, name: property.name, label: property.label, admin } as unknown as Field
 }
 
-/** What the property inputs show: the copy's values, and for "visible" the master's state. */
+/**
+ * Properties whose input shows the master's value until the copy sets its own (a switch or a
+ * choice has no empty state that could mean "the component's value").
+ */
+const showsDefault = (property: ComponentProperty) => property.type === 'visible' || property.type === 'checkbox' || property.type === 'select'
+
+/** What the property inputs show: the copy's values, and for switches and choices the master's. */
 function inputData(properties: readonly ComponentProperty[], values: ComponentValues): Record<string, unknown> {
   const data: Record<string, unknown> = {}
   for (const property of properties) {
-    const value = property.type === 'visible' ? (values[property.name] ?? property.default) : fieldValue(property, values[property.name])
+    const value = showsDefault(property) ? (values[property.name] ?? property.default) : fieldValue(property, values[property.name])
     if (value !== undefined) data[property.name] = value
   }
   return data
 }
 
-/** The values a copy stores after an edit. A "visible" value equal to the master's is left out. */
+/** The values a copy stores after an edit. A switch or choice equal to the master's is left out. */
 function nextValues(properties: readonly ComponentProperty[], data: Record<string, unknown> | undefined): ComponentValues {
   const values: ComponentValues = {}
   for (const property of properties) {
     const value = storedValue(property, data?.[property.name])
-    if (value === undefined || (property.type === 'visible' && value === property.default)) continue
+    if (value === undefined || (showsDefault(property) && value === property.default)) continue
     values[property.name] = value
   }
   return values
@@ -89,13 +95,27 @@ export function ComponentValuesPanel({ block }: { block: Block }) {
   useEffect(() => void runtime.sections.load(), [runtime.sections])
   const savedId = sectionRefId(block.props?.section)
   const section = savedId === null ? undefined : saved?.find((s) => s.savedId !== undefined && String(s.savedId) === String(savedId))
+  // A section outside the loaded list (the newest 200) loads by its id; `null`: it does not exist.
+  const [lookup, setLookup] = useState<{ id: string; found: boolean } | null>(null)
+  const listed = Boolean(section)
+  useEffect(() => {
+    if (savedId === null || saved === null || listed) return
+    let current = true
+    void runtime.sections.find(savedId).then((found) => {
+      if (current) setLookup({ id: String(savedId), found: found !== null })
+    })
+    return () => {
+      current = false
+    }
+  }, [runtime.sections, savedId, saved, listed])
+  const looking = savedId !== null && saved !== null && !section && lookup?.id !== String(savedId)
   const properties = useMemo(() => (section ? componentProperties(section.blocks, runtime.config.blocks) : []), [section, runtime.config.blocks])
   const usedIn = useUsedIn(runtime, section ? savedId : null)
   // Content mode: a client fills in this copy's values; the component itself is design.
   const contentMode = useContentMode(runtime)
   const edit = useEditComponent(section && !contentMode ? savedId : null)
   if (savedId === null) return null
-  if (saved === null) return <p className="builder-editor__hint">Loading the component…</p>
+  if (saved === null || looking) return <p className="builder-editor__hint">Loading the component…</p>
   if (!section) {
     return (
       <p className="builder-comp__missing">

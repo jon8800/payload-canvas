@@ -57,14 +57,34 @@ export function unionRect(rects: readonly Rect[]): Rect | null {
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
+/** Reads an element's computed style. */
+type StyleOf = (el: Element) => CSSStyleDeclaration
+
+/**
+ * `getComputedStyle` with one result per element for one measure pass. A container is a block,
+ * an ancestor that may clip and a slot, so the pass would ask for its style up to three times.
+ * The declarations are live, so a cached one still reads the current values.
+ */
+export function styleCache(read: StyleOf = getComputedStyle): StyleOf {
+  const styles = new Map<Element, CSSStyleDeclaration>()
+  return (el) => {
+    let style = styles.get(el)
+    if (!style) {
+      style = read(el)
+      styles.set(el, style)
+    }
+    return style
+  }
+}
+
 /**
  * The element's box. An element with `display: contents` (a repeat without a wrapper, or a block
  * with the `contents` class) has no box of its own: it gets the box around its children.
  */
-function boxOf(el: Element): Rect {
+function boxOf(el: Element, styleOf: StyleOf): Rect {
   const own = toRect(el.getBoundingClientRect())
-  if (own.width > 0 || own.height > 0 || getComputedStyle(el).display !== 'contents') return own
-  return unionRect(Array.from(el.children, boxOf)) ?? own
+  if (own.width > 0 || own.height > 0 || styleOf(el).display !== 'contents') return own
+  return unionRect(Array.from(el.children, (child) => boxOf(child, styleOf))) ?? own
 }
 
 /** The area children may show in, by its edges. A missing edge does not clip. */
@@ -126,13 +146,13 @@ const layerField = (index: number) => (index < 0 ? {} : { layer: index })
  * it, so their rects shrink to the visible part (empty when hidden), and the pointer never finds
  * a hidden slide. Cached per measurement.
  */
-function createClipper(root: HTMLElement) {
+function createClipper(root: HTMLElement, styleOf: StyleOf) {
   const areas = new Map<Element, ClipArea | null>()
   const areaInside = (el: Element | null): ClipArea | null => {
     if (!el || el === root || !root.contains(el)) return null
     const cached = areas.get(el)
     if (cached !== undefined) return cached
-    const style = getComputedStyle(el)
+    const style = styleOf(el)
     const outer = escapesClip(el, style) ? null : areaInside(el.parentElement)
     let area = outer
     if (style.display !== 'contents' && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
@@ -149,16 +169,16 @@ function createClipper(root: HTMLElement) {
   }
   /** The element's box, clipped by the ancestors that clip it. */
   return (el: Element): Rect => {
-    const box = boxOf(el)
-    return escapesClip(el, getComputedStyle(el)) ? box : clipRect(box, areaInside(el.parentElement))
+    const box = boxOf(el, styleOf)
+    return escapesClip(el, styleOf(el)) ? box : clipRect(box, areaInside(el.parentElement))
   }
 }
 
 /** The direction children flow in: from flex direction or the number of grid columns. */
-export function axisOf(el: Element): Axis {
-  const style = getComputedStyle(el)
+export function axisOf(el: Element, styleOf: StyleOf = getComputedStyle): Axis {
+  const style = styleOf(el)
   // No box of its own: its children flow in the parent.
-  if (style.display === 'contents' && el.parentElement) return axisOf(el.parentElement)
+  if (style.display === 'contents' && el.parentElement) return axisOf(el.parentElement, styleOf)
   if (style.display.includes('flex')) return style.flexDirection.startsWith('row') ? 'x' : 'y'
   if (style.display.includes('grid')) {
     return style.gridTemplateColumns.split(' ').filter(Boolean).length > 1 ? 'x' : 'y'
@@ -172,7 +192,8 @@ export function axisOf(el: Element): Axis {
  * The placeholder wins, so the drop target sees `empty: true`.
  */
 export function measure(root: HTMLElement): CanvasMeasurement {
-  const visibleBox = createClipper(root)
+  const styleOf = styleCache()
+  const visibleBox = createClipper(root, styleOf)
   const { layers, layerOf } = findLayers(root)
   // An open popup's block takes its box, so its outline, name and action bar frame the box.
   const layerBox = new Map(layers.flatMap((layer) => (layer.ownerId ? [[layer.ownerId, layer.rect] as const] : [])))
@@ -189,7 +210,7 @@ export function measure(root: HTMLElement): CanvasMeasurement {
     const empty = el.dataset.slotEmpty !== undefined
     if (slots.get(key)?.empty && !empty) continue
     // An empty placeholder takes the container's axis, so the drop indicator matches the layout.
-    const axis = empty && el.parentElement ? axisOf(el.parentElement) : axisOf(el)
+    const axis = empty && el.parentElement ? axisOf(el.parentElement, styleOf) : axisOf(el, styleOf)
     slots.set(key, { ownerId, slot, rect: visibleBox(el), axis, empty, ...layerField(layerOf(el)) })
   }
 
@@ -219,7 +240,7 @@ export function measure(root: HTMLElement): CanvasMeasurement {
   return {
     blocks,
     slots: [...slots.values()],
-    rootAxis: axisOf(outlet ?? root),
+    rootAxis: axisOf(outlet ?? root, styleOf),
     ...(outlet ? { root: toRect(outlet.getBoundingClientRect()), regions, ...(parts.length > 0 ? { parts } : {}) } : {}),
     ...(layers.length > 0 ? { layers } : {}),
     viewport: { width: window.innerWidth, height: window.innerHeight },

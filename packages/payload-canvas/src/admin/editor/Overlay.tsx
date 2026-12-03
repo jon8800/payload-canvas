@@ -3,8 +3,8 @@
 import { useDraggable } from '@dnd-kit/core'
 import type { CSSProperties } from 'react'
 
-import { findBlock, findLocation } from '../../core'
-import type { DropIndicator, Rect } from '../../core/types'
+import { blockParts, findBlock, findLocation, getBlockDefinition, partClassNameOf } from '../../core'
+import type { Block, DropIndicator, Layout, Rect } from '../../core/types'
 import { DropOutlines } from './dnd/DropOutlines'
 import { smoothView } from './dnd/smooth'
 import { BlockIcon, Icon } from './icons'
@@ -21,8 +21,12 @@ import { FramePartOverlay } from './parts/FramePartOverlay'
 import { SectionVariantSwitch } from './sections/variants'
 import { shortName } from './live/presence'
 import { useContentMode } from './contentMode'
-import { toRect, useRuntime, type DragData, type DragState } from './runtime'
+import { blockRect } from './measured'
+import { toRect, useRuntime, type DragData, type DragState, type Runtime } from './runtime'
 import { useEditor } from './store'
+import { elementRects, partElements } from './styles/partElements'
+import { styleTarget } from './styles/styleTarget'
+import './overlay.scss'
 import { Tooltips } from './tooltip/Tooltips'
 import { useValue, useValueSelector } from './valueStore'
 
@@ -47,6 +51,19 @@ function box(rect: Rect): CSSProperties {
 function editedRect(iframe: HTMLIFrameElement | null): Rect | null {
   const el = iframe?.contentDocument?.querySelector('[data-builder-editing]')
   return el ? toRect(el.getBoundingClientRect()) : null
+}
+
+/**
+ * The boxes of a block's part on the canvas and the part's name, or null when the part is not on
+ * the canvas. Read from the same-origin iframe on each overlay render (scrolls and measures).
+ */
+function partOutline(runtime: Runtime, layout: Layout, block: Block, name: string): { rects: Rect[]; label: string } | null {
+  const doc = runtime.iframeRef.current?.contentDocument
+  const info = blockParts(getBlockDefinition(runtime.config.blocks, block.type)).find((p) => p.name === name)
+  if (!doc || !info) return null
+  const classes = partClassNameOf(layout, block.id, name, runtime.config.blocks)
+  const rects = elementRects(partElements(doc, block.id, name, info.slot, classes))
+  return rects.length > 0 ? { rects, label: info.label } : null
 }
 
 /** What the overlay draws of a drag. Changes only when the drop target changes, not on every pointer move. */
@@ -91,7 +108,9 @@ export function Overlay() {
   const layout = useEditor(runtime.store, (s) => s.view)
   const inline = useValue(inlineEditing(runtime))
 
-  const rectOf = (id: string | null) => (id ? measurement?.blocks.find((b) => b.id === id)?.rect : undefined)
+  // One map per measurement: a large page has hundreds of rects, and each render reads several.
+  const rectOf = (id: string | null) => blockRect(measurement, id)
+  const target = useValue(styleTarget(runtime))
   const problems = useValue(runtime.problems)
   const hovered = hoveredId && hoveredId !== selectedId && hoveredId !== inline?.id && !drag ? findBlock(layout, hoveredId) : null
   const hoverRect = rectOf(hovered?.id ?? null)
@@ -134,6 +153,8 @@ export function Overlay() {
   const taggedActors = new Set<string>()
   // The action bar sits inside the selected block's top right corner (no room above it).
   const barInside = Boolean(selected && selectedRect && !editing && !drag && !roomAbove(selectedRect) && selectedRect.width * zoom >= NARROW_BLOCK)
+  // The part the Styles panel edits ("Style target"): a dashed outline around each of its elements.
+  const part = selected && selectedRect && target?.blockId === selected.id && !drag && !smooth && !editing ? partOutline(runtime, layout, selected, target.part) : null
 
   return (
     <div className="builder-editor__overlay">
@@ -208,6 +229,16 @@ export function Overlay() {
               </span>
             )}
           </div>
+          {part?.rects.map((rect, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- the boxes of one part, in document order; replaced as a whole
+            <div key={i} className="builder-editor__part" style={box(rect)} {...componentMark(selected)}>
+              {i === 0 && (
+                <span className="builder-editor__tag builder-editor__tag--part builder-editor__tag--inside">
+                  {part.label}
+                </span>
+              )}
+            </div>
+          ))}
           {/* Stays mounted while dragging: its grip may be the active draggable. */}
           <ActionBar
             id={selected.id}

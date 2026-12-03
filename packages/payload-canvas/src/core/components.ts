@@ -17,7 +17,7 @@ export const COMPONENT_PATH = '$component'
 /** Binding key for a "visible" property: `bindings: { $visible: '$component.showButton' }` shows or hides the block. */
 export const VISIBLE_BINDING = '$visible'
 
-export type ComponentPropertyType = 'text' | 'richText' | 'image' | 'link' | 'visible' | 'other'
+export type ComponentPropertyType = 'text' | 'richText' | 'image' | 'link' | 'select' | 'checkbox' | 'visible' | 'other'
 
 export type ComponentProperty = {
   /** Key in a copy's values and in the binding (`$component.<name>`). */
@@ -87,9 +87,22 @@ export function propertyType(field: DataField | undefined): Exclude<ComponentPro
       return 'richText'
     case 'upload':
       return field.hasMany || typeof field.relationTo !== 'string' ? null : 'image'
+    // A look or a switch a copy may change, such as a tone or "show the price".
+    case 'select':
+    case 'radio':
+      return field.hasMany ? null : 'select'
+    case 'checkbox':
+      return 'checkbox'
     default:
       return null
   }
+}
+
+/** The option values of a select field, or null when it has none. */
+function optionValues(field: DataField | undefined): string[] | null {
+  const options = (field as { options?: unknown } | undefined)?.options
+  if (!Array.isArray(options)) return null
+  return options.map((o) => (isPlainObject(o) ? String(o.value) : String(o)))
 }
 
 type Definitions = ReadonlyMap<string, BlockDefinition>
@@ -260,7 +273,13 @@ export function storedValue(property: ComponentProperty, value: unknown): unknow
       return { relationTo, value: id }
     }
     case 'visible':
+    case 'checkbox':
       return typeof value === 'boolean' ? value : undefined
+    case 'select': {
+      if (typeof value !== 'string') return undefined
+      const options = optionValues(property.field)
+      return !options || options.includes(value) ? value : undefined
+    }
     case 'text':
       return toPlainText(value)
     case 'richText':

@@ -2,6 +2,7 @@ import type { StyleTokens } from '../core/types'
 
 // Server-only Tailwind compile. Owner: css agent. See docs/architecture.md section 8.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { compile } from 'tailwindcss'
@@ -212,9 +213,65 @@ async function recordInput(entryFile: string, rawEntryCss: string, plugins?: Tai
 /** The entry's CSS with the theme's variables after it. */
 const entryCssOf = async (options: CssOptions) => (await readCached(options.entry)) + (options.themeCss ?? '')
 
+/** `@import` ids that are files next to the stylesheet (`./tones.css`, `/abs/x.css`), not packages. Comments are skipped. */
+export function localImportIds(css: string): string[] {
+  const ids: string[] = []
+  const pattern = /@import\s+(?:url\(\s*)?(['"])([^'"]+)\1/g
+  for (const match of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(pattern)) {
+    const id = match[2]!
+    if (id.startsWith('.') || id.startsWith('/')) ids.push(id)
+  }
+  return ids
+}
+
+/**
+ * The local stylesheets the entry imports, also through other local stylesheets, with their
+ * content. A file that cannot be read is left out (the compile reports it). In import order.
+ */
+async function localStylesheets(entryFile: string, entryCss: string): Promise<Array<[file: string, content: string]>> {
+  const out: Array<[string, string]> = []
+  const seen = new Set([path.resolve(entryFile)])
+  const walk = async (file: string, css: string) => {
+    for (const id of localImportIds(css)) {
+      const target = withCss(path.resolve(path.dirname(file), id))
+      if (seen.has(target)) continue
+      seen.add(target)
+      let content: string
+      try {
+        content = await readCached(target)
+      } catch {
+        continue
+      }
+      out.push([target, content])
+      await walk(target, content)
+    }
+  }
+  await walk(entryFile, entryCss)
+  return out
+}
+
+/**
+ * A key that changes when the entry, a local stylesheet it imports (`@import "./tones.css"`) or the
+ * theme CSS changes.
+ */
+async function sourceKey(options: CssOptions, entryCss: string): Promise<string> {
+  const imports = await localStylesheets(options.entry, entryCss)
+  return hash(options.entry, entryCss, ...imports.flatMap(([file, content]) => [file, content]))
+}
+
+/**
+ * The entry's CSS and every local stylesheet it imports, joined, for a hash that must change when
+ * any of them changes (the save hook's CSS hash). Only the entry when it imports no local files.
+ */
+export async function cssSourceText(entry: string): Promise<string> {
+  const entryCss = await readCached(entry)
+  const imports = await localStylesheets(entry, entryCss)
+  return [entryCss, ...imports.flatMap(([file, content]) => [`\0${path.basename(file)}\0`, content])].join('')
+}
+
 async function getInput(options: CssOptions): Promise<CanvasCssData> {
   const entryCss = await entryCssOf(options)
-  const key = hash(options.entry, entryCss)
+  const key = await sourceKey(options, entryCss)
   const cached = inputCache.get(key)
   if (cached) return cached
   const pending = recordInput(options.entry, entryCss, options.plugins)
@@ -275,8 +332,8 @@ export async function compileClasses(classes: string[], options: CssOptions, fil
   if (candidates.length === 0) return ''
 
   const input = await getInput(options)
-  const pluginIds = Object.keys(options.plugins ?? {}).toSorted().join(',')
-  const key = hash(options.entry, input.entry, pluginIds, candidates.join(' '))
+  // The input key covers the entry, every stylesheet it imports and the plugin ids.
+  const key = hash(options.entry, await cssInputKey(options), candidates.join(' '))
   const cached = cssCache.get(key)
   if (cached !== undefined) return cached
 
@@ -304,17 +361,41 @@ export function clearCssCache() {
 /** Escapes glob characters that are common in Next route folders: `(group)`, `[slug]`, `{a,b}`. */
 const escapeGlob = (value: string) => value.replace(/[()[\]{}]/g, '\\$&')
 
+/** Globs (`./…`, relative to `root`) of the local stylesheets the entry imports. None when it cannot be read. */
+function localImportGlobs(entry: string, root: string): string[] {
+  const out: string[] = []
+  const entryFile = path.resolve(root, entry)
+  const seen = new Set<string>()
+  const walk = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    let css: string
+    try {
+      css = readFileSync(file, 'utf8')
+    } catch {
+      return
+    }
+    if (file !== entryFile) out.push(escapeGlob(`./${path.relative(root, file).replaceAll('\\', '/')}`))
+    for (const id of localImportIds(css)) walk(withCss(path.resolve(path.dirname(file), id)))
+  }
+  walk(entryFile)
+  return out
+}
+
 /**
  * Globs for next.config `outputFileTracingIncludes['/*']`, so the compile works in standalone
  * output. The compile reads these files with fs at runtime, so Next's tracer cannot see them.
- * Covers the entry file, the CSS packages the starter imports (tailwindcss, tw-animate-css,
- * shadcn) and this package's own CSS (`payload-canvas/forms/widths.css`). Plugins are not listed:
- * they come from the plugins map, so Next bundles them.
+ * Covers the entry file, the local stylesheets it imports (`@import "./tones.css"`, read from disk
+ * now, relative to `root`: default the folder the app starts in), the CSS packages the starter
+ * imports (tailwindcss, tw-animate-css, shadcn) and this package's own CSS
+ * (`payload-canvas/forms/widths.css`). Plugins are not listed: they come from the plugins map, so
+ * Next bundles them.
  */
-export function tracingIncludes(entryRelativeToApp: string): string[] {
+export function tracingIncludes(entryRelativeToApp: string, root: string = process.cwd()): string[] {
   const entry = entryRelativeToApp.replaceAll('\\', '/').replace(/^(\.\/)?/, './')
   return [
     escapeGlob(entry),
+    ...localImportGlobs(entry, root),
     './node_modules/tailwindcss/package.json',
     './node_modules/tailwindcss/*.css',
     './node_modules/tw-animate-css/package.json',
@@ -336,7 +417,7 @@ const tokensCache = new Lru<Promise<StyleTokens>>(8)
 export async function getStyleTokens(options: CssOptions): Promise<StyleTokens> {
   const entryCss = await entryCssOf(options)
   const pluginIds = Object.keys(options.plugins ?? {}).toSorted().join(',')
-  const key = hash('tokens', options.entry, entryCss, pluginIds)
+  const key = hash('tokens', await sourceKey(options, entryCss), pluginIds)
   const cached = tokensCache.get(key)
   if (cached) return cached
   const pending = getInput(options).then(async (input) => (await buildStyleTokens(input, options.plugins)).tokens)

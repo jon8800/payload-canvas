@@ -4,9 +4,11 @@
 
 import { useState, type ReactNode } from 'react'
 
-import type { StyleGroup } from '../../../core'
+import { getBlockDefinition, type StyleGroup } from '../../../core'
+import { useRuntime } from '../runtime'
 import { BoxModel, MiniField, MiniRow } from './BoxModel'
 import { useStyles } from './context'
+import { mainGroup } from './mainGroup'
 import { AutoControl, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
 import type { Suggestion } from './popover'
 import * as I from './icons'
@@ -18,21 +20,13 @@ import { propertiesIn, propertyDef } from './model'
 // user's own open and close choices last while the block stays selected.
 // ---------------------------------------------------------------------------
 
-const TEXT_TYPES = new Set(['heading', 'text', 'richText', 'quote', 'button', 'list', 'listItem', 'link', 'field'])
-const CONTAINER_TYPES = new Set(['stack', 'grid', 'collectionList', 'repeat'])
-
-function mainGroup(blockType: string): StyleGroup | null {
-  if (TEXT_TYPES.has(blockType)) return 'typography'
-  if (CONTAINER_TYPES.has(blockType)) return 'layout'
-  if (blockType === 'image' || blockType === 'video') return 'size'
-  return null
-}
-
 function Section({ group, title, children }: { group: StyleGroup; title: string; children: ReactNode }) {
   const { read, blockType } = useStyles()
+  const { config } = useRuntime()
   const props = propertiesIn(group)
   const hasValue = useAnyValue(props.map((d) => d.id))
-  const [open, setOpen] = useState(() => hasValue || mainGroup(blockType) === group)
+  // Every block with slots is a container: its Layout section starts open.
+  const [open, setOpen] = useState(() => hasValue || mainGroup(blockType, getBlockDefinition(config.blocks, blockType)) === group)
   if (props.length === 0) return null
   const hasSet = props.some((d) => read.get(d.id)?.source === 'set')
   return (

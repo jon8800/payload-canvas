@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 
 // Canvas-only stand-ins for empty blocks, so they have a size and can be selected.
 // Inline styles only: the site's CSS never sees them, and the site renders nothing instead.
+// Colours mix `currentColor`, so they read on a light and on a dark ground.
 
 const MUTED: CSSProperties = { opacity: 0.4 }
 
@@ -11,10 +12,10 @@ const BOX: CSSProperties = {
   justifyContent: 'center',
   minHeight: 96,
   minWidth: 96,
-  border: '1px dashed rgb(128 128 128 / 0.6)',
+  border: '1px dashed color-mix(in srgb, currentColor 35%, transparent)',
   borderRadius: 4,
-  background: 'rgb(128 128 128 / 0.12)',
-  color: 'rgb(128 128 128)',
+  background: 'color-mix(in srgb, currentColor 6%, transparent)',
+  color: 'color-mix(in srgb, currentColor 70%, transparent)',
   font: '12px/1.4 system-ui, sans-serif',
 }
 

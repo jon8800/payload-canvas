@@ -203,7 +203,7 @@ export async function loadLayoutData(
     const result = await payload.find({
       // The collection slug is dynamic, so it cannot match the generated slug union.
       collection: collection as never,
-      where: { id: { in: ids } },
+      where: publishedOnly(payload, collection, draft, { id: { in: ids } }),
       depth: 0,
       draft,
       limit: ids.length,
@@ -245,6 +245,18 @@ export async function loadLayoutData(
   const loaded = await resolveLayoutData(withRelations(withItems, relations), blocks, fetchDocs)
   // A Form block that shows a saved form renders that form's fields as its own blocks.
   return withSavedFormFields(loaded)
+}
+
+/**
+ * `where`, limited to published documents when the render is not a draft and the collection has
+ * drafts. A document that was never published (`_status: 'draft'`) is in the collection's own
+ * table too, so without this a page could link to it or show its picture. Such a prop stays an
+ * id: a link to it has no `href`.
+ */
+export function publishedOnly(payload: Pick<Payload, 'collections'>, collection: string, draft: boolean, where: Where): Where {
+  if (draft) return where
+  const config = (payload.collections as Record<string, { config: { versions?: { drafts?: unknown } } } | undefined> | undefined)?.[collection]?.config
+  return config?.versions?.drafts ? { and: [where, { _status: { equals: 'published' } }] } : where
 }
 
 /**

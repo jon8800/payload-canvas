@@ -5,7 +5,7 @@
 import type { Block } from '../../core'
 import type { ReactNode } from 'react'
 
-import type { CanvasScope, CanvasServer, CanvasServerResponse } from '../render/canvasServerTypes'
+import { SERVER_BLOCKS_PER_REQUEST, type CanvasScope, type CanvasServer, type CanvasServerResponse } from '../render/canvasServerTypes'
 import type { PageData } from '../render/types'
 
 /** Marks a server block's root element. Inline editing leaves the server's output alone. */
@@ -130,10 +130,13 @@ export function createServerBlocks(server: CanvasServer, options: ServerBlocksOp
       if (!wanted.has(key) && entries.get(key)?.status === 'pending') entries.delete(key)
     }
     queue.clear()
-    const items = keys.flatMap((key) => {
+    const all = keys.flatMap((key) => {
       const block = wanted.get(key)?.block
       return block ? [{ key, block }] : []
     })
+    // The server takes so many blocks per request: the rest go in the next one, at once.
+    const items = all.slice(0, SERVER_BLOCKS_PER_REQUEST)
+    for (const { key } of all.slice(SERVER_BLOCKS_PER_REQUEST)) queue.add(key)
     if (items.length === 0) {
       checkIdle()
       return
@@ -153,7 +156,11 @@ export function createServerBlocks(server: CanvasServer, options: ServerBlocksOp
       options.onError?.(`Server blocks: ${error}`)
       for (const { key } of items) set(key, { status: 'error', error })
     }
-    if (queue.size > 0) schedule()
+    if (queue.size > 0) {
+      // Blocks held back by the per-request cap go out without the debounce.
+      if (all.length > items.length) void flush()
+      else schedule()
+    }
     checkIdle()
   }
 

@@ -208,6 +208,12 @@ export type BlockDefinition = {
   /** Adds `className` and the style controls. Default true. */
   styles?: boolean
   /**
+   * The inspector tab the block opens on when it is selected, until the user picks another tab
+   * for this block type. Default: Content for a block with fields and no default classes (on the
+   * block or its parts), else the tab the user picked last (Styles at first).
+   */
+  defaultTab?: 'content' | 'styles'
+  /**
    * The block renders no link, button or other control of its own, so it may sit inside a link
    * (an icon, a badge, a rating). Slots with `allowInline` accept it. Default false.
    */

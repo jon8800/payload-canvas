@@ -4,7 +4,9 @@ import { CheckboxInput, TextInput } from '@payloadcms/ui'
 import { useDeferredValue, useEffect, useState, type ChangeEvent } from 'react'
 
 import { blockParts, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf } from '../../core'
-import type { Block, BlockDefinition, Operation } from '../../core/types'
+import type { Block, Operation } from '../../core/types'
+import { BLOCK_TABS, parseTabPicks, preferredTab, tabFor, type BlockTab, type TabPicks } from './inspectorTab'
+import { styleTarget } from './styles/styleTarget'
 import { BlockIcon, Icon } from './icons'
 import { Tabs } from './ui/Tabs'
 import { useContentMode } from './contentMode'
@@ -109,10 +111,8 @@ function EmptyState() {
   )
 }
 
-type BlockTab = 'content' | 'styles' | 'motion' | 'advanced'
-
 const TAB_STORAGE_KEY = 'payload-builder:inspector-tab'
-const BLOCK_TABS: readonly BlockTab[] = ['content', 'styles', 'motion', 'advanced']
+const TAB_PICKS_STORAGE_KEY = 'payload-builder:inspector-tab-by-type'
 
 /** The tab the user last chose, kept in this browser. Styles first, as in Webflow. */
 function readTabChoice(): BlockTab {
@@ -124,23 +124,22 @@ function readTabChoice(): BlockTab {
   }
 }
 
-function saveTabChoice(tab: BlockTab) {
+/** The tabs the user chose per block type, kept in this browser. */
+function readTabPicks(): TabPicks {
   try {
-    localStorage.setItem(TAB_STORAGE_KEY, tab)
+    return parseTabPicks(localStorage.getItem(TAB_PICKS_STORAGE_KEY))
   } catch {
-    // Storage blocked: the choice lasts until the editor closes.
+    return {}
   }
 }
 
-/** The tab a block opens on: the chosen tab, unless the block has nothing to show there. */
-function tabFor(chosen: BlockTab, def: BlockDefinition | undefined, justAdded: boolean, allTabs: boolean): BlockTab {
-  const hasFields = (def?.fields.length ?? 0) > 0
-  if (!allTabs && chosen !== 'content' && chosen !== 'styles') return 'content'
-  // A block that was just added opens on its content, so typing starts at once.
-  if (justAdded && hasFields) return 'content'
-  if (chosen !== 'content' && def?.styles === false) return 'content'
-  if (chosen === 'content' && !hasFields && def?.styles !== false) return 'styles'
-  return chosen
+function saveTabChoice(tab: BlockTab, picks: TabPicks) {
+  try {
+    localStorage.setItem(TAB_STORAGE_KEY, tab)
+    localStorage.setItem(TAB_PICKS_STORAGE_KEY, JSON.stringify(picks))
+  } catch {
+    // Storage blocked: the choice lasts until the editor closes.
+  }
 }
 
 function BlockPane() {
@@ -152,8 +151,10 @@ function BlockPane() {
   const shownId = useDeferredValue(selectedId)
   // The block in the editor's locale: the inspector shows and edits that locale's values.
   const block = useEditor(runtime.store, (s) => (shownId ? findBlock(s.view, shownId) : null))
-  // The user's tab stays chosen across blocks and visits, like Webflow's Style panel.
+  // The user's tab stays chosen across visits: per block type, and the last pick for the rest
+  // (like Webflow's Style panel). A block type's `defaultTab` comes before the last pick.
   const [chosen, setChosen] = useState<BlockTab>(() => (typeof window === 'undefined' ? 'styles' : readTabChoice()))
+  const [picks, setPicks] = useState<TabPicks>(() => (typeof window === 'undefined' ? {} : readTabPicks()))
   const focusRequest = useValue(runtime.focusRequest)
   // A selected page region shows its own pane.
   const region = useOptionalValue(runtime.regions?.selected ?? null)
@@ -168,11 +169,16 @@ function BlockPane() {
   const contentMode = useContentMode(runtime)
   // A Payload blocks field keeps only the classes of blocks with class keys: Content and Styles.
   const styled = block !== null && storesClasses(runtime, block.type)
-  const tab = styled && !contentMode ? tabFor(chosen, def, block !== null && block.id === addedId, storesBuilderData(runtime)) : 'content'
+  const tab =
+    block && styled && !contentMode
+      ? tabFor(preferredTab(def, block.type, picks, chosen), def, block.id === addedId, storesBuilderData(runtime))
+      : 'content'
   const setTab = (next: BlockTab) => {
     setAddedId(null)
     setChosen(next)
-    saveTabChoice(next)
+    const nextPicks = block ? { ...picks, [block.type]: next } : picks
+    setPicks(nextPicks)
+    saveTabChoice(next, nextPicks)
   }
 
   // A block that was just added: focus its first content field.
@@ -330,6 +336,12 @@ function StyleFields({ block }: { block: Block }) {
   const [target, setTarget] = useState<string | null>(null)
   const part = target && parts.some(({ name }) => name === target) ? target : null
   const blockStyles = def?.styles !== false
+  // The canvas outlines the part the controls edit, while this panel shows.
+  useEffect(() => {
+    const store = styleTarget(runtime)
+    store.set(part ? { blockId: block.id, part } : null)
+    return () => store.set(null)
+  }, [runtime, block.id, part])
 
   return (
     <div className="builder-editor__fields">

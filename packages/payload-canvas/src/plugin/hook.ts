@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import {
   APIError,
   getLatestCollectionVersion,
@@ -24,7 +23,7 @@ import { hasLocaleValues, knownLocale, mergeLocaleView, resolveLayoutLocale, typ
 import { isPlainObject, normalizeLayout } from '../core/tree'
 import { EMPTY_LAYOUT, type BindingField, type BlockDefinition, type Layout, type LocaleSettings } from '../core/types'
 import { isBlockingError, isLayoutWarning, validateLayout, type LayoutError } from '../core/validate'
-import { compileClasses, type CssOptions } from '../css'
+import { compileClasses, cssSourceText, type CssOptions } from '../css'
 import { withoutClassNames } from '../classes/shared'
 import { classNamesFor } from '../classes/sheet'
 import { withThemeVariables } from '../theme/server'
@@ -261,7 +260,8 @@ async function hashInput(classes: string[], entry: string, themeCss = ''): Promi
   hash.update(classes.join(' '))
   hash.update('\0')
   try {
-    hash.update(await readFile(entry))
+    // The entry and the local stylesheets it imports (`@import "./tones.css"`).
+    hash.update(await cssSourceText(entry))
   } catch {
     // The compile reports a missing entry file. The hash stays usable.
   }

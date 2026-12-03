@@ -4,6 +4,32 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.17] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.17`.
+
+### Added
+
+- **Collection lists take a tag: `div`, `ul`, `ol` or `none`.** `as: "none"` renders the items as direct children of the parent block (the cells of a grid, the slides of a carousel), as the repeat block already could. `ul` and `ol` are new on both blocks. On the canvas a `none` list is a `display: contents` element marked `data-builder-contents`. New helpers for container blocks that count or measure their children: `listChildren(element)` and `LIST_CHILDREN_SELECTOR` (the children, with the canvas boxes looked through) and `countSlotItems(blocks)` (a `none` list counts as its items), from `payload-canvas/blocks/client` and `payload-canvas/react`. The built-in carousel uses them. See the README, "The tag around the items".
+- **Components take select and checkbox properties.** A select (or radio) field with one value and a checkbox can become a property of a saved section. A copy shows the component's value until it picks its own. The property inputs keep the field's help text.
+- **`ClassesStyle` works with Cache Components.** It reads the database inside its own `<Suspense>` boundary and takes `payload` as a promise, like `ThemeStyle`. The classes have a cache tag (`classes: { cacheTag }`, default `builder-classes`), cleared with `revalidateTag` when the published stylesheet changes. New exports from `payload-canvas/react/server`: `ClassesTags`, `classesCacheTag`, `DEFAULT_CLASSES_CACHE_TAG`, and `ThemeTags`.
+- **The canvas asks for the page frame again when its tab becomes visible**, so a header or footer part saved in another tab shows.
+- **The inspector opens on the right tab for blocks whose look comes from their props.** New `BlockDefinition.defaultTab` (`'content'` or `'styles'`). Without it, a block with fields and no default classes opens on Content (among the built-in blocks: image, list item, field and tab). A tab picked by hand is kept per block type. Every block with slots counts as a container in the Styles panel. When the Style target is a part, the canvas outlines that part.
+- **Layers has a search field and "Collapse to top sections".** With one page wrapper block at the root, its children count as the sections. Large pages: the canvas sends one pointer move per animation frame, the editor looks up block rects in a map, and the broken-binding check skips pages without templates or lists. On a 245-block service page, one pointer move went from 75–135 µs to 47–85 µs, and the binding check on a page with 72 bound blocks from 535–719 µs to 93–136 µs.
+
+### Fixed
+
+- **`admin.condition` on the fields of `defineBlock` blocks works in the inspector.** The plugin sent the block definitions to the editor as JSON, which drops functions, so such fields always showed. Now a condition that tests one sibling field becomes a JSON rule, as for existing Payload blocks. The server lists, at startup, each block field whose condition it cannot read.
+- **A change in a stylesheet that the CSS entry imports reaches the CSS.** The compile caches, the style tokens and the saved page's CSS hash read only the entry file. A change in `tones.css` (imported by `globals.css`) kept the old CSS until a restart or a change in the entry. `tracingIncludes(entry)` now also lists the local stylesheets the entry imports.
+- **On the site, props load only published documents of collections with drafts.** A link to a page that was never published got the draft's address; now it has no `href`. Draft mode and the canvas still load drafts.
+- **The canvas shows a page's header and footer parts with their own breakpoints.** The parts' stylesheet and the page's stylesheet each held some of the same classes, so a page's `hidden` came after a header's `md:flex`. Now the canvas compiles the parts' classes with the page's into one sheet and switches the parts' own sheet off.
+- **A page with `frame: true` waits for its frame on the canvas**, as pages with regions do. It no longer shows bare and then jumps when the header arrives.
+- **Outlines follow blocks inside live saved sections and lists without a wrapper.** The canvas watched the size of their `display: contents` element, which never reports one. It now watches their children.
+- **`compilePageCss` reads saved sections once.** Given the layouts `loadLayoutData` returned, it keeps the sections in them (`attachSections(…, { keepLoaded: true })`) instead of loading them again.
+- **More than 100 server-rendered blocks all render on the canvas.** The server takes 100 blocks per request; the canvas now sends the rest in the next requests. Before, they showed "No answer from the server".
+- **Empty slots and loading boxes read on dark grounds.** They used black at low opacity. They now mix the text colour around them (`currentColor`).
+- **A copy of an older saved section finds its section.** The editor loads the newest 200 saved sections. A copy of an older one said "This component was deleted"; it now loads its section by id. **Detach section** does the same.
+
 ## [0.6.16] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.16`.

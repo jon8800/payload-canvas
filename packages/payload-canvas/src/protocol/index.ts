@@ -8,6 +8,13 @@ export * from './motion'
 
 export const CHANNEL = 'payload-builder' as const
 
+/**
+ * Marks a block's part element on the canvas with the part's name (`BlockDefinition.parts` or a
+ * styled slot), so the editor can outline the part the Styles panel edits. The renderer puts it
+ * in `partAttributes[name]` in the editor only; components that spread those attributes carry it.
+ */
+export const STYLE_PART_ATTRIBUTE = 'data-builder-style-part'
+
 /** What the iframe needs besides the layout. Sent by the admin before the first layout. */
 export type CanvasInit = {
   blocks: BlockDefinition[]

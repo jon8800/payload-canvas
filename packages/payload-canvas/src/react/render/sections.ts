@@ -26,15 +26,19 @@ function sectionsCollectionOf(blocks: readonly BlockDefinition[]): string | null
   return typeof relationTo === 'string' ? relationTo : null
 }
 
-/** The ids of the saved sections that `sectionRef` blocks point at. Skips filled runtime slots. */
-function collectIds(blocks: readonly Block[], ids: Map<string, string | number>): void {
+/** True when an earlier `attachSections` filled the block (or marked its section missing). */
+const isLoaded = (block: Block): boolean => SECTION_REF_SLOT in (block.slots ?? {}) || block.props?.[SECTION_REF_MISSING] === true
+
+/** The ids of the saved sections that `sectionRef` blocks point at. With `keepLoaded`, skips filled runtime slots. */
+function collectIds(blocks: readonly Block[], ids: Map<string, string | number>, keepLoaded = false): void {
   for (const block of blocks) {
     if (block.type === SECTION_REF_BLOCK) {
+      if (keepLoaded && isLoaded(block)) continue
       const id = sectionRefId(block.props?.section)
       if (id !== null && !ids.has(String(id))) ids.set(String(id), id)
       continue
     }
-    for (const list of Object.values(block.slots ?? {})) collectIds(list, ids)
+    for (const list of Object.values(block.slots ?? {})) collectIds(list, ids, keepLoaded)
   }
 }
 
@@ -49,19 +53,24 @@ const missing = (block: Block): Block => ({ ...block, props: { ...block.props, [
  *
  * `collection` is the saved sections collection. Default: the one the sectionRef definition in
  * `blocks` points at (the plugin adds that definition; a site's own list usually has none).
+ *
+ * `keepLoaded`: a `sectionRef` that an earlier call filled (the output of `loadLayoutData`) keeps
+ * its blocks, and its section is not loaded again. Off by default: the canvas loads every section
+ * again, so a changed section shows.
  */
 export async function attachSections(
   layout: Layout,
   blocks: readonly BlockDefinition[],
   fetchDocs: FetchDocs,
   collection: string | null = sectionsCollectionOf(blocks),
+  { keepLoaded = false }: { keepLoaded?: boolean } = {},
 ): Promise<Layout> {
   if (!collection) return layout
   const docs = new Map<string, Record<string, unknown>>()
 
   const fill = async (list: Block[], chain: readonly string[]): Promise<Block[]> => {
     const ids = new Map<string, string | number>()
-    collectIds(list, ids)
+    collectIds(list, ids, keepLoaded)
     const wanted = [...ids].filter(([key]) => !docs.has(key)).map(([, id]) => id)
     if (wanted.length > 0) {
       const found = await fetchDocs(collection, wanted)
@@ -70,6 +79,7 @@ export async function attachSections(
     return Promise.all(
       list.map(async (block): Promise<Block> => {
         if (block.type === SECTION_REF_BLOCK) {
+          if (keepLoaded && isLoaded(block)) return block
           const id = sectionRefId(block.props?.section)
           if (id === null) return block
           const key = String(id)
@@ -87,7 +97,7 @@ export async function attachSections(
   }
 
   const ids = new Map<string, string | number>()
-  collectIds(layout.blocks, ids)
+  collectIds(layout.blocks, ids, keepLoaded)
   if (ids.size === 0) return layout
   return { ...layout, blocks: await fill(layout.blocks, []) }
 }

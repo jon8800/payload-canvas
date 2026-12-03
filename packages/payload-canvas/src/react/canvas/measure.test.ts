@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { describe, it, test } from 'node:test'
 
 import type { CanvasMeasurement } from '../../core'
-import { clipRect, sameMeasurement, unionRect } from './measure'
+import { clipRect, sameMeasurement, styleCache, unionRect } from './measure'
 
 const rect = (y: number) => ({ x: 0, y, width: 100, height: 20 })
 const measurement = (scrollY = 0, y = 10): CanvasMeasurement => ({
@@ -52,4 +52,21 @@ test('a popup that opens, moves or holds other blocks changes the measurement', 
   const inLayer = open(10)
   inLayer.blocks[0] = { ...inLayer.blocks[0]!, layer: 0 }
   assert.equal(sameMeasurement(open(10), inLayer), false)
+})
+
+describe('styleCache', () => {
+  it('reads each element once per pass', () => {
+    const reads: object[] = []
+    const styleOf = styleCache((el) => {
+      reads.push(el)
+      return { display: 'block' } as CSSStyleDeclaration
+    })
+    const a = {} as Element
+    const b = {} as Element
+    styleOf(a)
+    styleOf(a)
+    styleOf(b)
+    assert.equal(styleOf(a), styleOf(a))
+    assert.deepEqual(reads, [a, b])
+  })
 })

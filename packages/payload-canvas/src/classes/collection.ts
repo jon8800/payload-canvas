@@ -1,7 +1,7 @@
 // The classes collection: one document per editable class, with drafts and versions. Server-only
 // (the revalidation imports next/cache).
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { clearAgainAfterResponse } from '../core/clearAgain'
 import {
   APIError,
@@ -16,7 +16,7 @@ import {
 } from 'payload'
 
 import { isTailwindUtility } from '../css'
-import { classesConfigOf, type ClassesOptions } from './config'
+import { classesConfigOf, DEFAULT_CLASSES_CACHE_TAG, type ClassesOptions } from './config'
 import { storeClassesSheet } from './sheet'
 import { classNameProblem, cssProblem, FORCE_DELETE_CLASS_CONTEXT, normalizeStyles, plural, withPreviousName } from './shared'
 import { classUsage } from './usage'
@@ -79,12 +79,20 @@ const beforeChange: CollectionBeforeChangeHook = async ({ data, operation, origi
   return data
 }
 
-/** Clears Next's page cache: the stylesheet's hashed URL is in every page's `<head>`. */
+/**
+ * Clears Next's page cache (the stylesheet's hashed URL is in every page's `<head>`) and the
+ * classes' cache tag (a `'use cache'` component that renders `ClassesStyle`).
+ */
 function revalidate(req: PayloadRequest) {
   if (req.context?.disableRevalidate) return
+  const tag = classesConfigOf(req.payload)?.cacheTag ?? DEFAULT_CLASSES_CACHE_TAG
   try {
-    revalidatePath('/', 'layout')
-    clearAgainAfterResponse(() => revalidatePath('/', 'layout'))
+    const clear = () => {
+      revalidateTag(tag, { expire: 0 })
+      revalidatePath('/', 'layout')
+    }
+    clear()
+    clearAgainAfterResponse(clear)
   } catch (error) {
     req.payload.logger.debug(`[websiteBuilder] Classes revalidation skipped: ${error instanceof Error ? error.message : String(error)}`)
   }

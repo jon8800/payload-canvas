@@ -40,6 +40,7 @@ export {
 export * from './styles'
 export * from './motion'
 export * from './bindings'
+export { countSlotItems, isUnwrappedList } from './slotItems'
 export * from './visibility'
 export * from './components'
 export { TEXT_LIST_BLOCK, TEXT_LIST_ITEM_BLOCK, TEXT_LIST_SLOT, joinListItem, splitListItem, type ListItemEdit } from './textList'

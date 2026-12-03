@@ -27,7 +27,7 @@ const THUMBNAIL_CSS = `
 html { overflow: hidden; scrollbar-width: none; }
 [data-builder-thumbnail] { display: flow-root; }
 [data-builder-hidden] { display: none !important; }
-[data-slot-empty] { border: 1px dashed rgb(128 128 128 / 0.35); border-radius: 4px; }
+[data-slot-empty] { border: 1px dashed color-mix(in srgb, currentColor 25%, transparent); border-radius: 4px; }
 `
 
 /** Time for late layout (fonts, images with a size) before the picture. */

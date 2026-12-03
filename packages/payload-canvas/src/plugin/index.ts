@@ -92,7 +92,7 @@ import {
 import { templateEndpoint } from './templateEndpoint'
 import { CLASSES_CONFIG_KEY, resolveClasses, type ClassesOptions } from '../classes'
 import { resolveComments, type CommentsOptions } from '../comments'
-import { withBuilderConditions } from '../core/conditions'
+import { blocksWithBuilderConditions, withBuilderConditions } from '../core/conditions'
 import { resolveForms, type FormsOptions } from './forms'
 import { formClaimEndpoint, formLiveCheck, formSourceField, formSyncAfterCreate, pageFormSync, sectionFormSync, type SourceField } from './formsSync'
 import { FORM_BLOCK, FORM_SLOT, withPageForms } from '../forms/pageForms'
@@ -581,7 +581,11 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
       const own = [field, cssFieldName(field), richTextFieldName(field), DOCUMENT_TEMPLATE_FIELD, ...(references ? [references.field] : [])]
       regionsOf[slug] = resolveRegions(slug, source?.fields ?? [], o.regions, { fields: new Set(own), legacy: new Set(o.legacyFields ?? []) })
     }
-    const clientBlocks = toJsonSafe(blocks)
+    // Simple `admin.condition` functions of block fields become JSON rules, so the inspector shows
+    // and hides those fields (the functions do not survive toJsonSafe). Others are listed at startup.
+    const unsupportedConditions = new Set<string>()
+    const noteCondition = (block: string, field: string) => unsupportedConditions.add(`${block}.${field}`)
+    const clientBlocks = toJsonSafe(blocksWithBuilderConditions(blocks, noteCondition))
     // Relationship targets of every collection, so the canvas resolves `<path>.$url` bindings.
     const relations = bindingRelations(collections)
     // Editable classes: a collection, a hidden global with the compiled stylesheet, endpoints.
@@ -691,7 +695,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           // Its blocks have no style controls there: a Payload block stores no classes or animations,
           // also when the definition turns styles on for the builder's JSON layouts. Blocks with
           // class keys (form fields) keep their classes.
-          blocks: storage ? toJsonSafe(storage.blocks.map(withoutStyles)) : clientBlocks,
+          blocks: storage ? toJsonSafe(blocksWithBuilderConditions(storage.blocks.map(withoutStyles))) : clientBlocks,
           canvasPath,
           cssEndpoint: `${apiRoute}${CANVAS_CSS_PATH}`,
           tokensEndpoint: `${apiRoute}${STYLE_TOKENS_PATH}`,
@@ -881,6 +885,11 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           },
           () => {},
         )
+        if (unsupportedConditions.size > 0) {
+          payload.logger.warn(
+            `[websiteBuilder] These block fields have an admin.condition the builder cannot read, so the inspector always shows them: ${[...unsupportedConditions].join(', ')}. Add admin.custom.builderCondition to each (see "Custom blocks" in the README).`,
+          )
+        }
         // Save unsaved live edits when the server stops.
         installShutdownFlush(live.sessions)
         for (const [slug, field] of Object.entries(fieldNames)) {

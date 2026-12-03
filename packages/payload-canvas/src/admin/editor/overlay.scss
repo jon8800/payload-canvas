@@ -1,0 +1,23 @@
+// The overlay's outline of the part the Styles panel edits ("Style target"). The selection
+// outline is solid; the part is dashed with a light fill, so the two never read as one.
+
+@layer payload-default {
+  .builder-editor__part {
+    position: absolute;
+    box-sizing: border-box;
+    outline: calc(var(--be-px) * 1.5) dashed var(--be-accent);
+    outline-offset: calc(var(--be-px) * -1.5);
+    background: color-mix(in srgb, var(--be-accent) 8%, transparent);
+  }
+
+  // A component's part takes the component color, like its selection.
+  .builder-editor__part[data-component] {
+    --be-accent: var(--be-component);
+  }
+
+  // The part's name, inside its top left corner (the block's own tag sits above the block).
+  .builder-editor__tag--part {
+    background: color-mix(in srgb, var(--be-accent) 82%, #000);
+    font-weight: var(--be-weight-medium);
+  }
+}

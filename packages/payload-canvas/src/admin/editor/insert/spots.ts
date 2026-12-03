@@ -7,6 +7,7 @@ import { reachableAt } from '../../../core/layers'
 import { getBlockDefinition, placementError, slotNames } from '../../../core/blocks'
 import { DEFAULT_SLOT, indexLayout, type IndexedBlock } from '../../../core/tree'
 import type { Axis, BlockDefinition, CanvasMeasurement, Layout, Point, Position, Rect } from '../../../core/types'
+import { blockRects, slotRect as slotRectOf } from '../measured'
 
 export type InsertSpot = {
   parentId: string | null
@@ -49,6 +50,11 @@ export type InsertSpotOptions = {
   selected?: { id: string; tolerance: number }
   /** Size of the "+" button in iframe pixels (its screen size divided by the zoom). Default INSERT_BUTTON. */
   button?: number
+  /**
+   * The block under the pointer, when the caller already ran `deepestBlockAt` for this point and
+   * measurement. Saves a second hit test per pointer move.
+   */
+  hit?: string | null
 }
 
 const along = (rect: Rect, axis: Axis) => (axis === 'x' ? rect.width : rect.height)
@@ -146,8 +152,9 @@ export function insertSpotAt(
   // one further away (the parent's edge).
   let onSelectedEdge = false
   const index = indexOf(layout)
-  const rects = new Map(measurement.blocks.map((b) => [b.id, b.rect]))
-  const slotRect = (ownerId: string, slot: string) => measurement.slots.find((s) => s.ownerId === ownerId && s.slot === slot)
+  // Maps built once per measurement, not on every pointer move.
+  const rects = blockRects(measurement)
+  const slotRect = (ownerId: string, slot: string) => slotRectOf(measurement, ownerId, slot)
   const axisOf = (ownerId: string | null, slot: string): Axis =>
     ownerId === null ? measurement.rootAxis : (slotRect(ownerId, slot)?.axis ?? 'y')
   const listOf = (ownerId: string | null, slot: string) =>
@@ -225,7 +232,7 @@ export function insertSpotAt(
     return { parentId: null, slot: DEFAULT_SLOT, index: 0, kind: 'empty', axis: measurement.rootAxis, at: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }, rect }
   }
 
-  const hitId = deepestBlockAt(layout, measurement, p)
+  const hitId = options.hit !== undefined ? options.hit : deepestBlockAt(layout, measurement, p)
   const hit = hitId ? index.get(hitId) : undefined
   if (!hit) return nearestChild(null, DEFAULT_SLOT)
 

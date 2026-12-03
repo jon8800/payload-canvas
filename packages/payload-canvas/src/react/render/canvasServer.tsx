@@ -16,6 +16,7 @@ import type {
   CanvasServerResponse,
   CanvasServerResult,
 } from './canvasServerTypes'
+import { SERVER_BLOCKS_PER_REQUEST } from './canvasServerTypes'
 import { isRecord } from './fields'
 import { defaultResolveLink } from './link'
 import { renderPreviewBlock } from './preview'
@@ -70,8 +71,8 @@ export type CanvasServerOptions = {
   frameDepth?: number
 }
 
-/** At most this many blocks per request. */
-const MAX_BLOCKS = 100
+/** At most this many blocks per request (the canvas sends no more). */
+const MAX_BLOCKS = SERVER_BLOCKS_PER_REQUEST
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 

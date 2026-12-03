@@ -17,6 +17,7 @@ import {
 import type { CanvasCssInput, TailwindPlugins } from '../../css'
 import { responseErrorMessage } from '../../core/responseError'
 import { createCanvasCompiler, type CanvasCompiler } from '../../css/browser'
+import { BUILDER_CSS_CLASS } from '../../css/marker'
 import { THEME_CHANNEL } from '../../theme/config'
 import { classNamesOf, withoutClassNames } from '../../classes/shared'
 import { useCanvasClasses, useClassSheet } from './classes'
@@ -79,22 +80,26 @@ export type BuilderCanvasProps = {
   server?: CanvasServer
 }
 
-/** Editor-only styles: visible empty slots and dimmed hidden blocks. Never part of the site CSS. */
-const EDITOR_CSS = `
+/**
+ * Editor-only styles: visible empty slots and dimmed hidden blocks. Never part of the site CSS.
+ * Placeholders mix `currentColor` (the text colour where they sit), so they read on a light and on
+ * a dark ground.
+ */
+export const EDITOR_CSS = `
 [data-builder-root] { min-height: 100vh; display: flow-root; user-select: none; }
 [data-slot-empty] {
   min-height: 48px;
   min-width: 48px;
-  border: 1px dashed rgb(0 0 0 / 0.2);
+  border: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
   border-radius: 4px;
-  background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.03) 0 6px, transparent 6px 12px);
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, currentColor 5%, transparent) 0 6px, transparent 6px 12px);
 }
 /* An empty slot with a description: the description, centered. */
 [data-slot-empty][data-slot-hint] { display: grid; place-items: center; padding: 8px; }
 [data-slot-empty][data-slot-hint]::before {
   content: attr(data-slot-hint);
   font: 12px/1.4 system-ui, sans-serif;
-  color: rgb(0 0 0 / 0.55);
+  color: color-mix(in srgb, currentColor 70%, transparent);
   text-align: center;
   pointer-events: none;
 }
@@ -126,7 +131,7 @@ const EDITOR_CSS = `
   display: block;
   margin: 0.5em 0;
   padding: 6px 10px;
-  border: 1px dashed rgb(128 128 128 / 0.6);
+  border: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
   border-radius: 4px;
   font: 12px/1.4 system-ui, sans-serif;
   opacity: 0.7;
@@ -139,13 +144,13 @@ span[data-builder-passthrough] { display: inline-block; margin: 0 2px; padding: 
    (only when an update takes longer than 300 ms) while a newer one loads. */
 [data-builder-server] {
   font: 12px/1.4 system-ui, sans-serif;
-  color: rgb(0 0 0 / 0.5);
-  border: 1px dashed rgb(128 128 128 / 0.5);
+  color: color-mix(in srgb, currentColor 70%, transparent);
+  border: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
   border-radius: 4px;
 }
 [data-builder-server='loading'] {
   min-height: 96px;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.03) 25%, rgb(0 0 0 / 0.07) 50%, rgb(0 0 0 / 0.03) 75%) 0 0 / 200% 100%;
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 4%, transparent) 25%, color-mix(in srgb, currentColor 10%, transparent) 50%, color-mix(in srgb, currentColor 4%, transparent) 75%) 0 0 / 200% 100%;
   animation: builder-server-loading 1.4s linear infinite;
 }
 [data-builder-server='error'] { color: rgb(180 30 30); border-color: rgb(180 30 30 / 0.5); }
@@ -153,6 +158,41 @@ span[data-builder-passthrough] { display: inline-block; margin: 0 2px; padding: 
 @keyframes builder-server-loading { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { [data-builder-server='loading'] { animation: none; } }
 `
+
+/**
+ * The elements whose size changes the canvas measures again: every block and slot element. A box
+ * with `display: contents` (a live saved section, a repeat without a tag) has no size of its own,
+ * and ResizeObserver never reports it, so its children count instead.
+ */
+export function observedElements(root: ParentNode): Element[] {
+  const out: Element[] = []
+  for (const el of root.querySelectorAll<HTMLElement>('[data-block-id], [data-slot-owner]')) {
+    if (el.style.display === 'contents') out.push(...el.children)
+    else out.push(el)
+  }
+  return out
+}
+
+/** True when the element sits in the layout's own box inside the page frame. */
+const inLayout = (el: Element) => el.closest(`[${LAYOUT_ROOT_ATTRIBUTE}]`) !== null
+
+/**
+ * The classes of the page frame's own blocks (`builder-css` elements outside the layout's box),
+ * sorted and joined: the site parts a frame renders with `RenderLayout`.
+ */
+export function frameClassKey(root: ParentNode): string {
+  const names = new Set<string>()
+  for (const el of root.querySelectorAll(`.${BUILDER_CSS_CLASS}`)) {
+    if (inLayout(el)) continue
+    for (const name of el.classList) if (name !== BUILDER_CSS_CLASS) names.add(name)
+  }
+  return [...names].toSorted().join(' ')
+}
+
+/** The generated CSS tags of the page frame (outside the layout's box). */
+export function frameStyles(root: ParentNode): HTMLStyleElement[] {
+  return [...root.querySelectorAll<HTMLStyleElement>('style[data-builder-css]')].filter((style) => !inLayout(style))
+}
 
 /** Room kept above and below a block scrolled into view (the toolbar sits above it). */
 const SCROLL_MARGIN = 48
@@ -782,12 +822,27 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
       if (lastPointer) sendPointer('move', lastPointer.x, lastPointer.y, isControl(document.elementFromPoint(lastPointer.x, lastPointer.y), lastPointer.x, lastPointer.y))
       scheduleImageHover()
     }
-    const onPointerMove = (e: PointerEvent) => {
-      lastPointer = { x: e.clientX, y: e.clientY }
+    // One pointer message per animation frame, with the latest position: the editor hit-tests
+    // every block on each one, and a large page has hundreds.
+    let pointerFrame = 0
+    let pointerEvent: PointerEvent | null = null
+    const flushPointer = () => {
+      pointerFrame = 0
+      const e = pointerEvent
+      pointerEvent = null
+      if (!e) return
       sendPointer('move', e.clientX, e.clientY, isControl(e.target, e.clientX, e.clientY))
       scheduleImageHover()
     }
+    const onPointerMove = (e: PointerEvent) => {
+      lastPointer = { x: e.clientX, y: e.clientY }
+      pointerEvent = e
+      if (!pointerFrame) pointerFrame = requestAnimationFrame(flushPointer)
+    }
     const onPointerLeave = () => {
+      cancelAnimationFrame(pointerFrame)
+      pointerFrame = 0
+      pointerEvent = null
       lastPointer = null
       sendPointer('leave', 0, 0)
       sendImageHover(null)
@@ -893,6 +948,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
       document.removeEventListener('dragleave', onDragLeave)
       document.removeEventListener('drop', onDrop)
       cancelAnimationFrame(imageFrame)
+      cancelAnimationFrame(pointerFrame)
       stopInline(false)
       drag.dispose()
       observer.current?.disconnect()
@@ -1023,6 +1079,15 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
       else showFrameRef.current(next)
     })
   }, [wantsFrame, frameScope, server, frameVersion])
+  // Back in this tab: ask for the frame again, so a header or footer part saved in another tab shows.
+  useEffect(() => {
+    if (!wantsFrame) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setFrameVersion((version) => version + 1)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [wantsFrame])
   const frameValues = frame.status === 'ready' ? frame.values : null
   const regions = useMemo(() => regionData(init?.regions, frameValues), [init?.regions, frameValues])
   useLayoutEffect(() => {
@@ -1050,10 +1115,14 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
 
   // One compile per distinct class set (about 4 ms). `null` until a layout is resolved.
   // Block definitions add the classes their components use (`BlockDefinition.classes`).
-  const classKey = useMemo(
-    () => (resolved ? withoutClassNames(collectClasses(resolved, definitions), classNames).join(' ') : null),
-    [resolved, definitions, classNames],
-  )
+  // The page frame's own blocks (the site's header and footer parts) join the compile, so one
+  // sheet holds every class in Tailwind's order (as `compilePageCss` does on the site).
+  const [frameClasses, setFrameClasses] = useState('')
+  const classKey = useMemo(() => {
+    if (!resolved) return null
+    const own = collectClasses(resolved, definitions)
+    return withoutClassNames(frameClasses ? [...own, ...frameClasses.split(' ')] : own, classNames).join(' ')
+  }, [resolved, definitions, classNames, frameClasses])
   const css = useMemo(() => {
     if (compiler.status !== 'ready' || classKey === null) return ''
     return compiler.compiler.build(classKey ? classKey.split(' ') : [])
@@ -1097,8 +1166,9 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     return () => window.clearTimeout(timer)
   }, [freeze])
 
-  // With regions the first frame is awaited too (also in the render before its request starts), so nothing moves when it arrives.
-  const frameLoading = Boolean(init?.regions?.length) && (frame.status === 'loading' || frame.status === 'off')
+  // With a frame (regions or the `frame` option) the first frame is awaited too (also in the render
+  // before its request starts), so nothing moves when it arrives.
+  const frameLoading = wantsFrame && (frame.status === 'loading' || frame.status === 'off')
   // The classes' stylesheet first, so blocks never show without their classes.
   const classesReady = !init?.classesEndpoint || compiler.status === 'failed' || classSheet !== null
   const visible = shown && compiler.status !== 'loading' && pageData !== undefined && !frameLoading && classesReady
@@ -1110,13 +1180,28 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     if (!ro || !root) return
     ro.disconnect()
     ro.observe(root)
-    for (const el of root.querySelectorAll('[data-block-id], [data-slot-owner]')) ro.observe(el)
+    for (const el of observedElements(root)) ro.observe(el)
     scheduleMeasure()
   }, [scheduleMeasure])
 
   // After the rendered blocks change, and after a server block shows new content.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(observeBlocks, [visible, shown, css, observeBlocks, frame])
+
+  // The frame's own generated CSS (a site part's `BuilderStyle`) is switched off once the canvas
+  // compile holds its classes: two sheets would undo each other's breakpoints (a page's `hidden`
+  // after a header's `md:flex`). Runs after the frame's style tags switch themselves on.
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root || !visible || frame.status !== 'ready' || !frame.node) {
+      setFrameClasses('')
+      return
+    }
+    const next = frameClassKey(root)
+    setFrameClasses((current) => (current === next ? current : next))
+    if (compiler.status !== 'ready') return
+    for (const style of frameStyles(root)) style.media = 'not all'
+  }, [visible, frame, compiler.status, css])
 
   // A frame that never renders `layout`: the canvas shows the layout under it, and says so.
   const outletMissing = Boolean(visible && frame.status === 'ready' && frame.node && outletCount === 0)

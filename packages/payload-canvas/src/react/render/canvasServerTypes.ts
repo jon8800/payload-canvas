@@ -6,6 +6,9 @@ import type { ReactNode } from 'react'
 
 import type { PageData } from './types'
 
+/** At most this many blocks per request. The canvas sends more in several requests. */
+export const SERVER_BLOCKS_PER_REQUEST = 100
+
 /** A document by collection and id. */
 export type CanvasDocumentRef = { collection: string; id: string | number }
 

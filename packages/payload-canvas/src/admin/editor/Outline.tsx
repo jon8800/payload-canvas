@@ -4,6 +4,7 @@ import { useDraggable } from '@dnd-kit/core'
 import {
   memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -13,7 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
-import { describeMotion, findLocation, getBlockDefinition, orderedSlots, slotNames, walkBlocks } from '../../core'
+import { describeMotion, findLocation, walkBlocks } from '../../core'
 import type { Block, Layout } from '../../core/types'
 import { ancestors, renameBlock, storesBuilderData, toggleHidden } from './actions'
 import { countText } from './counts'
@@ -22,51 +23,18 @@ import { PeerDots } from './live/PresenceUI'
 import { missingWords, useUntranslated } from './locale/locale'
 import { BLOCK_KEYS, keyText } from './menu/keys'
 import { openBlockMenu, renameRequest } from './menu/requests'
-import { blockPreview, blockSummary, childrenOf, componentMark, customLabel, typeName } from './names'
+import { blockPreview, blockSummary, componentMark, customLabel, typeName } from './names'
 import { useContentMode } from './contentMode'
+import { allCollapsed, brokenBindingIds, searchLayers, topSectionsCollapsed, visibleRows, type OutlineRowData } from './outlineRows'
 import { OUTLINE_INDENT, useRuntime, type DragData, type Runtime } from './runtime'
 import { RegionRows } from './regions/RegionRows'
 import { useEditor } from './store'
-import { bindingPaths, scopeSources, visibilityFieldPaths } from '../../core/bindings'
-import { findBindingField } from './templates/binding'
 import { visibilityRows } from './templates/visibilityRows'
 import { conditionSummary } from './fields/conditions'
 import { useValue, useValueSelector } from './valueStore'
+import './outline.scss'
 
-type Row = {
-  block: Block
-  depth: number
-  container: boolean
-  open: boolean
-  childCount: number
-  /** The preview text after the name. Empty when the parent row already shows the same text. */
-  text: string
-  /** The name from the parent slot's `itemLabel` ("Slide 2"), for a child without a name of its own. */
-  itemName: string | null
-}
-
-/** Visible rows, depth first. Children of collapsed containers are left out. */
-function visibleRows(runtime: Runtime, layout: Layout, collapsed: ReadonlySet<string>): Row[] {
-  const out: Row[] = []
-  const visit = (blocks: Block[], depth: number, parentText: string, itemLabel?: string) => {
-    blocks.forEach((block, i) => {
-      const definition = getBlockDefinition(runtime.config.blocks, block.type)
-      const container = slotNames(definition).length > 0
-      const children = childrenOf(block)
-      const open = !collapsed.has(block.id)
-      const preview = blockPreview(block)
-      // "Section · Our services" > "Stack · Our services" says the same thing twice.
-      const text = container && preview === parentText ? '' : preview
-      const itemName = itemLabel ? `${itemLabel} ${i + 1}` : null
-      out.push({ block, depth, container, open, childCount: children.length, text, itemName })
-      if (!open) return
-      // Slot by slot, in the definition's order (not the stored key order), so each slot numbers its own items.
-      for (const [slot, list] of orderedSlots(block, definition)) visit(list, depth + 1, preview, definition?.slots?.[slot]?.itemLabel)
-    })
-  }
-  visit(layout.blocks, 0, '')
-  return out
-}
+type Row = OutlineRowData
 
 function countBlocks(layout: Layout): number {
   let total = 0
@@ -104,29 +72,8 @@ function issuesByBlock(problems: readonly { blockId?: string | null; message: st
   return out
 }
 
-/** Ids of the blocks with a binding that reads a field its collection does not have. */
-function brokenBindingIds(runtime: Runtime, layout: Layout, templateTarget: string | null): Set<string> {
-  const out = new Set<string>()
-  walkBlocks(layout, (block) => {
-    if (hasBrokenBinding(runtime, layout, block, templateTarget)) out.add(block.id)
-  })
-  return out
-}
-
 const NO_ISSUES: string[] = []
-
-/**
- * True when a binding or a visibility condition of the block reads a field its document does not
- * have (or there is no document): the template's, each list item's, or each repeat row's.
- */
-function hasBrokenBinding(runtime: Runtime, layout: Layout, block: Block, templateTarget: string | null): boolean {
-  // Every plain path the bindings read (templates and fallback chains have several), and the conditions' fields.
-  const paths = [...Object.values(block.bindings ?? {}).flatMap(bindingPaths), ...visibilityFieldPaths(block.visibility)]
-  if (paths.length === 0) return false
-  const fields = scopeSources(layout, block.id, runtime.config.templates?.sources ?? {}, templateTarget)
-  if (!fields) return Object.keys(block.bindings ?? {}).length > 0
-  return paths.some((path) => !findBindingField(fields, path))
-}
+const NO_SOURCES = {}
 
 /**
  * The outline tree. Rows stay a flat list, which keeps them simple to measure for drop targets.
@@ -142,7 +89,14 @@ export function Outline() {
   // "not translated", or "missing in English" in the default language.
   const missing = missingWords(runtime, useEditor(store, (s) => s.locale))
   const collapsed = useValue(runtime.collapsed)
-  const rows = useMemo(() => visibleRows(runtime, layout, collapsed), [runtime, layout, collapsed])
+  // The search field updates at once; the filtered tree follows in a deferred render.
+  const [query, setQuery] = useState('')
+  const treeQuery = useDeferredValue(query)
+  const search = useMemo(
+    () => searchLayers(runtime.config.blocks, layout, treeQuery, runtime.blockLabel),
+    [runtime, layout, treeQuery],
+  )
+  const rows = useMemo(() => visibleRows(runtime.config.blocks, layout, collapsed, search), [runtime, layout, collapsed, search])
   const rowIds = useMemo(() => new Set(rows.map((r) => r.block.id)), [rows])
   // Not the selected id itself: then a new selection renders only the two rows it changes, not the list.
   // The selected row is in the tab order (each row knows); without a visible selection, the first row is.
@@ -151,7 +105,10 @@ export function Outline() {
   const problems = useValue(runtime.problems)
   const issues = useMemo(() => issuesByBlock(problems), [problems])
   const templateTarget = useValueSelector(runtime.template, (t) => (t.isTemplate ? t.target : null))
-  const broken = useMemo(() => brokenBindingIds(runtime, layout, templateTarget), [runtime, layout, templateTarget])
+  const broken = useMemo(
+    () => brokenBindingIds(layout, runtime.config.templates?.sources ?? NO_SOURCES, templateTarget),
+    [runtime, layout, templateTarget],
+  )
   const [renamingHere, setRenaming] = useState<string | null>(null)
   // "Rename" in a block menu opened from a row renames in the row.
   const requested = useValueSelector(renameRequest(runtime), (r) => (r?.where === 'outline' ? r.id : null))
@@ -255,6 +212,12 @@ export function Outline() {
     }
   }
 
+  // The tree tools change what is open, so they end a search: its rows ignore what is collapsed.
+  const setOpen = (next: Set<string>) => {
+    setQuery('')
+    runtime.collapsed.set(next)
+  }
+
   return (
     <div className="builder-editor__panel builder-editor__panel--grow builder-editor__outline-panel">
       {/* The Layers tab names the panel: the head shows the block count and the tree tools. */}
@@ -264,15 +227,20 @@ export function Outline() {
           <button
             type="button"
             className="builder-editor__icon-button builder-editor__icon-button--small"
+            aria-label="Collapse to top sections"
+            data-tooltip="Collapse to top sections"
+            disabled={total === 0}
+            onClick={() => setOpen(topSectionsCollapsed(layout))}
+          >
+            <Icon name="section" size={14} />
+          </button>
+          <button
+            type="button"
+            className="builder-editor__icon-button builder-editor__icon-button--small"
             aria-label="Collapse all"
             data-tooltip="Collapse all"
-            onClick={() => {
-              const ids = new Set(runtime.collapsed.get())
-              walkBlocks(layout, (b) => {
-                if (childrenOf(b).length > 0) ids.add(b.id)
-              })
-              runtime.collapsed.set(ids)
-            }}
+            disabled={total === 0}
+            onClick={() => setOpen(allCollapsed(layout))}
           >
             <Icon name="chevronRight" size={14} />
           </button>
@@ -281,14 +249,34 @@ export function Outline() {
             className="builder-editor__icon-button builder-editor__icon-button--small"
             aria-label="Expand all"
             data-tooltip="Expand all"
-            onClick={() => runtime.collapsed.set(new Set())}
+            disabled={total === 0}
+            onClick={() => setOpen(new Set())}
           >
             <Icon name="chevronDown" size={14} />
           </button>
         </span>
       </div>
+      {total > 0 && (
+        <label className="builder-editor__search builder-outline__search">
+          <Icon name="search" size={14} />
+          <input
+            type="search"
+            aria-label="Search layers"
+            placeholder="Search layers"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('')
+            }}
+          />
+        </label>
+      )}
       <RegionRows />
-      {rows.length === 0 ? (
+      {search && rows.length === 0 ? (
+        <div ref={outlineRef} className="builder-editor__outline">
+          <p className="builder-editor__hint builder-editor__hint--center">Nothing matches “{treeQuery.trim()}”.</p>
+        </div>
+      ) : rows.length === 0 ? (
         <div ref={outlineRef} className="builder-editor__outline">
           <div className="builder-editor__empty">
             <Icon name="layers" size={20} />
@@ -309,6 +297,7 @@ export function Outline() {
               childCount={row.childCount}
               text={row.text}
               itemName={row.itemName}
+              dim={row.dim}
               issues={issues.get(row.block.id) ?? NO_ISSUES}
               untranslated={untranslated.get(row.block.id)?.length ?? 0}
               missing={missing}
@@ -359,6 +348,7 @@ const OutlineRow = memo(function OutlineRow({
   childCount,
   text,
   itemName,
+  dim,
   issues,
   untranslated,
   missing,
@@ -392,6 +382,7 @@ const OutlineRow = memo(function OutlineRow({
     dragging && 'builder-editor__row--dragging',
     block.hidden && 'builder-editor__row--hidden',
     issues.length > 0 && 'builder-editor__row--problem',
+    dim && 'builder-outline__row--context',
   ]
     .filter(Boolean)
     .join(' ')

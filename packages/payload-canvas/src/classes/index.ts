@@ -7,7 +7,7 @@ import type { BlockDefinition } from '../core/types'
 import type { CssOptions } from '../css'
 import { publishClassesWithPage } from './actions'
 import { classesCollection } from './collection'
-import type { ClassesOptions, ClassesServerConfig } from './config'
+import { DEFAULT_CLASSES_CACHE_TAG, type ClassesOptions, type ClassesServerConfig } from './config'
 import { classesEndpoints } from './endpoints'
 import { classesSheetGlobal } from './sheet'
 import { CLASSES_PATH, CLASSES_SHEET_PATH, DEFAULT_CLASSES_SHEET_SLUG, DEFAULT_CLASSES_SLUG, type ClassesClientConfig } from './shared'
@@ -64,7 +64,7 @@ export function resolveClasses(
   }
   const endpoint = `${args.apiRoute}${CLASSES_PATH}`
   return {
-    server: { slug, sheetSlug, endpoint, sheetPath: `${args.apiRoute}${CLASSES_SHEET_PATH}`, css: args.css, blocks: args.blocks },
+    server: { slug, sheetSlug, endpoint, sheetPath: `${args.apiRoute}${CLASSES_SHEET_PATH}`, cacheTag: options.cacheTag ?? DEFAULT_CLASSES_CACHE_TAG, css: args.css, blocks: args.blocks },
     client: { collection: slug, endpoint },
     collection: classesCollection(slug, options),
     global: classesSheetGlobal(sheetSlug),

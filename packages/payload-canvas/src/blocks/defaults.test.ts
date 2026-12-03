@@ -154,7 +154,8 @@ describe('defaultBlocks', () => {
       (fieldsOf(blocks, type).find((f) => f.name === name)?.options ?? []).map((o) => (typeof o === 'string' ? o : (o as { label: string }).label))
     assert.deepEqual(labels('stack', 'as').slice(0, 3), ['div', 'section', 'header'])
     assert.deepEqual(labels('heading', 'level'), ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
-    assert.deepEqual(labels('repeat', 'as'), ['div', 'none'])
+    assert.deepEqual(labels('repeat', 'as'), ['div', 'ul (list)', 'ol (numbered list)', 'none'])
+    assert.deepEqual(labels('collectionList', 'as'), ['div', 'ul (list)', 'ol (numbered list)', 'none'])
   })
 
   it('the collection list marks its sort, related filter and where fields for the inspector', () => {

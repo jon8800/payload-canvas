@@ -22,6 +22,11 @@ export type SectionsController = {
   dialog: ValueStore<SectionDialog | null>
   /** Loads the saved sections once. `force` loads again. */
   load: (force?: boolean) => Promise<void>
+  /**
+   * One saved section by its document id: from `saved`, else loaded by id (the list holds only the
+   * newest 200) and added to `saved`. Null when it does not exist or cannot be read.
+   */
+  find: (savedId: string | number) => Promise<SectionDefinition | null>
   /** Saves a copy of `block` (with its children). Returns the new section, or the error text. */
   save: (block: Block, name: string, category?: string) => Promise<SectionDefinition | string>
   rename: (section: SectionDefinition, name: string, category?: string) => Promise<SectionDefinition | string>
@@ -71,6 +76,9 @@ export function createSectionsController(
   const dialog = createValueStore<SectionDialog | null>(null)
   const base = collection ? `${api}/${encodeURIComponent(collection)}` : null
   let loading: Promise<void> | null = null
+  // Loads by id: one request per id, and an id that failed is not asked again.
+  const byId = new Map<string, Promise<SectionDefinition | null>>()
+  const inList = (savedId: string | number) => saved.get()?.find((s) => s.savedId !== undefined && String(s.savedId) === String(savedId)) ?? null
 
   const replace = (section: SectionDefinition) => {
     if (!accepts(section)) return
@@ -78,7 +86,7 @@ export function createSectionsController(
     saved.set(list.some((s) => s.id === section.id) ? list.map((s) => (s.id === section.id ? section : s)) : [section, ...list])
   }
 
-  return {
+  const controller: SectionsController = {
     enabled: base !== null,
     saved,
     dialog,
@@ -98,6 +106,28 @@ export function createSectionsController(
           if (saved.get() === null) saved.set([])
         })
       return loading
+    },
+    async find(savedId) {
+      if (!base) return null
+      await controller.load()
+      const listed = inList(savedId)
+      if (listed) return listed
+      const key = String(savedId)
+      let pending = byId.get(key)
+      if (!pending) {
+        pending = request(`${base}/${encodeURIComponent(key)}?depth=0`, { method: 'GET' })
+          .then(async (res) => {
+            if (!res.ok) return null
+            const section = toSavedSection((await res.json()) as Record<string, unknown>)
+            if (!section || !accepts(section)) return null
+            // At the end: the list stays newest first for the library.
+            if (!inList(savedId)) saved.set([...(saved.get() ?? []), section])
+            return section
+          })
+          .catch(() => null)
+        byId.set(key, pending)
+      }
+      return pending
     },
     async save(block, name, category) {
       if (!base) return 'Saved sections are turned off.'
@@ -137,4 +167,5 @@ export function createSectionsController(
       }
     },
   }
+  return controller
 }

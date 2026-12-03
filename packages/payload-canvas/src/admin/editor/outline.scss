@@ -1,0 +1,17 @@
+// Layers: the search field and the rows a search shows only for context.
+
+@layer payload-default {
+  // Under the tree tools, like the Blocks and Sections search.
+  .builder-editor__search.builder-outline__search {
+    margin: 2px 12px 8px;
+  }
+
+  // A row shown because a block inside it matches: its name steps back, the matches stand out.
+  .builder-outline__row--context {
+    .builder-editor__row-icon,
+    .builder-editor__row-type,
+    .builder-editor__row-text {
+      color: var(--be-muted);
+    }
+  }
+}

@@ -177,3 +177,39 @@ describe('values', () => {
     ])
   })
 })
+
+describe('select and checkbox properties', () => {
+  const tone = {
+    type: 'toneCard',
+    label: 'Tone card',
+    fields: [
+      { name: 'tone', type: 'select', options: [{ label: 'Night', value: 'night' }, { label: 'Sand', value: 'sand' }], admin: { description: 'The ground colour.' } },
+      { name: 'price', type: 'checkbox' },
+      { name: 'tags', type: 'select', hasMany: true, options: ['a', 'b'] },
+    ],
+  }
+  const defs = [...blocks, tone as never]
+  const section: Block[] = [{ id: 'c', type: 'toneCard', props: { tone: 'night', price: true }, bindings: { tone: '$component.tone', price: '$component.showPrice' } }]
+
+  test('a single select and a checkbox can be properties; a hasMany select cannot', async () => {
+    const { propertyType } = await import('./components')
+    assert.equal(propertyType(tone.fields[0] as never), 'select')
+    assert.equal(propertyType(tone.fields[1] as never), 'checkbox')
+    assert.equal(propertyType(tone.fields[2] as never), null)
+    const properties = componentProperties(section, defs)
+    assert.deepEqual(properties.map((p) => [p.name, p.type, p.default]), [['tone', 'select', 'night'], ['showPrice', 'checkbox', true]])
+  })
+
+  test('values: an option of the select, a boolean for the checkbox, and false applies', () => {
+    const properties = componentProperties(section, defs)
+    const [toneProp, priceProp] = properties
+    assert.equal(storedValue(toneProp!, 'sand'), 'sand')
+    assert.equal(storedValue(toneProp!, 'blue'), undefined)
+    assert.equal(storedValue(priceProp!, false), false)
+    assert.equal(storedValue(priceProp!, 'no'), undefined)
+    const out = applyComponentValues(section, { tone: 'sand', showPrice: false }, defs)
+    assert.deepEqual(out[0]!.props, { tone: 'sand', price: false })
+    assert.equal(out[0]!.bindings, undefined)
+    assert.deepEqual(applyComponentValues(section, {}, defs)[0]!.props, { tone: 'night', price: true })
+  })
+})

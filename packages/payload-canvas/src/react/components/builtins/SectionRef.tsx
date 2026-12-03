@@ -1,6 +1,7 @@
 import { SECTION_REF_MISSING, SECTION_REF_SLOT } from '../../../blocks/builtins/sectionRef'
 import type { BlockComponentProps } from '../../render/types'
 import { PlaceholderBox } from '../placeholder'
+import { CONTENTS_ATTRIBUTE } from '../../render/listChildren'
 
 const CONTENTS = { display: 'contents' } as const
 
@@ -18,7 +19,7 @@ export function SectionRef({ block, slots, attributes, mode }: BlockComponentPro
   }
   if (!loaded) return <PlaceholderBox attributes={attributes} label="Component: pick one in the Content tab" />
   return (
-    <div {...attributes} style={CONTENTS}>
+    <div {...attributes} {...{ [CONTENTS_ATTRIBUTE]: '' }} style={CONTENTS}>
       {slots[SECTION_REF_SLOT]}
     </div>
   )
