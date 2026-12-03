@@ -4,6 +4,20 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.19] - 2026-12-03
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.19`.
+
+### Added
+
+- **The video block has playback modes.** `playback: 'hover'` shows the poster and plays a silent loop while the pointer is over the video or the link around it, or while that link has the focus. `playback: 'dialog'` renders a button (the poster or a silent loop, and a play label) that opens the video with sound and controls in a native modal dialog; YouTube and Vimeo links work there too. New props: `previewVideo` and `previewUrl` (the silent loop), `playLabel`, `title` and `closeLabel`. New parts: `play`, `dialog` and `close`. One hover loop plays at a time: the one before stops and drops its file. Nothing plays for reduced motion, and nothing plays or opens on the canvas. The JavaScript of both modes loads only on pages that use them. See the README, "Video playback modes".
+- **A focal point per placement.** The image and video blocks have `focal` (`{ x, y }` in percent). It wins over the media's focal point and over `object-position` classes. The inspector edits it with a click on the picture (the poster for a video), the arrow keys, or two inputs.
+- **A link block can hold a video**, for a card whose loop plays on hover. `validateLayout` reports a video in a link that is not in hover mode (`nesting`: it blocks publishing, not drafts).
+
+### Changed
+
+- `focalStyle(doc, focal?)` takes the block's focal point as a second argument.
+
 ## [0.6.18] - 2026-12-03
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.18`.

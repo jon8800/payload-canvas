@@ -20,6 +20,7 @@ import type { Block } from '../../core/types'
 import { ArrayField } from './fields/ArrayField'
 import { isStructuralChange } from './fields/arrayState'
 import { CheckedTextField, NumberField } from './fields/CheckedInputs'
+import { FocalField } from './fields/FocalField'
 import { FieldSection, FieldTabs, GroupField, PanelSection } from './fields/GroupField'
 import { JsonField } from './fields/JsonField'
 import { QueryFiltersField } from './fields/QueryFiltersField'
@@ -377,7 +378,22 @@ export function RenderBlockField({ field, onChange, path, value, siblings, onSib
     case 'richText':
       return <RichTextField label={label} onChange={onChange} path={path} value={value} />
 
-    case 'group':
+    case 'group': {
+      // `admin.custom.builderFocal`: a focal point for the picture in a sibling upload prop.
+      const focal = field.admin?.custom?.builderFocal as { image?: string; collection?: string } | undefined
+      if (focal?.image) {
+        return (
+          <FocalField
+            collection={focal.collection ?? 'media'}
+            description={description}
+            label={label}
+            onChange={onChange}
+            path={path}
+            picture={siblings?.[focal.image]}
+            value={value}
+          />
+        )
+      }
       return (
         <GroupField
           fields={field.fields}
@@ -389,6 +405,7 @@ export function RenderBlockField({ field, onChange, path, value, siblings, onSib
           value={value}
         />
       )
+    }
 
     case 'array':
       return (

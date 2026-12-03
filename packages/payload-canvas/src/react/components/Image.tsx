@@ -13,13 +13,25 @@ const asNumber = (value: unknown): number | undefined =>
 
 type Size = { url: string; width: number }
 
+const inRange = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100
+
+/** A block's own focal point (`props.focal`, `{ x, y }` in percent), or undefined when it is not set. */
+export function blockFocal(value: unknown): { x: number; y: number } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { x, y } = value as { x?: unknown; y?: unknown }
+  return inRange(x) && inRange(y) ? { x, y } : undefined
+}
+
 /**
- * The media focal point (Payload's `focalX`/`focalY`, percent) as `object-position`, so a cropped
- * image keeps its subject. Payload's default 50/50 counts as unset: it is the browser's own
- * position too, and leaving it out lets an `object-position` class (`object-top`) set the crop.
- * Limit: an editor's focal point of exactly 50/50 loses to such a class.
+ * The focal point as `object-position`, so a cropped image keeps its subject. The block's own
+ * focal point (`focal`, one placement) wins. Else the media's (Payload's `focalX`/`focalY`,
+ * percent), where Payload's default 50/50 counts as unset: it is the browser's own position too,
+ * and leaving it out lets an `object-position` class (`object-top`) set the crop.
+ * Limit: an editor's focal point of exactly 50/50 on the media loses to such a class.
  */
-export function focalStyle(doc: Record<string, unknown> | null | undefined): { objectPosition: string } | undefined {
+export function focalStyle(doc: Record<string, unknown> | null | undefined, focal?: unknown): { objectPosition: string } | undefined {
+  const own = blockFocal(focal)
+  if (own) return { objectPosition: `${own.x}% ${own.y}%` }
   const x = asNumber(doc?.focalX)
   const y = asNumber(doc?.focalY)
   if (x === undefined || y === undefined || (x === 50 && y === 50)) return undefined
@@ -77,7 +89,7 @@ export function Image({ props, className, attributes, mode }: BlockComponentProp
       alt={asString(props.alt) ?? asString(doc.alt) ?? ''}
       width={asNumber(doc.width)}
       height={asNumber(doc.height)}
-      style={focalStyle(doc)}
+      style={focalStyle(doc, props.focal)}
       loading={priority ? 'eager' : 'lazy'}
       {...(priority ? { fetchPriority: 'high' as const } : {})}
     />

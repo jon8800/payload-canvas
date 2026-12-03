@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react'
 import { preload } from 'react-dom'
 import type { BlockComponentProps } from '../render/types'
+import type { DialogVideoProps } from './VideoModes'
 import { focalStyle, isDoc } from './Image'
 // The script that starts an autoplaying video loads only on pages that render one.
-import { AutoplayVideo } from './lazy'
+import { AutoplayVideo, DialogVideo, HoverVideo } from './lazy'
 import { PlaceholderBox } from './placeholder'
-import { decorativeAttributes, videoPreload, videoSettingsOf, videoSources } from './videoPlayback'
+import { decorativeAttributes, playbackOf, VIDEO_CSS, videoPreload, videoSettingsOf, videoSources } from './videoPlayback'
 import { isPlayableVideoUrl, parseVideoUrl } from './videoUrl'
 
 /** Classes that already give the element a height. Without one, an embed gets a 16:9 ratio. */
@@ -54,8 +55,11 @@ function InvalidUrl({ attributes, className }: { attributes: Record<string, stri
  * - A phone video (`phoneVideo` or `phoneUrl`, a file): screens up to 767 px wide load it instead.
  *   An autoplaying video loads only that one file (`videoSourceFor`); a video that the visitor
  *   starts lists both as `<source>` elements.
+ * - `playback`: `hover` (the poster, and a silent loop on hover and focus) and `dialog` (a button
+ *   that opens the video with sound in a modal dialog) render client parts from `./VideoModes`.
+ * - `focal` (the block's own focal point) wins over the poster's.
  */
-export function Video({ props, className, attributes, mode, canvasMode }: BlockComponentProps) {
+export function Video({ props, className, attributes, partAttributes, mode, canvasMode }: BlockComponentProps) {
   const canvas = mode === 'canvas' || canvasMode !== undefined
   const settings = videoSettingsOf(props)
   // The canvas never autoplays: editing stays calm.
@@ -63,6 +67,9 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
   const hidden = decorativeAttributes(settings.decorative)
   const posterDoc = isDoc(props.poster) ? props.poster : undefined
   const poster = posterDoc ? (posterDoc.url as string) : undefined
+  const focal = focalStyle(posterDoc, props.focal)
+  const playback = playbackOf(props)
+  const modes = { props, className, attributes, partAttributes, poster, focal, autoplay: settings.autoplay }
 
   // A missing source means the default ("upload"), unless only a URL is set.
   const fromUrl = props.source === 'url' || (props.source == null && props.video == null && typeof props.url === 'string')
@@ -76,6 +83,16 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
       return mode === 'canvas' ? <InvalidUrl attributes={attributes} className={className} /> : null
     }
     const embed = parseVideoUrl(url, options)
+    // In a dialog the player starts with sound and controls, and stops when the dialog closes.
+    if (embed && embed.kind !== 'file' && playback === 'dialog') {
+      const dialogEmbed = parseVideoUrl(url, { autoplay: true, controls: true })
+      if (dialogEmbed && dialogEmbed.kind !== 'file') {
+        const title = embed.kind === 'youtube' ? 'YouTube video' : 'Vimeo video'
+        return renderDialog(modes, { kind: 'embed', embedUrl: dialogEmbed.embedUrl, title })
+      }
+    }
+    // A hover loop needs a file: a YouTube or Vimeo link without a silent loop plays in the page.
+    if (embed && embed.kind !== 'file' && playback === 'hover' && previewSrcOf(props)) return renderHover(modes, previewSrcOf(props)!)
     if (embed && embed.kind !== 'file') {
       const style: CSSProperties = { border: 0 }
       if (!className || !SIZE_CLASS.test(className)) Object.assign(style, { aspectRatio: '16 / 9', height: 'auto' })
@@ -111,6 +128,8 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
   }
   // The poster is what a visitor sees first, so it loads like a priority image.
   if (settings.priority && poster && !canvas) preload(poster, { as: 'image', fetchPriority: 'high' })
+  if (playback === 'hover') return renderHover(modes, previewSrcOf(props) ?? src)
+  if (playback === 'dialog') return renderDialog(modes, { kind: 'file', src, phoneSrc })
   const video = {
     attributes: { ...attributes, ...hidden },
     className,
@@ -120,7 +139,7 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
     loop: options.loop,
     muted: options.muted,
     controls: options.controls,
-    style: focalStyle(posterDoc),
+    style: focal,
   }
   if (options.autoplay) return <AutoplayVideo {...video} />
   const sources = videoSources(src, phoneSrc)
@@ -142,5 +161,66 @@ export function Video({ props, className, attributes, mode, canvasMode }: BlockC
         <source key={source.src} media={source.media} src={source.src} />
       ))}
     </video>
+  )
+}
+
+type ModeInput = {
+  props: Record<string, unknown>
+  className?: string
+  attributes: Record<string, string>
+  partAttributes: BlockComponentProps['partAttributes']
+  poster?: string
+  focal?: CSSProperties
+  autoplay: boolean
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+/** The silent loop of the hover and dialog modes: an upload, or a link to a video file. */
+export function previewSrcOf(props: Record<string, unknown>): string | undefined {
+  if (isDoc(props.previewVideo) && typeof props.previewVideo.url === 'string') return props.previewVideo.url
+  const url = text(props.previewUrl)
+  if (!url || !isPlayableVideoUrl(url)) return undefined
+  const parsed = parseVideoUrl(url, {})
+  return parsed?.kind === 'file' ? parsed.src : undefined
+}
+
+/** The default look of the two modes, once per page (React dedupes the tag by its `href`). */
+function VideoStyle() {
+  return (
+    <style href="builder-video" precedence="default">
+      {VIDEO_CSS}
+    </style>
+  )
+}
+
+function renderHover(input: ModeInput, src: string) {
+  return (
+    <>
+      <VideoStyle />
+      <HoverVideo attributes={input.attributes} className={input.className} poster={input.poster} src={src} style={input.focal} />
+    </>
+  )
+}
+
+function renderDialog(input: ModeInput, main: DialogVideoProps['main']) {
+  const { props, partAttributes } = input
+  return (
+    <>
+      <VideoStyle />
+      <DialogVideo
+        attributes={input.attributes}
+        className={input.className}
+        poster={input.poster}
+        previewSrc={previewSrcOf(props)}
+        autoplay={input.autoplay}
+        main={main}
+        playLabel={text(props.playLabel) || 'Play video'}
+        title={text(props.title) || undefined}
+        closeLabel={text(props.closeLabel) || 'Close video'}
+        parts={{ play: partAttributes.play, dialog: partAttributes.dialog, close: partAttributes.close }}
+        style={input.focal}
+      />
+    </>
   )
 }

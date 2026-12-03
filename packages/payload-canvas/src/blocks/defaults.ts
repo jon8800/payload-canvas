@@ -34,8 +34,12 @@ export type DefaultBlocksOptions = {
   button?: { icons?: readonly string[] }
 }
 
-/** Block types a Link block may hold directly: content without its own links or controls. */
-const LINK_CONTENT = ['stack', 'grid', 'heading', 'text', 'image', 'list', 'divider', 'field']
+/**
+ * Block types a Link block may hold directly: content without its own links or controls. A video
+ * goes in for a card whose silent loop plays on hover (`playback: 'hover'`); a video with controls
+ * or a dialog button inside a link is invalid HTML, so keep those out.
+ */
+const LINK_CONTENT = ['stack', 'grid', 'heading', 'text', 'image', 'video', 'list', 'divider', 'field']
 
 /** The HTML tags a stack can render as (the Container component accepts the same list). */
 const STACK_TAGS = ['div', 'section', 'header', 'footer', 'main', 'nav', 'article', 'aside', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'figure', 'figcaption']
@@ -96,6 +100,35 @@ function listTagField(items: 'items' | 'rows'): Field {
     admin: { description: `None: the ${items} go straight into the parent. ul and ol: make each ${items === 'items' ? 'item' : 'row'} a list item (a stack with the tag li).` },
   }
 }
+
+/**
+ * A focal point for one placement of a picture: `{ x, y }` in percent. Set, it wins over the
+ * media's own focal point. The inspector edits it with a click on the picture in `image`.
+ */
+function focalField(image: string, collection: string): Field {
+  return {
+    name: 'focal',
+    type: 'group',
+    label: 'Focal point',
+    fields: [
+      { name: 'x', type: 'number', label: 'Across (%)', min: 0, max: 100 },
+      { name: 'y', type: 'number', label: 'Down (%)', min: 0, max: 100 },
+    ],
+    admin: {
+      description: 'Only for this block. Empty: the focal point saved with the picture.',
+      custom: { builderFocal: { image, collection }, builderContent: false },
+    },
+    custom: {
+      ai: { description: `Optional { x, y } in percent (0 to 100): where the subject of "${image}" sits, for this block only. Wins over the media's focal point. Leave it out to use the media's.` },
+    },
+  }
+}
+
+/** Shows a field only for the `inline` playback mode. */
+const inlineOnly = { custom: { builderCondition: { field: 'playback', equals: 'inline' } } }
+
+/** Shows a field for the playback modes other than `inline`. */
+const notInline = { custom: { builderCondition: { field: 'playback', notEquals: 'inline' } } }
 
 /** The button's icon fields: the icon (empty: none) and its side. */
 function buttonIconFields(names: readonly string[]): Field[] {
@@ -313,13 +346,15 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       },
       { name: 'priority', type: 'checkbox', label: 'Load first', admin: { description: 'For the main image at the top.' } },
       { name: 'sizes', type: 'text', label: 'Sizes', admin: { placeholder: '100vw', custom: { builderContent: false } } },
+      focalField('image', mediaCollection),
     ],
     ai: {
       description:
         `An image from the "${mediaCollection}" collection, stored by its document ID. ` +
         'Without an image it renders nothing on the site. Set "priority": true on the hero image (the largest image ' +
         'at the top: it loads eagerly with fetchpriority high). "sizes" is the HTML sizes attribute, e.g. ' +
-        '"(min-width: 768px) 50vw, 100vw". The media focal point (focalX, focalY) sets object-position.',
+        '"(min-width: 768px) 50vw, 100vw". The media focal point (focalX, focalY) sets object-position; "focal" ({ x, y } in percent) ' +
+        'sets it for this block only and wins over the media’s.',
       example: { type: 'image', props: { image: 1, alt: 'Team photo' }, className: 'w-full rounded-lg' },
     },
   })
@@ -365,13 +400,14 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     // Interactive content inside <a> is invalid HTML. `allow` limits direct children; `disallow`
     // refuses these types at any depth (a button inside a stack inside the link, for example).
     // `allowInline`: custom blocks marked `inline: true` (an icon, a badge) may go in directly too.
-    slots: { children: { label: 'Content', allow: LINK_CONTENT, disallow: INTERACTIVE, allowInline: true } },
+    // A video may go in (see LINK_CONTENT); the other interactive blocks stay out at any depth.
+    slots: { children: { label: 'Content', allow: LINK_CONTENT, disallow: INTERACTIVE.filter((type) => type !== 'video'), allowInline: true } },
     defaultClassName: 'block',
     ai: {
       description:
         'A clickable container: everything inside it links to one place. Use it for cards that link to a page. ' +
         `It holds only ${LINK_CONTENT.join(', ')} blocks and the site's inline blocks (see the slot's accepted types), ` +
-        'and never links, buttons, forms, menus or lists of links.',
+        'and never links, buttons, forms, menus or lists of links. A video inside a link uses "playback": "hover" (a silent loop while the card is pointed at), never controls or a dialog.',
       example: {
         type: 'link',
         props: { link: exampleLink },
@@ -540,6 +576,25 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     category: 'Media',
     fields: [
       {
+        name: 'playback',
+        type: 'select',
+        label: 'Playback',
+        defaultValue: 'inline',
+        options: [
+          { label: 'In the page', value: 'inline' },
+          { label: 'Silent loop on hover', value: 'hover' },
+          { label: 'Opens in a dialog with sound', value: 'dialog' },
+        ],
+        admin: { custom: { builderContent: false } },
+        custom: {
+          ai: {
+            description:
+              '"inline" plays in the page. "hover": the poster, and a silent loop that plays while the pointer is over it or its link has the focus. ' +
+              '"dialog": the poster (or a silent loop) with a play label; a click opens the video with sound and controls in a dialog.',
+          },
+        },
+      },
+      {
         name: 'source',
         type: 'select',
         label: 'Source',
@@ -577,19 +632,58 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       },
       { name: 'poster', type: 'upload', label: 'Poster image', relationTo: mediaCollection },
       {
+        name: 'previewVideo',
+        type: 'upload',
+        label: 'Silent loop',
+        relationTo: mediaCollection,
+        admin: { ...notInline, description: 'Optional. A short silent copy that plays on hover. Empty: the video itself, muted.' },
+      },
+      {
+        name: 'previewUrl',
+        type: 'text',
+        label: 'Silent loop link',
+        admin: { ...notInline, placeholder: 'A video file' },
+        custom: { ai: { description: 'Optional, instead of "previewVideo": a direct link to a short silent video file.' } },
+      },
+      {
+        name: 'playLabel',
+        type: 'text',
+        label: 'Play label',
+        localized: true,
+        admin: { ...when('playback', 'dialog'), placeholder: 'Play video' },
+      },
+      {
+        name: 'title',
+        type: 'text',
+        label: 'Video name',
+        localized: true,
+        admin: { ...notInline, description: 'Names the video for screen readers, for example "Client story: Yakr".' },
+      },
+      {
+        name: 'closeLabel',
+        type: 'text',
+        label: 'Close button name',
+        localized: true,
+        admin: { ...when('playback', 'dialog'), placeholder: 'Close video' },
+        custom: { ai: { description: 'Empty: "Close video". The close button’s name for screen readers.' } },
+      },
+      {
         name: 'autoplay',
         type: 'checkbox',
         label: 'Autoplay',
-        admin: { description: 'Works only when muted. Stays paused for visitors who ask for less motion.' },
+        admin: {
+          description: 'Works only when muted. With a dialog: the silent loop plays all the time. Stays paused for visitors who ask for less motion.',
+          custom: { builderCondition: { field: 'playback', equals: ['inline', 'dialog'] } },
+        },
       },
-      { name: 'loop', type: 'checkbox', label: 'Loop' },
-      { name: 'muted', type: 'checkbox', label: 'Muted' },
-      { name: 'controls', type: 'checkbox', label: 'Show controls', defaultValue: true },
+      { name: 'loop', type: 'checkbox', label: 'Loop', admin: inlineOnly },
+      { name: 'muted', type: 'checkbox', label: 'Muted', admin: inlineOnly },
+      { name: 'controls', type: 'checkbox', label: 'Show controls', defaultValue: true, admin: inlineOnly },
       {
         name: 'decorative',
         type: 'checkbox',
         label: 'Decorative',
-        admin: { description: 'For a background video: hidden from screen readers, no controls.' },
+        admin: { ...inlineOnly, description: 'For a background video: hidden from screen readers, no controls.' },
       },
       {
         name: 'priority',
@@ -599,7 +693,13 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         // Unlike images, a video never gets this from `priorityImages`: it would load the whole file.
         custom: { builderAutoPriority: false },
       },
+      focalField('poster', mediaCollection),
     ],
+    parts: {
+      play: { label: 'Play label' },
+      dialog: { label: 'Dialog' },
+      close: { label: 'Close button' },
+    },
     defaultClassName: 'w-full',
     ai: {
       description:
@@ -611,7 +711,14 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'set "autoplay", "muted", "loop" and "decorative": true (aria-hidden, no controls, no tab stop), "priority": ' +
         'true when it is the first thing on the page (the poster preloads with high fetch priority), ' +
         'a "poster", and className "absolute inset-0 -z-10 size-full object-cover". Optional "phoneVideo" (upload) or ' +
-        '"phoneUrl" (a video file link): a smaller copy, for example an upright crop, that screens up to 767 px wide load instead.',
+        '"phoneUrl" (a video file link): a smaller copy, for example an upright crop, that screens up to 767 px wide load instead. ' +
+        '"playback": "hover" shows the poster and plays a silent loop ("previewVideo" or "previewUrl", else the video muted) while the pointer is over the block or over the link ' +
+        'or button around it, or while that link has the focus; one hover video plays at a time; never for reduced motion. Put it in a link block for a card that links somewhere. ' +
+        '"playback": "dialog" renders a button: the poster (or the silent loop, on hover; always with "autoplay") and the "playLabel" text ' +
+        '(default "Play video"; part "play"); a click opens the video with sound and controls in a modal dialog (part "dialog", ' +
+        'backdrop with "backdrop:" classes; close button part "close"). Without a poster or loop it is a plain button with the label. "title" names the video for ' +
+        'screen readers. YouTube and Vimeo links play in the dialog too. The block className styles the box (e.g. "aspect-video overflow-hidden rounded-xl"). ' +
+        '"focal" ({ x, y } in percent) sets object-position for this block and wins over the poster’s focal point.',
       example: {
         type: 'video',
         props: { source: 'url', url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', controls: true },

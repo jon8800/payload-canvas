@@ -5,6 +5,7 @@ import { withoutBoundRequired } from '../core/bindings'
 import { layoutJsonSchema } from '../core/schema'
 import { validateLayout } from '../core/validate'
 import type { BlockDefinition } from '../core/types'
+import { builtinBlocks } from './builtins'
 import { defaultBlocks } from './defaults'
 import { isLinkField, linkField } from './link'
 
@@ -33,6 +34,12 @@ const fieldsOf = (blocks: BlockDefinition[], type: string) =>
   (blocks.find((b) => b.type === type)?.fields ?? []) as LooseField[]
 const linkFields = (blocks: BlockDefinition[], type: string) =>
   fieldsOf(blocks, type).find((f) => f.name === 'link')?.fields ?? []
+
+/** A link card with a video two levels down. */
+const linkCard = (props: Record<string, unknown>) => ({
+  version: 1,
+  blocks: [{ id: 'l', type: 'link', slots: { children: [{ id: 's', type: 'stack', slots: { children: [{ id: 'v', type: 'video', props }] } }] } }],
+})
 
 const buttonLayout = (link: unknown) => ({ version: 1, blocks: [{ id: 'b', type: 'button', props: { label: 'Go', link } }] })
 
@@ -78,8 +85,13 @@ describe('defaultBlocks', () => {
         ['video', 'assets'],
         ['phoneVideo', 'assets'],
         ['poster', 'assets'],
+        ['previewVideo', 'assets'],
       ],
     )
+    // The focal point pickers load their picture from the same collection.
+    const focal = (type: string) => fieldsOf(blocks, type).find((f) => f.name === 'focal')?.admin?.custom?.builderFocal
+    assert.deepEqual(focal('image'), { image: 'image', collection: 'assets' })
+    assert.deepEqual(focal('video'), { image: 'poster', collection: 'assets' })
   })
 
   it('link group: reference only with link collections, polymorphic, with JSON conditions', () => {
@@ -187,11 +199,25 @@ describe('defaultBlocks', () => {
 
   it('a link holds only non-interactive content, at any depth', () => {
     const slot = defaultBlocks().find((b) => b.type === 'link')?.slots?.children
-    for (const type of ['link', 'button', 'menu', 'richText', 'video', 'collectionList', 'form']) {
+    for (const type of ['link', 'button', 'menu', 'richText', 'collectionList', 'form']) {
       assert.ok(!slot?.allow?.includes(type), `${type} is allowed`)
       assert.ok(slot?.disallow?.includes(type), `${type} is not disallowed`)
     }
     assert.ok(slot?.allow?.includes('heading'))
+  })
+
+  it('a link holds a video only as a silent loop on hover', () => {
+    const blocks = defaultBlocks()
+    assert.deepEqual(validateLayout(linkCard({ playback: 'hover', source: 'url', url: '/a.mp4' }), blocks), [])
+    for (const props of [{ source: 'url', url: '/a.mp4' }, { playback: 'dialog', source: 'url', url: '/a.mp4' }]) {
+      const issues = validateLayout(linkCard(props), blocks)
+      assert.equal(issues.length, 1)
+      assert.equal(issues[0].code, 'nesting')
+      assert.match(issues[0].message, /silent loop on hover/)
+    }
+    // The link's slot lists the video; slots that render inside a button or summary still refuse it.
+    assert.ok(defaultBlocks().find((b) => b.type === 'link')?.slots?.children.allow?.includes('video'))
+    assert.ok(builtinBlocks({ include: ['popup'] })[0].slots?.trigger.disallow?.includes('video'))
   })
 
   it('the image is optional, so a section with an empty image can publish', () => {

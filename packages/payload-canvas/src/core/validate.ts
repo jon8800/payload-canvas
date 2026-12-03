@@ -174,6 +174,11 @@ function checkBlock(
     const ancestors = def.ancestors.map((t) => getBlockDefinition(blocks, t)?.label ?? t).join(' or ')
     report(path, `${typeLabel} can only go inside ${ancestors}`, 'nesting')
   }
+  // A link may hold a video only as a silent loop on hover: controls or a dialog button inside an
+  // <a> are invalid HTML (the link slot lets `video` in for hover cards).
+  if (type === 'video' && above.includes('link') && !(isPlainObject(value.props) && value.props.playback === 'hover')) {
+    report(path, 'A video inside a link plays only as a silent loop on hover. Set Playback to "Silent loop on hover".', 'nesting')
+  }
   const refusedBy = type ? banned.find((b) => b.type === type) : undefined
   if (refusedBy) report(path, `${typeLabel} cannot go inside ${refusedBy.by}`, 'nesting')
 

@@ -11,6 +11,7 @@
 import dynamic from 'next/dynamic'
 import type { BlockComponentProps } from '../render/types'
 import type { AutoplayVideoProps } from './AutoplayVideo'
+import type { DialogVideoProps, HoverVideoProps } from './VideoModes'
 import type { CarouselLabels } from './builtins/Carousel'
 import type { PopupLabels } from './builtins/Popup'
 import type { TabsLabels } from './builtins/Tabs'
@@ -31,3 +32,6 @@ export const EmbedPreview = dynamic(() => import('./builtins/EmbedPreview').then
 // Not a block: the part of the video block that starts an autoplaying video (`./AutoplayVideo`).
 export const AutoplayVideo = dynamic<AutoplayVideoProps>(() => import('./AutoplayVideo').then((module) => module.AutoplayVideo))
 export const Tab = lazyBlock(dynamic<BlockComponentProps>(() => import('./builtins/Tab').then((module) => module.Tab)))
+// Not blocks: the video block's hover and dialog modes (`./VideoModes`), in one chunk of their own.
+export const HoverVideo = dynamic<HoverVideoProps>(() => import('./VideoModes').then((module) => module.HoverVideo))
+export const DialogVideo = dynamic<DialogVideoProps>(() => import('./VideoModes').then((module) => module.DialogVideo))

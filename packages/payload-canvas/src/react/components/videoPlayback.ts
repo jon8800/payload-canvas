@@ -74,3 +74,29 @@ export function videoSourceFor(src: string, phoneSrc: string | undefined, phone:
 export function decorativeAttributes(decorative: boolean): { 'aria-hidden'?: 'true'; tabIndex?: -1 } {
   return decorative ? { 'aria-hidden': 'true', tabIndex: -1 } : {}
 }
+
+/** How the video block plays: in the page, a silent loop on hover, or in a dialog with sound. */
+export type VideoPlayback = 'inline' | 'hover' | 'dialog'
+
+/** The block's `playback` prop. Anything else is `inline`. */
+export function playbackOf(props: Record<string, unknown>): VideoPlayback {
+  return props.playback === 'hover' || props.playback === 'dialog' ? props.playback : 'inline'
+}
+
+/**
+ * Default look of the hover and dialog modes. `:where()` gives every rule no specificity, so any
+ * class on the block or its parts wins. The block's box (`className`) sizes the picture.
+ */
+export const VIDEO_CSS = [
+  ':where([data-video-trigger]){position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:inherit;cursor:pointer;overflow:hidden}',
+  ':where([data-video-trigger])>:where(img,video){display:block;width:100%;height:100%;object-fit:cover}',
+  ':where([data-video-play]){position:absolute;left:1rem;bottom:1rem;display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border-radius:999px;background:rgb(0 0 0/.65);color:#fff;font-size:.875rem;line-height:1.25}',
+  ':where([data-video-trigger][data-video-bare]) :where([data-video-play]){position:static}',
+  ':where([data-video-play-mark]){width:.75em;height:.75em;flex:none}',
+  ':where(dialog[data-video-dialog]){width:min(100% - 2rem,80rem);max-width:none;max-height:none;margin:auto;padding:0;border:0;background:transparent;overflow:visible}',
+  ':where(dialog[data-video-dialog])::backdrop{background:rgb(0 0 0/.85)}',
+  ':where([data-video-dialog]) :where(video,iframe){display:block;width:100%;max-height:calc(100dvh - 8rem);background:#000}',
+  ':where([data-video-dialog]) :where(iframe){aspect-ratio:16/9;height:auto;border:0}',
+  ':where([data-video-close]){position:absolute;top:-3rem;right:0;display:grid;place-items:center;width:2.5rem;height:2.5rem;padding:0;border:0;border-radius:999px;background:rgb(255 255 255/.15);color:#fff;cursor:pointer}',
+  ':where([data-video-close]) svg{width:1.25rem;height:1.25rem}',
+].join('\n')

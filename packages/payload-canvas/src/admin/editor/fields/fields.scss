@@ -402,6 +402,65 @@
     gap: calc(var(--base) * 0.5);
   }
 
+  // The focal point of one placement (FocalField.tsx): the picture with a mark, then x and y.
+  .builder-field-focal {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--base) * 0.4);
+  }
+
+  .builder-field-focal__picture {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: var(--style-radius-s, 4px);
+    background: var(--theme-elevation-50);
+    cursor: crosshair;
+    overflow: hidden;
+
+    img {
+      display: block;
+      width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      user-select: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-success-500, var(--theme-text));
+      outline-offset: 2px;
+    }
+  }
+
+  .builder-field-focal__mark {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 1px 4px rgb(0 0 0 / 0.4);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  .builder-field-focal__clear {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--theme-elevation-600);
+    font: inherit;
+    font-size: var(--be-text-s, 12px);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--theme-text);
+    }
+  }
+
   // Array field: Payload's look (Collapsible rows, drag handle, "..." row menu), sized for the
   // narrow inspector.
   .builder-field-array {
