@@ -2,7 +2,8 @@
 
 // The undo messages (see notify.ts) as Payload toasts: the admin's own Sonner toaster, with its
 // live region, so a screen reader reads them. A message stays 8 seconds, longer than Payload's 4,
-// to leave time to reach Undo; hovering it pauses the timer. Ctrl+Z works as well.
+// to leave time to reach Undo; hovering it pauses the timer. Ctrl+Z works as well. It shows at the
+// bottom centre, over the canvas: at the bottom right it would cover the inspector's fields.
 
 import { toast } from '@payloadcms/ui'
 
@@ -18,6 +19,7 @@ const notices = createUndoNotices({
     toast(text, {
       id,
       duration: UNDO_MS,
+      position: 'bottom-center',
       className: 'builder-undo-toast',
       classNames: { actionButton: 'builder-undo-toast__action' },
       action: { label: 'Undo', onClick: onUndo },

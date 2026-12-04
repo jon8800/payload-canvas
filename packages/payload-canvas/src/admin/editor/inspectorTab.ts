@@ -1,5 +1,6 @@
 // Which inspector tab a selected block opens on. Pure: no DOM, no React.
 
+import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { blockParts } from '../../core/classes'
 import type { BlockDefinition } from '../../core/types'
 
@@ -34,18 +35,34 @@ export function preferredTab(def: BlockDefinition | undefined, type: string, pic
   return lastPick
 }
 
+/** True when the block or one of its parts takes classes, so the Styles tab has controls. */
+export function hasStyles(def: BlockDefinition | undefined): boolean {
+  return def?.styles !== false || blockParts(def).length > 0
+}
+
 /**
- * The tab a block opens on: the preferred tab, unless the block has nothing to show there.
- * `allTabs` is false when the layout stores only content and classes (no Motion or Advanced).
+ * The tabs a block of this type shows. Only tabs that change something:
+ * - Styles when the block or one of its parts takes classes (`hasStyles`);
+ * - Motion and Advanced only when the layout stores them (`builderData`: not a Payload blocks field).
+ *   A live saved section has no element of its own on the site, so animations have nothing to
+ *   move: it gets Advanced (to hide it) without Motion.
  */
-export function tabFor(preferred: BlockTab, def: BlockDefinition | undefined, justAdded: boolean, allTabs: boolean): BlockTab {
+export function blockTabs(def: BlockDefinition | undefined, builderData: boolean): BlockTab[] {
+  const tabs: BlockTab[] = ['content']
+  if (hasStyles(def)) tabs.push('styles')
+  if (!builderData) return tabs
+  if (def?.type !== SECTION_REF_BLOCK) tabs.push('motion')
+  tabs.push('advanced')
+  return tabs
+}
+
+/** The tab a block opens on: the preferred tab, unless the block does not show it (`tabs`, from `blockTabs`). */
+export function tabFor(preferred: BlockTab, def: BlockDefinition | undefined, justAdded: boolean, tabs: readonly BlockTab[]): BlockTab {
   const hasFields = (def?.fields.length ?? 0) > 0
-  if (!allTabs && preferred !== 'content' && preferred !== 'styles') return 'content'
   // A block that was just added opens on its content, so typing starts at once.
   if (justAdded && hasFields) return 'content'
-  if (preferred !== 'content' && def?.styles === false) return 'content'
-  if (preferred === 'content' && !hasFields && def?.styles !== false) return 'styles'
-  return preferred
+  if (preferred === 'content' && !hasFields && tabs.includes('styles')) return 'styles'
+  return tabs.includes(preferred) ? preferred : 'content'
 }
 
 /** Reads a stored value of tab picks. Anything else gives no picks. */

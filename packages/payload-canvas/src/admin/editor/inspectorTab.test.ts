@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { sectionRefBlock } from '../../blocks/builtins/sectionRef'
 import type { BlockDefinition } from '../../core/types'
-import { contentFirst, parseTabPicks, preferredTab, tabFor } from './inspectorTab'
+import { blockTabs, contentFirst, parseTabPicks, preferredTab, tabFor } from './inspectorTab'
 
 const text = { name: 'text', type: 'text' } as BlockDefinition['fields'][number]
 
@@ -54,21 +55,54 @@ describe('preferredTab', () => {
   })
 })
 
+describe('blockTabs', () => {
+  it('shows every tab for a styled block in a JSON layout', () => {
+    assert.deepEqual(blockTabs(stack, true), ['content', 'styles', 'motion', 'advanced'])
+  })
+
+  it('leaves out Styles for a block without styles or parts', () => {
+    assert.deepEqual(blockTabs({ ...hero, styles: false }, true), ['content', 'motion', 'advanced'])
+  })
+
+  it('keeps Styles for a block without styles that has parts', () => {
+    assert.deepEqual(blockTabs({ ...carousel, styles: false }, true), ['content', 'styles', 'motion', 'advanced'])
+  })
+
+  it('gives a live saved section Advanced (to hide it) but no Styles or Motion', () => {
+    assert.deepEqual(blockTabs(sectionRefBlock(), true), ['content', 'advanced'])
+  })
+
+  it('leaves out Motion and Advanced when the layout cannot store them', () => {
+    assert.deepEqual(blockTabs(stack, false), ['content', 'styles'])
+    assert.deepEqual(blockTabs({ ...hero, styles: false }, false), ['content'])
+  })
+})
+
 describe('tabFor', () => {
+  const all = blockTabs(stack, true)
+
   it('opens a just added block with fields on Content', () => {
-    assert.equal(tabFor('styles', stack, true, true), 'content')
+    assert.equal(tabFor('styles', stack, true, all), 'content')
   })
 
   it('opens Styles for a block without fields', () => {
-    assert.equal(tabFor('content', divider, false, true), 'styles')
+    assert.equal(tabFor('content', divider, false, blockTabs(divider, true)), 'styles')
   })
 
-  it('opens Content for a block without styles', () => {
-    assert.equal(tabFor('styles', { ...hero, styles: false }, false, true), 'content')
+  it('opens Content for a block without the preferred tab', () => {
+    const plain = { ...hero, styles: false }
+    assert.equal(tabFor('styles', plain, false, blockTabs(plain, true)), 'content')
+    assert.equal(tabFor('motion', stack, false, blockTabs(stack, false)), 'content')
+    assert.equal(tabFor('motion', sectionRefBlock(), false, blockTabs(sectionRefBlock(), true)), 'content')
   })
 
-  it('opens Content when Motion and Advanced do not exist', () => {
-    assert.equal(tabFor('motion', stack, false, false), 'content')
+  it('keeps Advanced for a live saved section', () => {
+    assert.equal(tabFor('advanced', sectionRefBlock(), false, blockTabs(sectionRefBlock(), true)), 'advanced')
+  })
+
+  it('opens Styles on a block without styles that has parts', () => {
+    const parted = { ...carousel, styles: false }
+    assert.equal(tabFor('styles', parted, false, blockTabs(parted, true)), 'styles')
   })
 })
 

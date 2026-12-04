@@ -1272,6 +1272,20 @@
     }
   }
 
+  // The same box for a warning that does not stop a publish.
+  .builder-editor__block-problems--warning {
+    border-color: color-mix(in srgb, var(--theme-warning-500) 45%, transparent);
+    background: color-mix(in srgb, var(--theme-warning-500) 10%, transparent);
+
+    > svg {
+      color: var(--theme-warning-600, #b7791f);
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
   .builder-editor__block-problems-title {
     margin: 0;
     font-weight: var(--be-weight-strong);
@@ -1316,6 +1330,11 @@
     display: flex;
     flex-direction: column;
     gap: calc(var(--base) * 0.75);
+  }
+
+  // Why a block has no Styles tab, under its content fields.
+  .builder-editor__no-styles {
+    margin-top: calc(var(--base) * 0.75);
   }
 
   .builder-editor__empty--inspector {

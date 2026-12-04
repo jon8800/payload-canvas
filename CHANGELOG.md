@@ -12,7 +12,7 @@ Page builder fixes from a design review. The editor is now easier to read for pe
 
 ### Changed
 
-- **Big edits show a message with Undo.** Deleting, adding, duplicating or pasting a block shows, for example, "Deleted Hero and 23 blocks inside it · Undo". Only the person who made the change sees it. Undo reverses exactly that change; the message closes when another edit comes after it. Sections added from the library, the "+" picker or an empty page get it too.
+- **Big edits show a message with Undo.** Deleting, adding, duplicating or pasting a block shows, for example, "Deleted Hero and 23 blocks inside it · Undo". Only the person who made the change sees it. Undo reverses exactly that change; the message closes when another edit comes after it. Sections added from the library, the "+" picker or an empty page get it too. The message shows at the bottom centre, over the canvas, so it never covers the inspector.
 - **The "+" picker no longer highlights Stack when it opens,** so Enter adds nothing by accident. Type or use the arrow keys, then press Enter.
 - **On a laptop the canvas shows the Desktop layout shrunk to fit,** not the phone layout. Before, the two panels left about 470 px on a 1366 px screen, and the canvas showed the base (phone) layout. Buttons at both ends of the bottom bar and Ctrl+\ (⌘\ on a Mac) hide and show the side panels; the editor remembers the choice.
 - **The top bar fits at 1366 px.** The page status and the save state read as one status ("Changed · Saved 10 Nov"). Unpublish has its own icon. The page settings drawer shows the ID at the bottom.
@@ -26,6 +26,12 @@ Page builder fixes from a design review. The editor is now easier to read for pe
 - **Comment mode says it is on:** a bar at the top of the canvas with a Done button. The single key C turns it on.
 - **Readability:** placeholders and quiet text pass WCAG AA contrast (4.1:1 before), help text under the block name is no longer 11 px, and the assistant's input shows one focus ring. Style labels use Australian English (Centre, Capitalise, Colour).
 - **The image panel says when a picture's file is missing on the server,** instead of a broken thumbnail.
+
+### Fixed
+
+- **The inspector shows only the tabs that change something.** A saved section that stays in sync showed Styles and Motion tabs that sent you back to Content. It now has Content and Advanced (Hide), and Advanced leaves out ARIA, the id and data attributes, which a saved section has no element for. Any block with `styles: false` and no parts has no Styles tab; with parts, Styles opens on the part select. Under the content, one line says why there is no Styles tab: the saved section, the site's code, or a page that keeps only content (a Payload blocks field).
+- **The Styles tab says when a component drops its classes.** When no element of the selected block on the canvas has the block's classes (`builder-css`), the tab shows "Changes here do not show on the canvas" and what a developer must change. Before, edits did nothing and gave no reason.
+- **An empty image, video or custom code block shows its classes on the canvas.** The grey box's inline styles hid the block's background, border, corners, display, text colour and fixed size. Each of them now gives way to a class that sets the same thing, at any screen size or state.
 
 ## [0.6.31] - 2026-12-04
 

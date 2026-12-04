@@ -19,6 +19,42 @@ const BOX: CSSProperties = {
   font: '12px/1.4 system-ui, sans-serif',
 }
 
+const TEXT_SIZE = '(?:xs|sm|base|lg|\\d?xl)'
+
+/**
+ * Each inline style of the box, and the classes that set the same thing. An inline style beats
+ * every class, so the box leaves out a style when the block has such a class (at any screen size
+ * or state): an empty image with `bg-muted rounded-xl hidden md:block` shows that background,
+ * those corners and that display on the canvas.
+ */
+const SET_BY: readonly [style: keyof CSSProperties, classes: RegExp][] = [
+  ['display', /^(?:hidden|block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|table|flow-root|list-item)$/],
+  ['background', /^bg-/],
+  ['border', /^border(?:-|$)/],
+  ['borderRadius', /^rounded(?:-|$)/],
+  // Text colour: a `text-` class that is not a size, an alignment or a wrap mode.
+  ['color', new RegExp(`^text-(?!${TEXT_SIZE}$|left$|center$|right$|justify$|start$|end$|wrap$|nowrap$|balance$|pretty$|ellipsis$|clip$)`)],
+  ['font', new RegExp(`^(?:font-|leading-|text-${TEXT_SIZE}$)`)],
+  // Only a fixed height or width replaces the minimum: `h-full` in a parent without a height would be 0.
+  ['minHeight', /^(?:min-h-|(?:h|size)-(?:\d|\[|px$))/],
+  ['minWidth', /^(?:min-w-|(?:w|size)-(?:\d|\[|px$))/],
+  ['aspectRatio', /^aspect-/],
+]
+
+/** A class without its variants and important marks: `md:hover:!bg-red-500` -> `bg-red-500`. */
+function baseClass(token: string): string {
+  return token.replace(/^(?:[^\s:[\]]+:)*/, '').replace(/^!|!$/g, '')
+}
+
+/** The box's inline style, plus `extra`, without the styles the block's classes set. Pure. */
+export function placeholderStyle(className: string | undefined, extra?: CSSProperties): CSSProperties {
+  const style: CSSProperties = { ...BOX, ...extra }
+  const classes = (className ?? '').split(/\s+/).filter(Boolean).map(baseClass)
+  if (classes.length === 0) return style
+  for (const [key, test] of SET_BY) if (classes.some((c) => test.test(c))) delete style[key]
+  return style
+}
+
 /** Muted text inside the block's real element, so the placeholder keeps the block's font size. */
 export function PlaceholderText({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +64,7 @@ export function PlaceholderText({ children }: { children: ReactNode }) {
   )
 }
 
-/** A dashed box with a label, for media blocks without media. */
+/** A dashed box with a label, for media blocks without media. The block's classes win over the box's look. */
 export function PlaceholderBox({
   attributes,
   className,
@@ -41,7 +77,7 @@ export function PlaceholderBox({
   style?: CSSProperties
 }) {
   return (
-    <div {...attributes} data-builder-placeholder="" className={className} style={{ ...BOX, ...style }}>
+    <div {...attributes} data-builder-placeholder="" className={className} style={placeholderStyle(className, style)}>
       {label}
     </div>
   )

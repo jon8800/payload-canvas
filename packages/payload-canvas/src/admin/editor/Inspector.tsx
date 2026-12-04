@@ -5,8 +5,9 @@ import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from
 
 import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText } from '../../core'
 import type { Block, Operation } from '../../core/types'
-import { BLOCK_TABS, parseTabPicks, preferredTab, tabFor, type BlockTab, type TabPicks } from './inspectorTab'
+import { BLOCK_TABS, blockTabs, parseTabPicks, preferredTab, tabFor, type BlockTab, type TabPicks } from './inspectorTab'
 import { styleTarget } from './styles/styleTarget'
+import { classesOnCanvas } from './styles/canvasClasses'
 import { BlockIcon, Icon } from './icons'
 import { Tabs } from './ui/Tabs'
 import { useContentMode } from './contentMode'
@@ -157,10 +158,9 @@ function BlockPane() {
   const contentMode = useContentMode(runtime)
   // A Payload blocks field keeps only the classes of blocks with class keys: Content and Styles.
   const styled = block !== null && storesClasses(runtime, block.type)
-  const tab =
-    block && styled && !contentMode
-      ? tabFor(preferredTab(def, block.type, picks, chosen), def, block.id === addedId, storesBuilderData(runtime))
-      : 'content'
+  // Only the tabs that change something for this block.
+  const tabs: BlockTab[] = styled ? blockTabs(def, storesBuilderData(runtime)) : ['content']
+  const tab = block && !contentMode ? tabFor(preferredTab(def, block.type, picks, chosen), def, block.id === addedId, tabs) : 'content'
   const setTab = (next: BlockTab) => {
     setAddedId(null)
     setChosen(next)
@@ -199,29 +199,27 @@ function BlockPane() {
       <EditingBanner blockId={block.id} />
       <LocaleNote blockId={block.id} tab={tab} />
       {/* A Payload blocks field holds the blocks' own fields only: no tabs, the content shows; blocks with class keys add Styles. */}
-      {!contentMode && styled && (
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: 'content', label: 'Content' },
-            { id: 'styles', label: 'Styles' },
-            ...(storesBuilderData(runtime)
-              ? [
-                  { id: 'motion' as const, label: 'Motion' },
-                  { id: 'advanced' as const, label: 'Advanced' },
-                ]
-              : []),
-          ]}
-        />
-      )}
+      {!contentMode && tabs.length > 1 && <Tabs value={tab} onChange={setTab} options={tabs.map((id) => ({ id, label: TAB_LABELS[id] }))} />}
       {tab === 'content' && <BlockContentFields block={block} />}
       {tab === 'content' && block.type === SECTION_REF_BLOCK && <ComponentValuesPanel block={block} />}
-      {tab === 'styles' && styled && <StyleFields block={block} />}
-      {tab === 'motion' && storesBuilderData(runtime) && <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />}
-      {tab === 'advanced' && storesBuilderData(runtime) && <AdvancedFields block={block} />}
+      {tab === 'content' && !contentMode && !tabs.includes('styles') && <NoStylesNote type={block.type} styled={styled} />}
+      {tab === 'styles' && <StyleFields block={block} />}
+      {tab === 'motion' && <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />}
+      {tab === 'advanced' && <AdvancedFields block={block} />}
     </div>
   )
+}
+
+const TAB_LABELS: Record<BlockTab, string> = { content: 'Content', styles: 'Styles', motion: 'Motion', advanced: 'Advanced' }
+
+/** Why a block has no Styles tab, under its content. `styled`: the layout field keeps classes for this block type. */
+function NoStylesNote({ type, styled }: { type: string; styled: boolean }) {
+  const text = !styled
+    ? 'No Styles: this page keeps only the content of each block. The site’s code sets the design.'
+    : type === SECTION_REF_BLOCK
+      ? 'No Styles: the saved section sets the design. Use Edit saved section to change it.'
+      : 'No Styles: the site’s code sets the design of this block.'
+  return <p className="builder-editor__hint builder-editor__no-styles">{text}</p>
 }
 
 /** What stopped the last publish, for this block. */
@@ -347,13 +345,41 @@ function StyleFields({ block }: { block: Block }) {
           }))}
         />
       )}
+      {!part && blockStyles && <DroppedClassesNote block={block} />}
       {part ? (
         <StylesPanel key={part} block={block} part={part} />
       ) : !blockStyles ? (
-        <p className="builder-editor__hint">This block has no style controls.</p>
+        <p className="builder-editor__hint">Pick a part to style. The block itself takes no classes.</p>
       ) : (
         <StylesPanel block={block} />
       )}
+    </div>
+  )
+}
+
+/**
+ * A warning when the block's component drops its classes (`classesOnCanvas`): no change here can
+ * show. Checked a moment after each class change or canvas update, once the canvas has rendered.
+ */
+function DroppedClassesNote({ block }: { block: Block }) {
+  const runtime = useRuntime()
+  const measurement = useValue(runtime.measurement)
+  const className = block.className?.trim()
+  const [dropped, setDropped] = useState(false)
+  useEffect(() => {
+    // Without classes no element gets the marker. Without a measurement the canvas has not rendered.
+    if (!className || !measurement) return
+    const timer = setTimeout(() => setDropped(classesOnCanvas(runtime.iframeRef.current?.contentDocument, block.id) === false), 300)
+    return () => clearTimeout(timer)
+  }, [runtime, block.id, className, measurement])
+  if (!dropped || !className) return null
+  return (
+    <div className="builder-editor__block-problems builder-editor__block-problems--warning" role="note">
+      <Icon name="warning" size={14} />
+      <p>
+        Changes here do not show on the canvas: the block’s component does not use its classes. A developer must put <code>className</code> on the
+        component’s element.
+      </p>
     </div>
   )
 }
@@ -420,6 +446,8 @@ function AdvancedFields({ block }: { block: Block }) {
   const setAttr = (attrs: NonNullable<Extract<Operation, { type: 'update' }>['attrs']>) => runtime.store.apply({ type: 'update', id: block.id, attrs })
   // A block without an element of its own (styles: false) has no classes to hide it by screen size.
   const screens = def?.styles !== false
+  // A live saved section renders only the section's blocks: no element for ARIA, an id or data attributes.
+  const ownElement = block.type !== SECTION_REF_BLOCK
   // The Code group starts open when it holds something, so a set id never hides.
   const hasCode = Boolean(stored || (block.attrs?.data && Object.keys(block.attrs.data).length > 0))
 
@@ -452,43 +480,47 @@ function AdvancedFields({ block }: { block: Block }) {
           <p className="field-description">For lists like FAQs or team cards. Editors can copy, delete and reorder the items, but not restyle them.</p>
         </div>
       )}
-      <TextInput
-        description="The name screen readers read, for example for a link that shows only an icon."
-        label="ARIA label"
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
-        path={`builder.${block.id}.attrs.ariaLabel`}
-        value={block.attrs?.ariaLabel ?? ''}
-      />
-      <CheckboxInput
-        id={`builder-${block.id}-aria-hidden`}
-        name={`builder.${block.id}.attrs.ariaHidden`}
-        label="Hide from screen readers"
-        checked={block.attrs?.ariaHidden === true}
-        onToggle={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaHidden: e.target.checked || null })}
-      />
-      <FieldSection label="Code" description="For developers: an id for links to this block, and attributes for the site’s scripts." collapsed={!hasCode}>
-        <div>
+      {ownElement && (
+        <>
           <TextInput
-            description='Links to this block with "#id", for example "contact".'
-            label="HTML id"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              const text = e.target.value
-              const id = text.trim()
-              if (id === stored || idProblem(id)) {
-                setDraft({ text, source: stored })
-                return
-              }
-              setDraft({ text, source: id })
-              setAttr({ id: id || null })
-            }}
-            path={`builder.${block.id}.attrs.id`}
-            showError={problem !== null}
-            value={draft.text}
+            description="The name screen readers read, for example for a link that shows only an icon."
+            label="ARIA label"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
+            path={`builder.${block.id}.attrs.ariaLabel`}
+            value={block.attrs?.ariaLabel ?? ''}
           />
-          {problem && <InputError>{problem}</InputError>}
-        </div>
-        <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
-      </FieldSection>
+          <CheckboxInput
+            id={`builder-${block.id}-aria-hidden`}
+            name={`builder.${block.id}.attrs.ariaHidden`}
+            label="Hide from screen readers"
+            checked={block.attrs?.ariaHidden === true}
+            onToggle={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaHidden: e.target.checked || null })}
+          />
+          <FieldSection label="Code" description="For developers: an id for links to this block, and attributes for the site’s scripts." collapsed={!hasCode}>
+            <div>
+              <TextInput
+                description='Links to this block with "#id", for example "contact".'
+                label="HTML id"
+                onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                  const text = e.target.value
+                  const id = text.trim()
+                  if (id === stored || idProblem(id)) {
+                    setDraft({ text, source: stored })
+                    return
+                  }
+                  setDraft({ text, source: id })
+                  setAttr({ id: id || null })
+                }}
+                path={`builder.${block.id}.attrs.id`}
+                showError={problem !== null}
+                value={draft.text}
+              />
+              {problem && <InputError>{problem}</InputError>}
+            </div>
+            <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
+          </FieldSection>
+        </>
+      )}
     </div>
   )
 }
