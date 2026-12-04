@@ -15,6 +15,13 @@ export const CHANNEL = 'payload-builder' as const
  */
 export const STYLE_PART_ATTRIBUTE = 'data-builder-style-part'
 
+/**
+ * The colors of the canvas page, as CSS color strings from its computed style. `background`: the
+ * page's ground (the body's background, else the root's; empty when both are transparent).
+ * `color`: its text color. `scheme`: its `color-scheme` ("normal", "dark", "light dark", …).
+ */
+export type CanvasGround = { background: string; color: string; scheme: string }
+
 /** What the iframe needs besides the layout. Sent by the admin before the first layout. */
 export type CanvasInit = {
   blocks: BlockDefinition[]
@@ -134,8 +141,17 @@ export type CanvasImageTarget = {
 }
 
 export type CanvasToAdmin =
-  /** Repeated until the iframe has both `init` and a layout, so a reload never races. */
-  | { type: 'ready' }
+  /**
+   * Repeated until the iframe has both `init` and a layout, so a reload never races. `load`: the
+   * same number for every message of one page load (`performance.timeOrigin`); a new number means
+   * the canvas page loaded again.
+   */
+  | { type: 'ready'; load?: number }
+  /**
+   * The canvas shows the layout for the first time since it loaded. `ground`: the colors of its
+   * page, so the editor can draw its loading state in them the next time.
+   */
+  | { type: 'painted'; ground: CanvasGround }
   | { type: 'measure'; measurement: CanvasMeasurement }
   /**
    * Pointer position in iframe viewport coordinates. `control`: the pointer is over a canvas

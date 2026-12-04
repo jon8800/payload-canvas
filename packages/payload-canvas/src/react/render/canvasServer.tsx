@@ -15,8 +15,9 @@ import type {
   CanvasServerRequest,
   CanvasServerResponse,
   CanvasServerResult,
+  CanvasServerSingleRequest,
 } from './canvasServerTypes'
-import { SERVER_BLOCKS_PER_REQUEST } from './canvasServerTypes'
+import { MAX_BATCH_REQUESTS, SERVER_BLOCKS_PER_REQUEST } from './canvasServerTypes'
 import { isRecord } from './fields'
 import { defaultResolveLink } from './link'
 import { renderPreviewBlock } from './preview'
@@ -73,6 +74,8 @@ export type CanvasServerOptions = {
 
 /** At most this many blocks per request (the canvas sends no more). */
 const MAX_BLOCKS = SERVER_BLOCKS_PER_REQUEST
+/** At most this many requests in one batch. */
+const MAX_BATCH = MAX_BATCH_REQUESTS
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -161,53 +164,98 @@ export function createCanvasServer(options: CanvasServerOptions) {
     const payload = await getPayload({ config: options.config })
     const user = await adminUser(payload)
     if (!user) return { kind: 'error', error: 'Sign in to the admin to preview server blocks.' }
-    const blocks = options.blocks ?? siteCssConfigOf(payload)?.blocks ?? []
-    const resolveLink = options.resolveLink ?? defaultResolveLink
-    const scope = scopeOf(isRecord(request) ? request.scope : null)
-    const locale = scopeLocale(payload, scope.locale)
-    const localeOptions = { locale }
-
-    const context = await loadContext(payload, scope.context, user, localeArgs(localeOptions))
-    let pageData: PageData = {}
-    if (options.pageData) {
-      try {
-        pageData = await options.pageData({ payload, user, document: scope.document, context, locale })
-      } catch (error) {
-        payload.logger.error({ err: error, msg: '[builder] The canvas page data failed to load.' })
-        if (request.kind === 'pageData') return { kind: 'error', error: `Page data: ${message(error)}` }
-      }
+    // The sample document and the page data load once per scope in one call, for every request in it.
+    const shared = new Map<string, Promise<ScopeData>>()
+    const run = (single: CanvasServerSingleRequest) => handleRequest(options, payload, user, single, shared)
+    if (isRecord(request) && request.kind === 'batch') {
+      const list: unknown[] = Array.isArray(request.requests) ? request.requests.slice(0, MAX_BATCH) : []
+      const responses = await Promise.all(
+        list.map((item): Promise<CanvasServerResponse> =>
+          isRecord(item) && item.kind !== 'batch' ? run(item as CanvasServerSingleRequest) : Promise.resolve({ kind: 'error', error: 'Unknown request.' }),
+        ),
+      )
+      return { kind: 'batch', responses }
     }
-    if (request.kind === 'pageData') return { kind: 'pageData', data: pageData }
-    if (request.kind === 'frame') return renderCanvasFrame(options, { payload, user, scope, locale, context, pageData })
-    if (request.kind !== 'blocks' || !Array.isArray(request.blocks)) return { kind: 'error', error: 'Unknown request.' }
+    return run(request as CanvasServerSingleRequest)
+  }
+}
 
-    const items = request.blocks
-      .slice(0, MAX_BLOCKS)
-      .filter((item) => isRecord(item) && typeof item.key === 'string' && isBlock(item.block))
-    const results: Record<string, CanvasServerResult> = {}
-    let loaded: Block[] = []
+/** What every request of one scope shares: the scope, its locale, the sample document and the page data. */
+type ScopeData = {
+  scope: CanvasScope
+  locale: string | null
+  context: TemplateContext | null
+  pageData: PageData
+  /** The page data loader failed with this message. */
+  pageDataError: string | null
+}
+
+async function scopeData(options: CanvasServerOptions, payload: Payload, user: unknown, scope: CanvasScope): Promise<ScopeData> {
+  const locale = scopeLocale(payload, scope.locale)
+  const context = await loadContext(payload, scope.context, user, localeArgs({ locale }))
+  let pageData: PageData = {}
+  let pageDataError: string | null = null
+  if (options.pageData) {
     try {
-      // One load for every block: one `find` per collection.
-      const layout = normalizeLayout({ version: 1, blocks: items.map((item) => item.block) })
-      loaded = (await loadLayoutData(layout, blocks, payload, { draft: true, context, resolveLink, user, includeHidden: true, ...localeOptions })).blocks
+      pageData = await options.pageData({ payload, user, document: scope.document, context, locale })
     } catch (error) {
-      for (const item of items) results[item.key] = { error: `Data failed to load: ${message(error)}` }
-      return { kind: 'blocks', results }
+      payload.logger.error({ err: error, msg: '[builder] The canvas page data failed to load.' })
+      pageDataError = message(error)
     }
-    const components = options.components ?? {}
-    const byId = new Map(loaded.map((block) => [block.id, block]))
-    for (const item of items) {
-      const block = byId.get(item.block.id)
-      if (!block) {
-        results[item.key] = { error: 'The block is not valid.' }
-        continue
-      }
-      if (!components[block.type] && !(block.type in defaultComponents)) {
-        results[item.key] = { error: `No component for "${block.type}". Add it to the components of createCanvasServer.` }
-        continue
-      }
-      results[item.key] = { node: renderPreviewBlock(block, { components, blocks, resolveLink, context, pageData, canvasMode: scope.mode }) }
-    }
+  }
+  return { scope, locale, context, pageData, pageDataError }
+}
+
+/** One request (never a batch). */
+async function handleRequest(
+  options: CanvasServerOptions,
+  payload: Payload,
+  user: unknown,
+  request: CanvasServerSingleRequest,
+  shared: Map<string, Promise<ScopeData>>,
+): Promise<CanvasServerResponse> {
+  const blocks = options.blocks ?? siteCssConfigOf(payload)?.blocks ?? []
+  const resolveLink = options.resolveLink ?? defaultResolveLink
+  const requested = scopeOf(isRecord(request) ? request.scope : null)
+  const key = JSON.stringify(requested)
+  let data = shared.get(key)
+  if (!data) {
+    data = scopeData(options, payload, user, requested)
+    shared.set(key, data)
+  }
+  const { scope, locale, context, pageData, pageDataError } = await data
+  const localeOptions = { locale }
+
+  if (request.kind === 'pageData') return pageDataError === null ? { kind: 'pageData', data: pageData } : { kind: 'error', error: `Page data: ${pageDataError}` }
+  if (request.kind === 'frame') return renderCanvasFrame(options, { payload, user, scope, locale, context, pageData })
+  if (request.kind !== 'blocks' || !Array.isArray(request.blocks)) return { kind: 'error', error: 'Unknown request.' }
+
+  const items = request.blocks
+    .slice(0, MAX_BLOCKS)
+    .filter((item) => isRecord(item) && typeof item.key === 'string' && isBlock(item.block))
+  const results: Record<string, CanvasServerResult> = {}
+  let loaded: Block[] = []
+  try {
+    // One load for every block: one `find` per collection.
+    const layout = normalizeLayout({ version: 1, blocks: items.map((item) => item.block) })
+    loaded = (await loadLayoutData(layout, blocks, payload, { draft: true, context, resolveLink, user, includeHidden: true, ...localeOptions })).blocks
+  } catch (error) {
+    for (const item of items) results[item.key] = { error: `Data failed to load: ${message(error)}` }
     return { kind: 'blocks', results }
   }
+  const components = options.components ?? {}
+  const byId = new Map(loaded.map((block) => [block.id, block]))
+  for (const item of items) {
+    const block = byId.get(item.block.id)
+    if (!block) {
+      results[item.key] = { error: 'The block is not valid.' }
+      continue
+    }
+    if (!components[block.type] && !(block.type in defaultComponents)) {
+      results[item.key] = { error: `No component for "${block.type}". Add it to the components of createCanvasServer.` }
+      continue
+    }
+    results[item.key] = { node: renderPreviewBlock(block, { components, blocks, resolveLink, context, pageData, canvasMode: scope.mode }) }
+  }
+  return { kind: 'blocks', results }
 }

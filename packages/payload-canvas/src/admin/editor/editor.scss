@@ -1448,7 +1448,8 @@
     left: 0;
     overflow: hidden;
     border-radius: var(--be-radius-m);
-    background: #fff;
+    // The canvas page's ground from its last load (Canvas.tsx sets the variable), else the admin's.
+    background: var(--be-canvas-ground, var(--theme-elevation-0));
     box-shadow:
       0 0 0 1px var(--be-border),
       0 12px 40px rgb(0 0 0 / 0.14),
@@ -1462,6 +1463,87 @@
     width: 100%;
     height: 100%;
     border: 0;
+    transition: opacity 180ms var(--be-ease);
+
+    // Invisible until the canvas shows the layout: the page's empty ground and the browser's own
+    // backdrop never flash.
+    &[data-loading] {
+      opacity: 0;
+    }
+  }
+
+  // The canvas loading state: a short line that moves and a label, in the canvas page's ink.
+  .builder-editor__canvas-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    // A little above the middle, where the eye rests on an empty page.
+    padding-bottom: 10%;
+    color: color-mix(in srgb, var(--be-canvas-ink, var(--theme-elevation-800)) 62%, transparent);
+    pointer-events: none;
+    // Shown after a short wait: a fast load shows no loading state at all.
+    animation: builder-canvas-loading-in 200ms var(--be-ease) 250ms both;
+    transition: opacity 180ms var(--be-ease);
+
+    // The frame zooms; the loading state keeps its size.
+    > * {
+      scale: var(--be-inv, 1);
+    }
+
+    &[data-done] {
+      opacity: 0;
+      animation: none;
+    }
+  }
+
+  .builder-editor__canvas-loading-bar {
+    position: relative;
+    overflow: hidden;
+    width: 96px;
+    height: 2px;
+    border-radius: 1px;
+    background: color-mix(in srgb, currentColor 22%, transparent);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 32px;
+      border-radius: inherit;
+      background: currentColor;
+      animation: builder-canvas-loading-slide 1.1s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+    }
+  }
+
+  .builder-editor__canvas-loading-text {
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.01em;
+  }
+
+  @keyframes builder-canvas-loading-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes builder-canvas-loading-slide {
+    to {
+      translate: 64px 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .builder-editor__canvas-loading-bar::after {
+      animation: none;
+      inset: 0;
+      width: auto;
+      opacity: 0.5;
+    }
   }
 
   .builder-editor__notice {

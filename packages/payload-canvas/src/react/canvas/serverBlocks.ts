@@ -83,6 +83,8 @@ export function createServerBlocks(server: CanvasServer, options: ServerBlocksOp
   let timer: ReturnType<typeof setTimeout> | 0 = 0
   let firstQueued = 0
   let inflight = false
+  /** True once a request went out. */
+  let asked = false
   let idleWaiters: Array<() => void> = []
 
   const notify = (key: string) => {
@@ -115,7 +117,9 @@ export function createServerBlocks(server: CanvasServer, options: ServerBlocksOp
     if (timer) clearTimeout(timer)
     const now = Date.now()
     if (!firstQueued) firstQueued = now
-    const wait = Math.max(0, Math.min(debounceMs, firstQueued + maxWaitMs - now))
+    // The first render of the page asks at once (the blocks of one render arrive in one task); the
+    // debounce is for edits, which change a block many times in a row.
+    const wait = asked ? Math.max(0, Math.min(debounceMs, firstQueued + maxWaitMs - now)) : 0
     timer = setTimeout(() => {
       timer = 0
       void flush()
@@ -142,6 +146,7 @@ export function createServerBlocks(server: CanvasServer, options: ServerBlocksOp
       return
     }
     inflight = true
+    asked = true
     let response: CanvasServerResponse
     try {
       response = await server({ kind: 'blocks', scope, blocks: items })

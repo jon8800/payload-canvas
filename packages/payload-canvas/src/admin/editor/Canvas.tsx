@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { deepestBlockAt } from '../../core'
-import { unwrap, type CanvasToAdmin } from '../../protocol'
+import { unwrap, type CanvasGround, type CanvasToAdmin } from '../../protocol'
 import { ancestors } from './actions'
+import { CANVAS_LOADING, canvasLoadStep, groundScheme, groundVariables, loadGround, saveGround, type CanvasLoad } from './canvasGround'
 import { dragModeChoice, dropOutlinesChoice, prefersReducedMotion, useDragModeSetting, useDropOutlines } from './dnd/mode'
 import { dropAt } from './dnd/smooth'
 import { BlockIcon, Icon } from './icons'
@@ -47,6 +48,8 @@ const NO_PATH: never[] = []
 const STAGE_PADDING = 24
 const NOTICE_MS = 1800
 const WARNING_MS = 5000
+/** The loading state ends after this long at the latest, so a canvas that failed to start shows its problem. */
+const CANVAS_LOADING_MAX_MS = 20_000
 /** Times for the canvas to render a new block before it scrolls to it. */
 const REVEAL_DELAYS_MS = [120, 600]
 /** The "+" stays this long after the pointer leaves the canvas, so the pointer can reach it. */
@@ -67,6 +70,17 @@ export function Canvas() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const [stage, setStage] = useState({ width: 0, height: 0 })
+  // Until the canvas shows the layout, the iframe stays invisible and the frame shows the loading
+  // state, in the canvas page's colors from its last load (see canvasGround.ts).
+  // The editor renders the canvas in the browser only (after its live session), so storage is there.
+  const [ground, setGround] = useState<CanvasGround | null>(() => (typeof window === 'undefined' ? null : loadGround(config.canvasPath)))
+  const [load, setLoad] = useState<CanvasLoad>(CANVAS_LOADING)
+  // A canvas that never shows (its page failed before React ran) must not hide behind the loading state.
+  useEffect(() => {
+    if (load.shown) return
+    const timer = window.setTimeout(() => setLoad((current) => ({ ...current, shown: true })), CANVAS_LOADING_MAX_MS)
+    return () => window.clearTimeout(timer)
+  }, [load])
 
   // Track the space the stage offers. The frame fills it (desktop) or zooms out to fit.
   // Whole pixels, rounded down: `clientWidth` rounds a fractional width up (125 % display scaling),
@@ -191,7 +205,13 @@ export function Canvas() {
         case 'ready':
           // A reloaded canvas has no editing session.
           inline.set(null)
+          setLoad((current) => canvasLoadStep(current, message))
           sendAll()
+          return
+        case 'painted':
+          setLoad((current) => canvasLoadStep(current, message))
+          setGround(message.ground)
+          saveGround(runtime.config.canvasPath, message.ground)
           return
         case 'measure': {
           measurement.set(message.measurement)
@@ -222,6 +242,7 @@ export function Canvas() {
           return
         case 'error':
           runtime.canvasError.set(message.message)
+          setLoad((current) => canvasLoadStep(current, message))
           return
         case 'inlineStart':
           selectOwner(runtime, message)
@@ -392,7 +413,9 @@ export function Canvas() {
     transform: zoom === 1 ? undefined : `scale(${zoom})`,
     '--be-zoom': zoom,
     '--be-inv': 1 / zoom,
+    ...groundVariables(ground),
   } as CSSProperties
+  const loading = !load.shown
 
   return (
     <section className="builder-editor__stage">
@@ -424,8 +447,14 @@ export function Canvas() {
               src={config.canvasPath}
               title="Canvas"
               className="builder-editor__iframe"
-              style={{ pointerEvents: locked ? 'none' : undefined }}
+              data-loading={loading || undefined}
+              style={{ pointerEvents: locked ? 'none' : undefined, colorScheme: groundScheme(ground) }}
             />
+            {/* One element in both states: it fades out when the canvas shows the layout. */}
+            <output className="builder-editor__canvas-loading" data-done={loading ? undefined : ''} aria-hidden={!loading}>
+              <span className="builder-editor__canvas-loading-bar" />
+              <span className="builder-editor__canvas-loading-text">Loading canvas</span>
+            </output>
             <Overlay />
             <CommentLayer />
           </div>

@@ -9,6 +9,9 @@ import type { PageData } from './types'
 /** At most this many blocks per request. The canvas sends more in several requests. */
 export const SERVER_BLOCKS_PER_REQUEST = 100
 
+/** At most this many requests in one batch. */
+export const MAX_BATCH_REQUESTS = 20
+
 /** A document by collection and id. */
 export type CanvasDocumentRef = { collection: string; id: string | number }
 
@@ -30,7 +33,8 @@ export type CanvasScope = {
   mode?: 'canvas' | 'thumbnail'
 }
 
-export type CanvasServerRequest =
+/** One request to the canvas server action. */
+export type CanvasServerSingleRequest =
   /** The page data for this scope (the `pageData` loader). */
   | { kind: 'pageData'; scope: CanvasScope }
   /**
@@ -40,6 +44,15 @@ export type CanvasServerRequest =
   | { kind: 'blocks'; scope: CanvasScope; blocks: Array<{ key: string; block: Block }> }
   /** The page frame of the scope's document: the app's page around the layout, with its regions. */
   | { kind: 'frame'; scope: CanvasScope }
+
+export type CanvasServerRequest =
+  | CanvasServerSingleRequest
+  /**
+   * Several requests in one call (Next.js runs the server actions of a page one after another).
+   * The answer is a `batch` with one response per request, in the same order. The sample document
+   * and the page data load once per scope for the whole batch.
+   */
+  | { kind: 'batch'; requests: CanvasServerSingleRequest[] }
 
 /** One rendered block, or why it failed. */
 export type CanvasServerResult = { node: ReactNode } | { error: string }
@@ -54,6 +67,8 @@ export type CanvasServerResponse =
    */
   | { kind: 'frame'; node: ReactNode | null; values: Record<string, unknown>; missing?: true }
   | { kind: 'blocks'; results: Record<string, CanvasServerResult> }
+  /** The answers to a `batch` request, in its order. */
+  | { kind: 'batch'; responses: CanvasServerResponse[] }
   /** The request failed as a whole (for example: not signed in). */
   | { kind: 'error'; error: string }
 

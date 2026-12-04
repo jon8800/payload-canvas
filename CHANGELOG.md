@@ -4,6 +4,24 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.27] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.27`.
+
+### Fixed
+
+- **The canvas no longer shows a white frame while it loads.** The frame behind the iframe was always white (`background: #fff`), and the iframe showed the empty page before the layout. On a dark site the editor saw a white box for one to three seconds and could not tell a slow canvas from a broken one. Now the iframe stays invisible until the canvas shows the layout, and the frame shows **Loading canvas** with a short moving line. The loading state shows only after a quarter of a second, so a fast load shows none. The frame and the loading state use the colors of the canvas page from its last load: the canvas sends its background, text color and `color-scheme` with a new `painted` message, and the browser keeps them for that canvas route. Before the first load the frame uses the admin's colors. The iframe gets the page's `color-scheme`, so the browser paints no backdrop of its own. After 20 seconds without the layout, the canvas shows anyway, so an error in it is visible. Reduced motion: the line does not move.
+
+### Changed
+
+- **The canvas asks its server action less often when it opens.** Next.js runs the server actions of a page one after another, so the frame request waited for the page data request. The canvas now sends requests that wait together as one call (`batchedServer`): the page data and the frame come in one call, and the sample document and the page data load once for both. `createCanvasServer` answers the new request kind `{ kind: 'batch', requests }` with `{ kind: 'batch', responses }`. An app's action that passes the request on to `createCanvasServer` needs no change. An action that handles the kinds itself and does not answer a batch gets each request alone, as before.
+- **Server-rendered blocks ask at once on the first render.** The 250 ms wait is for edits; before, the first render of the page waited for it too.
+- The `ready` message carries `load` (the page load's `performance.timeOrigin`), so the editor knows when the canvas page loaded again.
+
+### Added
+
+- `CanvasServerSingleRequest`, `MAX_BATCH_REQUESTS` and the `batch` request and response kinds in `payload-canvas/react/server`'s types; `CanvasGround` in `payload-canvas/protocol`.
+
 ## [0.6.26] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.26`.

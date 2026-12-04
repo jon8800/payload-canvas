@@ -46,6 +46,7 @@ import { createCanvasDrag } from './drag'
 import { forgetDoc } from './fetchDocs'
 import { editableAt, firstEditable, type EditableTarget } from './inline/dom'
 import { FrameBoundary, FrameProblem, NO_OUTLET, NO_SERVER, regionData, requestFrame, type FrameView } from './frame'
+import { readCanvasGround } from './ground'
 import { createCanvasMapper, ownerOf } from './inline/mapper'
 import { bindingFor, inlineKind, valueAtPath, withPropValue } from './inline/model'
 import { startPlainSession, type InlineSession, type SessionOptions } from './inline/session'
@@ -53,6 +54,7 @@ import { measure, sameMeasurement } from './measure'
 import { createCanvasMotion } from './motion'
 import { resolveCanvasLayouts } from './resolveLayout'
 import { ServerBlocksContext } from './ServerBlock'
+import { batchedServer } from './serverBatch'
 import { createServerBlocks } from './serverBlocks'
 import { withServerBlocks } from './serverComponents'
 import { shareStructure } from './share'
@@ -282,7 +284,9 @@ export function canvasScope(init: CanvasInit | null, context: TemplateContext | 
   }
 }
 
-function EditorCanvas({ blocks, components, plugins, resolveLink, server }: BuilderCanvasProps) {
+function EditorCanvas({ blocks, components, plugins, resolveLink, server: appServer }: BuilderCanvasProps) {
+  // Requests that wait for each other (the page data and the frame) go out as one call.
+  const [server] = useState(() => (appServer ? batchedServer(appServer) : undefined))
   const [init, setInit] = useState<CanvasInit | null>(null)
   const [layout, setLayout] = useState<Layout | null>(null)
   // The document a template renders (the editor's sample document). Null on normal pages.
@@ -601,7 +605,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     const isControl = (target: EventTarget | null, x: number, y: number) => Boolean(controlAt(target)) || onBackdrop(target, x, y)
 
     // Either side may load first, so repeat `ready` until the init data and a layout arrive.
-    const readyTimer = window.setInterval(() => send({ type: 'ready' }), 250)
+    const readyTimer = window.setInterval(() => send({ type: 'ready', load: performance.timeOrigin }), 250)
     const stopReady = () => {
       if (hasInit && hasLayout) window.clearInterval(readyTimer)
     }
@@ -927,7 +931,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
     document.addEventListener('dragleave', onDragLeave)
     document.addEventListener('drop', onDrop)
     observer.current = new ResizeObserver(scheduleMeasure)
-    send({ type: 'ready' })
+    send({ type: 'ready', load: performance.timeOrigin })
 
     return () => {
       window.clearInterval(readyTimer)
@@ -1175,6 +1179,15 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server }: Buil
   // The classes' stylesheet first, so blocks never show without their classes.
   const classesReady = !init?.classesEndpoint || compiler.status === 'failed' || classSheet !== null
   const visible = shown && compiler.status !== 'loading' && pageData !== undefined && !frameLoading && classesReady
+
+  // The first render with the layout since the canvas loaded: the editor ends its loading state
+  // and keeps the page's colors for the next load. After the commit, so the layout is on the page.
+  const painted = useRef(false)
+  useEffect(() => {
+    if (!visible || painted.current || window.parent === window) return
+    painted.current = true
+    send({ type: 'painted', ground: readCanvasGround(document) })
+  }, [visible])
 
   // Observes the current block and slot elements and measures.
   const observeBlocks = useCallback(() => {

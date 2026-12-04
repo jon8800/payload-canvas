@@ -21,6 +21,7 @@ function fakeServer(answer?: (request: CanvasServerRequest) => CanvasServerRespo
     if (answer) return answer(request)
     if (request.kind === 'pageData') return { kind: 'pageData', data: { n: 1 } }
     if (request.kind === 'frame') return { kind: 'frame', node: null, values: {} }
+    if (request.kind !== 'blocks') return { kind: 'error', error: 'Unknown request.' }
     return { kind: 'blocks', results: Object.fromEntries(request.blocks.map(({ key, block }) => [key, { node: block.id }])) }
   }
   return { server, requests }
@@ -139,4 +140,18 @@ test('more than 100 blocks go out in requests of at most 100, and every block ge
   const sizes = requests.map((request) => (request.kind === 'blocks' ? request.blocks.length : 0))
   assert.deepEqual(sizes, [100, 100, 30])
   for (const [i, key] of keys.entries()) assert.deepEqual(store.get(key), { status: 'ready', node: `b${i}` })
+})
+
+test('the first request goes out at once; later changes wait for the debounce', async () => {
+  const { server, requests } = fakeServer()
+  const store = createServerBlocks(server, { debounceMs: 60_000, maxWaitMs: 60_000 })
+  const [a, b] = layout.blocks
+  store.want(store.keyOf(a), a)
+  store.want(store.keyOf(b), b)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(requests.length, 1, 'the first render does not wait for the debounce')
+  const changed = { ...a, props: { count: 4 } }
+  store.want(store.keyOf(changed), changed)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.equal(requests.length, 1, 'an edit waits')
 })
