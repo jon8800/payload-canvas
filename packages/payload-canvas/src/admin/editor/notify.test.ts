@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import type { Block, Layout, Operation } from '../../core/types'
-import { addedSectionText, createUndoNotices, deletedText, descendantCount, type UndoToasts } from './notify'
+import { addedSectionText, clipName, createUndoNotices, deletedText, descendantCount, type UndoToasts } from './notify'
 import { createEditorStore } from './store'
 
 const heading = (id: string): Block => ({ id, type: 'heading', props: { text: id } })
@@ -36,6 +36,17 @@ describe('message text', () => {
     assert.equal(deletedText('Hero', 1), 'Deleted Hero and 1 block inside it')
     assert.equal(deletedText('Hero', 23), 'Deleted Hero and 23 blocks inside it')
     assert.equal(deletedText('Hero', 1200, ), 'Deleted Hero and 1,200 blocks inside it')
+  })
+
+  it('cuts a long name to 40 characters, never inside an emoji', () => {
+    assert.equal(clipName('Hero'), 'Hero')
+    const long = clipName('Aleksandra Wiśniewska-Kowalczyk’s testimonials for the Q3 Board Deck')
+    assert.equal(Array.from(long).length, 40)
+    assert.ok(long.endsWith('…'))
+    assert.equal(clipName('Line one\nLine two'), 'Line one Line two')
+    const emoji = clipName(`${'a'.repeat(38)}🦊🦊🦊`)
+    assert.ok(!emoji.includes('�') && emoji.endsWith('🦊…'))
+    assert.equal(addedSectionText('A'.repeat(60)), `Added the ${'A'.repeat(39)}… section`)
   })
 
   it('names an added section once', () => {

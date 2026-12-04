@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
-import { deepestBlockAt } from '../../core'
+import { deepestBlockAt, type Block } from '../../core'
 import { unwrap, type CanvasGround, type CanvasToAdmin } from '../../protocol'
 import { ancestors } from './actions'
 import { CANVAS_LOADING, canvasLoadStep, groundScheme, groundVariables, loadGround, saveGround, type CanvasLoad } from './canvasGround'
@@ -23,6 +23,7 @@ import {
 import { regionAt, selectOwner } from './regions/select'
 import { partAt, samePart } from './parts/select'
 import { blockName } from './names'
+import { collapsePath } from './crumbs'
 import { MenuButton } from './menu/Menu'
 import { playMotion } from './motion/play'
 import { useCanvasMenus } from './menu/useCanvasMenus'
@@ -609,6 +610,25 @@ function StatusBar({
   const { tokens } = useStyleTokens(runtime.config.tokensEndpoint)
   const widths = useMemo(() => breakpointWidths(withFallback(tokens)), [tokens])
   const px = Math.round(frameWidth)
+  // A deep block: the first item, "…" for the levels between, and the last two.
+  const crumbs = collapsePath(path)
+  const nameOf = (block: Block) => blockName(block, runtime.blockLabel(block.type))
+  const crumb = (block: Block, separator: boolean) => (
+    <span key={block.id} className="builder-editor__crumb-item">
+      {separator && <Icon name="chevronRight" size={12} className="builder-editor__crumb-sep" />}
+      <button
+        type="button"
+        className="builder-editor__crumb"
+        aria-current={block.id === path[path.length - 1]?.id ? 'true' : undefined}
+        onClick={() => runtime.store.select(block.id)}
+        onPointerEnter={() => runtime.store.hover(block.id)}
+        onPointerLeave={() => runtime.store.hover(null)}
+      >
+        <BlockIcon name={runtime.blockIcon(block.type)} size={14} />
+        <span className="builder-editor__crumb-text">{nameOf(block)}</span>
+      </button>
+    </span>
+  )
 
   return (
     <footer className="builder-editor__statusbar">
@@ -620,22 +640,25 @@ function StatusBar({
               <Icon name="cursor" size={14} /> Nothing selected
             </span>
           ) : (
-            path.map((block, i) => (
-              <span key={block.id} className="builder-editor__crumb-item">
-                {i > 0 && <Icon name="chevronRight" size={12} className="builder-editor__crumb-sep" />}
-                <button
-                  type="button"
-                  className="builder-editor__crumb"
-                  aria-current={i === path.length - 1 ? 'true' : undefined}
-                  onClick={() => runtime.store.select(block.id)}
-                  onPointerEnter={() => runtime.store.hover(block.id)}
-                  onPointerLeave={() => runtime.store.hover(null)}
-                >
-                  <BlockIcon name={runtime.blockIcon(block.type)} size={14} />
-                  {blockName(block, runtime.blockLabel(block.type))}
-                </button>
-              </span>
-            ))
+            <>
+              {crumbs.head.map((block, i) => crumb(block, i > 0))}
+              {crumbs.hidden.length > 0 && (
+                <span className="builder-editor__crumb-item">
+                  <Icon name="chevronRight" size={12} className="builder-editor__crumb-sep" />
+                  <MenuButton
+                    className="builder-editor__crumb builder-editor__crumb--more"
+                    triggerLabel={`${crumbs.hidden.length} more levels`}
+                    tooltip={`${crumbs.hidden.length} more levels`}
+                    label="Levels in the path"
+                    side="top"
+                    items={() => crumbs.hidden.map((block) => ({ label: nameOf(block), icon: <BlockIcon name={runtime.blockIcon(block.type)} size={14} />, run: () => runtime.store.select(block.id) }))}
+                  >
+                    …
+                  </MenuButton>
+                </span>
+              )}
+              {crumbs.tail.map((block) => crumb(block, true))}
+            </>
           )}
         </nav>
       </div>

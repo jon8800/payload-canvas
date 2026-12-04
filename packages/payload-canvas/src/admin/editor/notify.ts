@@ -12,6 +12,15 @@ export function descendantCount(block: Block): number {
   return childrenOf(block).reduce((total, child) => total + 1 + descendantCount(child), 0)
 }
 
+/** Longest name in a message, in characters: a longer one ends in "…", so the message stays one or two lines. */
+const NAME_MAX = 40
+
+/** The name, cut to `NAME_MAX` characters with "…". Counts whole characters, so an emoji is never split. */
+export function clipName(name: string): string {
+  const chars = Array.from(name.replace(/\s+/g, ' ').trim())
+  return chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX - 1).join('').trimEnd()}…` : chars.join('')
+}
+
 /** "Deleted Hero", or "Deleted Hero and 23 blocks inside it". */
 export function deletedText(name: string, inside: number): string {
   if (inside === 0) return `Deleted ${name}`
@@ -20,7 +29,7 @@ export function deletedText(name: string, inside: number): string {
 
 /** "Added the Hero section". A name that already ends in "section" gets no second one. */
 export function addedSectionText(label: string): string {
-  const name = label.trim() || 'new'
+  const name = clipName(label) || 'new'
   return /\bsection$/i.test(name) ? `Added the ${name}` : `Added the ${name} section`
 }
 

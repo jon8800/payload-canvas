@@ -240,8 +240,9 @@
     --status: var(--theme-elevation-400);
 
     display: inline-flex;
-    // On a narrow bar the save text gives way (it truncates); the title keeps its minimum.
-    flex: 0 1 auto;
+    // The title gives way first (it ends in "…"): a long title must never push the save text out
+    // of its pill and under the Undo button. Small laptops let the save text truncate too (below).
+    flex: none;
     align-items: center;
     min-width: 0;
     height: 24px;
@@ -478,6 +479,10 @@
     .builder-bar__crumbs > .builder-bar__crumb,
     .builder-bar__crumbs > .builder-bar__crumb + .builder-bar__crumb-sep {
       display: none;
+    }
+
+    .builder-bar__status-group {
+      flex: 0 1 auto;
     }
 
     .builder-bar__save-text {

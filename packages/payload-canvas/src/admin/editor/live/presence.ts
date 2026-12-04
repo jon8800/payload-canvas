@@ -48,10 +48,13 @@ export function cursorPoint(measurement: CanvasMeasurement, cursor: Collaborator
   return { x: rect.x + cursor.x * rect.width, y: rect.y + cursor.y * rect.height }
 }
 
+/** The first whole character, not UTF-16 unit: an emoji first ("🦊 Fox") would give half a character. */
+const firstChar = (word: string | undefined) => (word ? (Array.from(word)[0] ?? '') : '')
+
 /** "Ana Lima" -> "AL", "builder-dev2@local.test" -> "BD". */
 export function initials(name: string): string {
   const parts = name.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase()
+  return ((firstChar(parts[0]) || '?') + firstChar(parts[1])).toUpperCase()
 }
 
 /** A short display name: the part before "@" for emails. */

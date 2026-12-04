@@ -52,6 +52,9 @@ describe('presence helpers', () => {
     assert.equal(initials('Ana Lima'), 'AL')
     assert.equal(initials('builder-dev2@local.test'), 'BD')
     assert.equal(initials(''), '?')
+    // Whole characters: an emoji first is not cut in half.
+    assert.equal(initials('🦊 Fox'), '🦊F')
+    assert.equal(initials('Ólafur Darri'), 'ÓD')
     assert.equal(shortName('builder-dev@local.test'), 'builder-dev')
     assert.equal(shortName('Claude'), 'Claude')
   })

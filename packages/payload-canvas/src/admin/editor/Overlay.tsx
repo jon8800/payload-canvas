@@ -198,7 +198,7 @@ export function Overlay() {
         <div className="builder-editor__hover" style={box(hoverRect)} {...componentMark(hovered)}>
           <span {...tagProps(hoverRect, 'hover')}>
             <BlockIcon name={runtime.blockIcon(hovered.type)} size={12} />
-            {blockName(hovered, runtime.blockLabel(hovered.type))}
+            <span className="builder-editor__tag-name">{blockName(hovered, runtime.blockLabel(hovered.type))}</span>
           </span>
         </div>
       )}
@@ -220,7 +220,7 @@ export function Overlay() {
             {!drag && !editing && (
               <span {...tagProps(selectedRect, undefined, selectedRect.width * zoom < NARROW_BLOCK)}>
                 <BlockIcon name={runtime.blockIcon(selected.type)} size={12} />
-                {blockName(selected, runtime.blockLabel(selected.type))}
+                <span className="builder-editor__tag-name">{blockName(selected, runtime.blockLabel(selected.type))}</span>
                 {selected.bindings && Object.keys(selected.bindings).length > 0 && (
                   <span className="builder-editor__tag-bound" data-tooltip="Shows data from a document">
                     <Icon name="bind" size={11} />
@@ -292,7 +292,7 @@ export function Overlay() {
             {tagged && (
               <span {...tagProps(rect, 'remote')}>
                 <Icon name={change.actor.type === 'ai' ? 'sparkle' : 'user'} size={12} />
-                {shortName(change.actor.label)}
+                <span className="builder-editor__tag-name">{shortName(change.actor.label)}</span>
               </span>
             )}
           </div>

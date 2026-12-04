@@ -24,7 +24,7 @@ import { normalizeClasses, parseStyles, setStylesOps, stylesText, type CopiedSty
 import type { Runtime } from './runtime'
 import { countText } from './counts'
 import { blockName } from './names'
-import { addedSectionText, deletedText, descendantCount } from './notify'
+import { addedSectionText, clipName, deletedText, descendantCount } from './notify'
 import { showUndo } from './notifyToast'
 
 /**
@@ -121,7 +121,8 @@ export function insertNewBlockAt(runtime: Runtime, type: string, to: Position, t
 
 /** The block's name as Layers shows it: its own name, else its type ("Section" for a section Stack). */
 function nameOf(runtime: Runtime, block: Block): string {
-  return blockName(block, runtime.blockLabel(block.type))
+  // For the Undo messages: a long name ends in "…".
+  return clipName(blockName(block, runtime.blockLabel(block.type)))
 }
 
 /** Inserts a section's blocks at `to` (see insertBlocks) and says so, with Undo ("Added the Hero section"). */
