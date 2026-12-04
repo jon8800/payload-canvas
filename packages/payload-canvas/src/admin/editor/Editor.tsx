@@ -22,6 +22,7 @@ import { dropAt, endSmoothDrag, isSmoothDrag, MAKE_ROOM_EASING, SETTLE_EASING, s
 import { Inspector } from './Inspector'
 import { CommentsOrInspector } from './comments/CommentsPanel'
 import { useCommentFromURL } from './comments/useCommentFromURL'
+import { EditorBody } from './layout/EditorBody'
 import { LeftPanel } from './layout/LeftPanel'
 import { selectLeftTab } from './layout/leftTabs'
 import { applySizes, readSizes } from './layout/panels'
@@ -59,6 +60,25 @@ function startAutoScroll(runtime: Runtime): () => void {
     else if (fromBottom < AUTO_SCROLL_EDGE) runtime.postToCanvas({ type: 'scrollBy', dx: 0, dy: step(fromBottom) })
   }, AUTO_SCROLL_TICK_MS)
   return () => window.clearInterval(timer)
+}
+
+/** The panels and the stage as placeholders: before the first session, and while a panel suspends. */
+function EditorLoading() {
+  return (
+    <div className="builder-editor__body builder-editor__body--loading" aria-busy="true" aria-label="Loading the editor">
+      <aside className="builder-editor__left">
+        <ShimmerEffect height="30px" />
+        <ShimmerEffect height="240px" />
+      </aside>
+      <div className="builder-editor__stage">
+        <ShimmerEffect height="100%" />
+      </div>
+      <aside className="builder-editor__right">
+        <ShimmerEffect height="34px" />
+        <ShimmerEffect height="240px" />
+      </aside>
+    </div>
+  )
 }
 
 type EditorProps = {
@@ -225,7 +245,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProp
         <div ref={rootRef} className="builder-editor">
           <TopBar icon={icon} />
           {ready ? (
-            <div className="builder-editor__body">
+            <EditorBody fallback={<EditorLoading />}>
               <aside className="builder-editor__left">
                 <LeftPanel />
               </aside>
@@ -237,21 +257,9 @@ export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProp
                   <Inspector />
                 </CommentsOrInspector>
               </aside>
-            </div>
+            </EditorBody>
           ) : (
-            <div className="builder-editor__body builder-editor__body--loading" aria-busy="true" aria-label="Loading the editor">
-              <aside className="builder-editor__left">
-                <ShimmerEffect height="30px" />
-                <ShimmerEffect height="240px" />
-              </aside>
-              <div className="builder-editor__stage">
-                <ShimmerEffect height="100%" />
-              </div>
-              <aside className="builder-editor__right">
-                <ShimmerEffect height="34px" />
-                <ShimmerEffect height="240px" />
-              </aside>
-            </div>
+            <EditorLoading />
           )}
           <DragLayer />
           <SectionDialog />

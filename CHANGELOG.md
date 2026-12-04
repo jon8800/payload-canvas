@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.25] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.25`.
+
+### Fixed
+
+- **The editor no longer reloads again and again when a rich text field is in the right panel** (in development). Payload's Lexical field (`RenderLexical`) arrives from the server and suspends while it loads. The editor had no Suspense boundary, so the admin page's boundary waited. In Strict Mode, React runs every effect inside a boundary again when it shows its content, and that closed the editor's live session: the editor showed its loading state, the panels mounted again and the field suspended again. A form's settings hold two rich text fields (the confirmation message and the email message), so the form editor reloaded about twice a second. Each rich text field now has its own boundary with a placeholder, and the editor's panels and canvas have one too (`EditorBody`), so only the part that loads waits and the live session stays open.
+
 ## [0.6.24] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.24`.

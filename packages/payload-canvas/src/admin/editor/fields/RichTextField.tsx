@@ -1,9 +1,9 @@
 'use client'
 
-import { DocumentInfoProvider, useAuth } from '@payloadcms/ui'
+import { DocumentInfoProvider, ShimmerEffect, useAuth } from '@payloadcms/ui'
 import { RenderLexical } from '@payloadcms/richtext-lexical/client'
 import type { CollectionSlug, TypedUser } from 'payload'
-import { useState, type KeyboardEvent } from 'react'
+import { Suspense, useState, type KeyboardEvent } from 'react'
 
 import { richTextFieldName } from '../../../core/blocks'
 import { inlineEditing } from '../inline'
@@ -65,14 +65,17 @@ export function RichTextField({ label, path, value, onChange }: Props) {
     >
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only adds the Ctrl+K shortcut to the editor inside */}
       <div className="builder-field-richtext" onKeyDownCapture={onKeyDownCapture}>
-        <RenderLexical
-          label={label}
-          name={name}
-          path={path}
-          schemaPath={`collection.${config.collection}.${name}`}
-          setValue={(next) => onChange(next ?? null)}
-          value={((editingOnCanvas ? held : value) ?? undefined) as never}
-        />
+        {/* The server-rendered editor can suspend while it loads. Only this field waits (see EditorBody). */}
+        <Suspense fallback={<ShimmerEffect />}>
+          <RenderLexical
+            label={label}
+            name={name}
+            path={path}
+            schemaPath={`collection.${config.collection}.${name}`}
+            setValue={(next) => onChange(next ?? null)}
+            value={((editingOnCanvas ? held : value) ?? undefined) as never}
+          />
+        </Suspense>
       </div>
     </DocumentInfoProvider>
   )
