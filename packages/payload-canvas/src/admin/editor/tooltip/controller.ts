@@ -127,6 +127,9 @@ function install(doc: Document): () => void {
     target = el
     if (!el) return
     observer.observe(el, { attributes: true, attributeFilter: ['data-tooltip', 'aria-expanded'] })
+    // Moving along a toolbar: the next tooltip shows at once and without its fade.
+    if (warm) tip.dataset.instant = ''
+    else delete tip.dataset.instant
     if (warm) show()
     else timer = view.setTimeout(show, delay)
   }

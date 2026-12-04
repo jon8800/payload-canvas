@@ -526,6 +526,11 @@
       background: var(--theme-elevation-1000);
     }
 
+    // Press feedback without a scale: the two halves of the split button stay joined.
+    &:active:not(:disabled) {
+      background: var(--theme-elevation-700);
+    }
+
     &:disabled {
       background: var(--theme-elevation-200);
       color: var(--theme-elevation-600);

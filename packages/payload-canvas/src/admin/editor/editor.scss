@@ -60,7 +60,8 @@
     --be-hover: var(--theme-elevation-100);
     --be-radius: var(--style-radius-s, 4px);
     --be-radius-m: var(--style-radius-m, 6px);
-    --be-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    // A strong ease-out: motion starts at once and settles softly.
+    --be-ease: cubic-bezier(0.23, 1, 0.32, 1);
     // Components (live saved section copies) get their own color, as in Figma: the outline,
     // the solid fill of the name tag and action bar (white text passes AA on it), and text.
     --be-component: #8b5cf6;
@@ -140,11 +141,16 @@
     background: transparent;
     color: var(--theme-elevation-800);
     cursor: pointer;
-    transition: background-color 120ms ease, color 120ms ease;
+    transition: background-color 120ms ease, color 120ms ease, transform 120ms var(--be-ease);
 
     &:hover:not(:disabled) {
       background: var(--be-hover);
       color: var(--theme-text);
+    }
+
+    // Press feedback: the button answers the moment it is pressed, not when it is released.
+    &:active:not(:disabled) {
+      transform: scale(0.95);
     }
 
     &:disabled {

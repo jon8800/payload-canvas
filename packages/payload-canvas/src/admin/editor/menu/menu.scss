@@ -27,8 +27,8 @@
 
     @media (prefers-reduced-motion: no-preference) {
       transition:
-        opacity 90ms ease,
-        transform 90ms ease;
+        opacity 120ms var(--be-ease, ease-out),
+        transform 120ms var(--be-ease, ease-out);
     }
 
     &[data-starting-style],

@@ -31,8 +31,8 @@
     pointer-events: none;
 
     @media (prefers-reduced-motion: no-preference) {
-      &:popover-open {
-        animation: builder-tooltip-in 100ms ease both;
+      &:popover-open:not([data-instant]) {
+        animation: builder-tooltip-in 120ms var(--be-ease, ease-out) both;
       }
     }
   }
