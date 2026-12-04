@@ -365,7 +365,9 @@ function DroppedClassesNote({ block }: { block: Block }) {
   const runtime = useRuntime()
   const measurement = useValue(runtime.measurement)
   const className = block.className?.trim()
-  const [dropped, setDropped] = useState(false)
+  // The pane mounts per block: a selected block is already on the canvas, so the first render knows
+  // the answer and the warning never pushes the panel down a moment after the click.
+  const [dropped, setDropped] = useState(() => Boolean(className) && classesOnCanvas(runtime.iframeRef.current?.contentDocument, block.id) === false)
   useEffect(() => {
     // Without classes no element gets the marker. Without a measurement the canvas has not rendered.
     if (!className || !measurement) return

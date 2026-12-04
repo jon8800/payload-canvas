@@ -26,6 +26,8 @@ import { EditorBody } from './layout/EditorBody'
 import { LeftPanel } from './layout/LeftPanel'
 import { selectLeftTab } from './layout/leftTabs'
 import { applySizes, readSizes } from './layout/panels'
+import { hiddenPanels } from './layout/collapse'
+import { DEFAULT_LAYOUT, layoutStyle, writeLayoutCookie, type EditorLayout } from './layout/layoutCookie'
 import { Splitter } from './layout/Splitter'
 import './layout/layout.scss'
 import './dnd/dnd.scss'
@@ -62,15 +64,18 @@ function startAutoScroll(runtime: Runtime): () => void {
   return () => window.clearInterval(timer)
 }
 
-/** The panels and the stage as placeholders: before the first session, and while a panel suspends. */
-function EditorLoading() {
+/**
+ * The panels and the stage as placeholders: before the first session, and while a panel suspends.
+ * Hidden panels stay hidden (`hidden`, from the layout cookie), so the canvas keeps its width.
+ */
+function EditorLoading({ hidden }: { hidden: EditorLayout['hidden'] }) {
   return (
     <div className="builder-editor__body builder-editor__body--loading" aria-busy="true" aria-label="Loading the editor">
       <aside className="builder-editor__left">
         <ShimmerEffect height="30px" />
         <ShimmerEffect height="240px" />
       </aside>
-      <div className="builder-editor__stage">
+      <div className="builder-editor__stage" data-hide-left={hidden.left || undefined} data-hide-right={hidden.right || undefined}>
         <ShimmerEffect height="100%" />
       </div>
       <aside className="builder-editor__right">
@@ -91,13 +96,15 @@ type EditorProps = {
   locale?: string | null
   /** The user may change the design. False: content mode (text, images and links only). Default true. */
   canEditDesign?: boolean
+  /** Panel sizes and hidden panels from the layout cookie, so the first paint has them. */
+  layout?: EditorLayout
 }
 
 /**
  * The full-screen editor. The document's live session is the source of truth for the layout: the
  * server loads the draft into it, and every edit goes through it (docs/architecture.md section 12).
  */
-export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProps) {
+export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEFAULT_LAYOUT }: EditorProps) {
   const { config: payloadConfig } = useConfig()
   const [runtime] = useState(() => createRuntime(config, payloadConfig.routes.api, meta, { locale, canEditDesign }))
   const docId = meta.id
@@ -131,6 +138,24 @@ export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProp
     root.style.setProperty('--be-make-room', MAKE_ROOM_EASING)
     root.style.setProperty('--be-settle', SETTLE_EASING)
   }, [])
+  // The layout cookie follows local storage: now, when a panel hides or shows, and when the user
+  // leaves (a drag of a separator stores its size; the next page load gets it).
+  useEffect(() => {
+    const hidden = hiddenPanels(runtime)
+    const write = () => writeLayoutCookie({ sizes: readSizes(), hidden: hidden.get() })
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') write()
+    }
+    write()
+    const off = hidden.subscribe(write)
+    window.addEventListener('pagehide', write)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      off()
+      window.removeEventListener('pagehide', write)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [runtime])
   // While a separator is dragged, the canvas iframe must not take the pointer.
   const lockPointer = useCallback((active: boolean) => runtime.pointerLock.set(active), [runtime])
 
@@ -242,10 +267,10 @@ export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProp
         onDragEnd={onDragEnd}
         onDragCancel={onDragCancel}
       >
-        <div ref={rootRef} className="builder-editor">
+        <div ref={rootRef} className="builder-editor" style={layoutStyle(layout)}>
           <TopBar icon={icon} />
           {ready ? (
-            <EditorBody fallback={<EditorLoading />}>
+            <EditorBody fallback={<EditorLoading hidden={layout.hidden} />}>
               <aside className="builder-editor__left">
                 <LeftPanel />
               </aside>
@@ -259,7 +284,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign }: EditorProp
               </aside>
             </EditorBody>
           ) : (
-            <EditorLoading />
+            <EditorLoading hidden={layout.hidden} />
           )}
           <DragLayer />
           <SectionDialog />

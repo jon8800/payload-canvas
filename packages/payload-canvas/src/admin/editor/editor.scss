@@ -678,6 +678,11 @@
     font-weight: var(--be-weight-strong);
   }
 
+  // A card while its saved section loads (Library.tsx): the same box, not clickable.
+  .builder-editor__card--placeholder {
+    pointer-events: none;
+  }
+
   .builder-editor__card-desc {
     display: -webkit-box;
     overflow: hidden;
@@ -1685,8 +1690,10 @@
     gap: 2px;
   }
 
+  // As wide as the longest label ("Fit · 100%"), so the − and + buttons stay under the pointer
+  // while the zoom changes ("Fit · 37%", "33%", "100%").
   .builder-editor__zoom {
-    min-width: 44px;
+    min-width: 10.5ch;
     height: 22px;
     padding: 0 6px;
     border: 0;

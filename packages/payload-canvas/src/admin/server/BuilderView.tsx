@@ -1,5 +1,6 @@
 import { RenderServerComponent } from '@payloadcms/ui/elements/RenderServerComponent'
 import { PayloadIcon } from '@payloadcms/ui/shared'
+import { cookies } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import type { AdminViewServerProps } from 'payload'
 
@@ -12,6 +13,7 @@ import { siteCssConfigOf } from '../../plugin'
 import { builderViewPath, editViewPath } from '../../plugin/links'
 import { savedSectionsConfigOf } from '../../plugin/sections'
 import { BuilderScreen } from '../screen/BuilderScreen'
+import { LAYOUT_COOKIE, parseLayoutCookie } from '../editor/layout/layoutCookie'
 
 function segment(value: string | undefined): string {
   try {
@@ -72,6 +74,9 @@ export async function BuilderView({ initPageResult, params, searchParams }: Admi
   // The assistant's readiness now: a key pasted in the AI settings counts without a restart.
   const ai = await (aiSettingsOf(payload)?.clientConfig(req) ?? Promise.resolve(null)).catch(() => null)
 
+  // The panel sizes the user set, so the first paint has them (no jump after hydration).
+  const layout = parseLayoutCookie((await cookies()).get(LAYOUT_COOKIE)?.value)
+
   // oxlint-disable-next-line react/capitalized-calls -- Payload's helper (a function) renders the app's icon component
   const icon = RenderServerComponent({
     Component: payload.config.admin.components?.graphics?.Icon,
@@ -88,6 +93,7 @@ export async function BuilderView({ initPageResult, params, searchParams }: Admi
       locale={typeof req.locale === 'string' ? req.locale : null}
       ai={ai}
       canEditDesign={designer}
+      layout={layout}
     />
   )
 }

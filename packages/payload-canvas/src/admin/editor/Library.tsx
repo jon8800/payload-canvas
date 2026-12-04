@@ -24,6 +24,8 @@ const SECTION_CATEGORIES = ['Heroes', 'Features', 'Content', 'Social proof', 'Ca
 const OTHER = 'Other'
 /** Group of the sections people saved. Listed first. */
 const SAVED = 'Saved'
+/** Placeholder cards for saved sections that are still loading: enough to fill the panel. */
+const MAX_PLACEHOLDERS = 3
 
 /** Groups items by category: known categories in `order` first, then the rest A–Z, then "Other". */
 function groupBy<T extends { category?: string }>(items: T[], order: string[]): [string, T[]][] {
@@ -174,17 +176,48 @@ const SectionList = memo(function SectionList({ query }: { query: string }) {
       </div>
     )
   }
-  if (groups.length === 0) return <NoMatches query={query} />
-  return groups.map(([category, list]) => (
-    <Group key={category} title={category}>
-      <div className="builder-editor__cards">
-        {list.map((section) => (
-          <SectionCard key={section.id} section={section} />
-        ))}
-      </div>
-    </Group>
-  ))
+  // While the saved sections load, their group keeps the room they took last time, so the groups
+  // below do not jump down when they arrive.
+  const placeholders = saved === null && controller.enabled && !query.trim() ? Math.min(controller.expected(), MAX_PLACEHOLDERS) : 0
+  if (groups.length === 0 && placeholders === 0) return <NoMatches query={query} />
+  return (
+    <>
+      {placeholders > 0 && (
+        <Group title={SAVED}>
+          <div className="builder-editor__cards" aria-busy="true" aria-label="Loading saved sections">
+            {Array.from({ length: placeholders }, (_, i) => (
+              <CardPlaceholder key={i} />
+            ))}
+          </div>
+        </Group>
+      )}
+      {groups.map(([category, list]) => (
+        <Group key={category} title={category}>
+          <div className="builder-editor__cards">
+            {list.map((section) => (
+              <SectionCard key={section.id} section={section} />
+            ))}
+          </div>
+        </Group>
+      ))}
+    </>
+  )
 })
+
+/** A section card while its section loads: the same box (picture, one name line, one description line), empty. */
+function CardPlaceholder() {
+  return (
+    <div className="builder-editor__card-wrap" aria-hidden="true">
+      <div className="builder-editor__card builder-editor__card--placeholder">
+        <span className="builder-editor__thumb" />
+        <span className="builder-editor__card-text">
+          <span className="builder-editor__card-label">{' '}</span>
+          <span className="builder-editor__card-desc">{' '}</span>
+        </span>
+      </div>
+    </div>
+  )
+}
 
 /** A section's real thumbnail, made once it scrolls into view. A wireframe shows until then (or when it fails). */
 export function SectionThumb({ section }: { section: SectionDefinition }) {

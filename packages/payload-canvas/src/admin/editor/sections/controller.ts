@@ -20,6 +20,11 @@ export type SectionsController = {
   saved: ValueStore<SectionDefinition[] | null>
   /** The open dialog. */
   dialog: ValueStore<SectionDialog | null>
+  /**
+   * How many saved sections the last load in this browser found (0 when unknown). The library
+   * keeps room for them while they load, so the groups below do not jump down when they arrive.
+   */
+  expected: () => number
   /** Loads the saved sections once. `force` loads again. */
   load: (force?: boolean) => Promise<void>
   /**
@@ -86,10 +91,19 @@ export function createSectionsController(
     saved.set(list.some((s) => s.id === section.id) ? list.map((s) => (s.id === section.id ? section : s)) : [section, ...list])
   }
 
+  const countKey = `payload-builder:saved-count:${collection ?? ""}`
   const controller: SectionsController = {
     enabled: base !== null,
     saved,
     dialog,
+    expected() {
+      try {
+        const count = Number(localStorage.getItem(countKey))
+        return Number.isFinite(count) && count > 0 ? count : 0
+      } catch {
+        return 0
+      }
+    },
     load(force = false) {
       if (!base) return Promise.resolve()
       if (loading && !force) return loading
@@ -98,7 +112,13 @@ export function createSectionsController(
         .then(async (res) => {
           if (!res.ok) throw new Error(await errorText(res))
           const body = (await res.json()) as { docs?: Record<string, unknown>[] }
-          saved.set((body.docs ?? []).flatMap((doc) => toSavedSection(doc) ?? []).filter(accepts))
+          const list = (body.docs ?? []).flatMap((doc) => toSavedSection(doc) ?? []).filter(accepts)
+          saved.set(list)
+          try {
+            localStorage.setItem(countKey, String(list.length))
+          } catch {
+            // Storage blocked: the next load keeps no room.
+          }
         })
         .catch(() => {
           // No access or offline: the library shows the built-in sections only. A later call retries.

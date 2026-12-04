@@ -8,6 +8,7 @@ import type { AiClientConfig } from '../../ai/types'
 import type { BuilderClientConfig } from '../../core/types'
 import type { BuilderDocMeta } from '../../live/types'
 import { Editor } from '../editor/Editor'
+import type { EditorLayout } from '../editor/layout/layoutCookie'
 import '../editor/editor.scss'
 
 /** The builder config the plugin put on the collection's layout field (`admin.custom.builder`). */
@@ -34,6 +35,7 @@ export function BuilderScreen({
   locale,
   ai,
   canEditDesign = true,
+  layout,
 }: {
   meta: BuilderDocMeta
   icon: ReactNode
@@ -44,6 +46,8 @@ export function BuilderScreen({
   ai?: AiClientConfig | null
   /** The user may change the design (`editor.canEditDesign`). False: content mode. */
   canEditDesign?: boolean
+  /** Panel sizes and hidden panels from the layout cookie. */
+  layout?: EditorLayout
 }) {
   const { getEntityConfig } = useConfig()
   const fieldConfig = builderConfigOf(getEntityConfig({ collectionSlug: meta.collection })?.fields ?? [])
@@ -54,7 +58,7 @@ export function BuilderScreen({
   return (
     <EntityVisibilityProvider visibleEntities={visibleEntities}>
       <EditDepthProvider>
-        <Editor config={config} meta={meta} icon={icon} locale={locale} canEditDesign={canEditDesign} />
+        <Editor config={config} meta={meta} icon={icon} locale={locale} canEditDesign={canEditDesign} layout={layout} />
       </EditDepthProvider>
     </EntityVisibilityProvider>
   )
