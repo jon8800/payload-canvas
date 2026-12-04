@@ -1,0 +1,107 @@
+// The shortcut help in groups and the guide link (ShortcutList.tsx). Payload CSS variables and the
+// editor's --be-* tokens only, no Tailwind. Rows reuse `.builder-editor__help-row` (editor.scss).
+
+@layer payload-default {
+  .builder-shortcuts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  // One column in a narrow panel; two side by side once the panel is wide enough.
+  // Columns that flow: a short group does not wait for the taller group next to it.
+  .builder-shortcuts__groups {
+    columns: 260px 2;
+    column-gap: 28px;
+  }
+
+  .builder-shortcuts__group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin-bottom: 16px;
+    break-inside: avoid;
+  }
+
+  .builder-shortcuts__title {
+    margin: 0 0 2px;
+    color: var(--be-muted);
+    font-size: var(--be-text-s);
+    font-weight: var(--be-weight-strong);
+    line-height: 1.4;
+  }
+
+  .builder-shortcuts__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+
+    .builder-editor__help-row dt {
+      min-width: 0;
+      line-height: 1.35;
+    }
+  }
+
+  .builder-shortcuts__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-top: 10px;
+    border-top: 1px solid var(--be-border-soft);
+  }
+
+  .builder-shortcuts__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--be-radius);
+    background: none;
+    color: var(--be-accent-text);
+    font: inherit;
+    font-size: var(--be-text-m);
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+
+    svg {
+      flex: none;
+    }
+  }
+
+  .builder-shortcuts__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // The inspector's empty state: left-aligned rows under the centred message.
+  .builder-shortcuts--tips {
+    max-width: 260px;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--be-border-soft);
+    text-align: left;
+
+    .builder-shortcuts__links {
+      justify-content: space-between;
+      padding-top: 8px;
+    }
+  }
+}

@@ -82,6 +82,11 @@ const isClassOf = (token: string, item: BuilderClass) => {
   return name === item.name || Boolean(item.previousNames?.includes(name))
 }
 
+/** The quiet chips: the classes no control shows, without the editable ones (those are solid chips). */
+export function quietClasses(value: string, tokens: StyleTokens, editable: readonly BuilderClass[]): string[] {
+  return safeUnmanaged(value, tokens).filter((token) => !editable.some((item) => isClassOf(token, item)))
+}
+
 type ChipsProps = {
   /** The class string the field shows and changes. */
   value: string
@@ -99,11 +104,7 @@ type ChipsProps = {
 
 export function ClassChips({ value, onChange, label, owner, editable = [], selected = null, onSelect }: ChipsProps) {
   const { tokens } = useStyles()
-  // Quiet chips: the classes no control shows, without the editable ones (those are solid chips).
-  const quiet = useMemo(
-    () => safeUnmanaged(value, tokens).filter((token) => !editable.some((item) => isClassOf(token, item))),
-    [value, tokens, editable],
-  )
+  const quiet = useMemo(() => quietClasses(value, tokens, editable), [value, tokens, editable])
 
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a fieldset would add a legend and a border here

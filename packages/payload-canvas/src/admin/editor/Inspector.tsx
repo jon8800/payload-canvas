@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckboxInput, TextareaInput, TextInput } from '@payloadcms/ui'
-import { useDeferredValue, useEffect, useState, type ChangeEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 
 import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText } from '../../core'
 import type { Block, Operation } from '../../core/types'
@@ -22,11 +22,17 @@ import { AssistantPanel } from './assistant/AssistantPanel'
 import { useAccessRefresh } from './fields/access'
 import { InputError } from './fields/CheckedInputs'
 import { BlockContentFields } from './renderField'
-import { useRuntime, type InspectorTab } from './runtime'
+import { useRuntime, type InspectorTab, type Runtime } from './runtime'
 import { storesBuilderData, storesClasses } from './actions'
-import { shortcutList } from './shortcuts'
+import type { ShortcutId } from './shortcuts'
+import { ShortcutTips } from './ShortcutList'
 import { useEditor } from './store'
 import { StylesPanel } from './styles/StylesPanel'
+import { writeClassName } from './styles/context'
+import { breakpointWidths, useStyleTokens, withFallback } from './styles/tokens'
+import { FieldSection } from './fields/GroupField'
+import { displayValue, hiddenRanges, SCREEN_RANGES, setHiddenOn, type ScreenRange } from './screenHide'
+import './advanced.scss'
 import { Select } from './ui/Select'
 import { usePayloadControlNames } from './ui/payloadA11y'
 import { useOptionalValue, useValue, useValueSelector } from './valueStore'
@@ -69,23 +75,16 @@ export function Inspector() {
   )
 }
 
-const TIP_LABELS: Record<string, string> = {
-  'Publish changes': 'Publish',
-  'Open or close the AI assistant': 'AI assistant',
-  'Copy block': 'Copy block',
-  'Paste into or after the selection': 'Paste',
-  Undo: 'Undo',
-  'Show this list': 'All shortcuts',
-}
+/** The tips the empty state shows, in this order. */
+const TIP_IDS: readonly ShortcutId[] = ['publish', 'assistant', 'copy', 'paste', 'undo']
 
 /** The tips content mode keeps: the others add, copy or paste blocks. */
-const CONTENT_TIPS = new Set(['Publish changes', 'Open or close the AI assistant', 'Undo', 'Show this list'])
+const CONTENT_TIP_IDS: readonly ShortcutId[] = ['publish', 'assistant', 'undo']
 
 function EmptyState() {
   const runtime = useRuntime()
   const drafts = useValueSelector(runtime.doc.meta, (meta) => meta.drafts)
   const contentMode = useContentMode(runtime)
-  const tips = shortcutList({ ai: Boolean(runtime.assistant), publish: drafts }).filter((s) => s.label in TIP_LABELS && (!contentMode || s.label in CONTENT_TIPS))
   return (
     <div className="builder-editor__empty builder-editor__empty--inspector">
       <Icon name="cursor" size={20} />
@@ -95,18 +94,7 @@ function EmptyState() {
           ? 'Click a text, image or link on the canvas or in Layers to edit it.'
           : 'Click a block on the canvas or in Layers to edit its content and styles. Drag blocks from the Blocks tab to build the page.'}
       </p>
-      <dl className="builder-editor__tips">
-        {tips.map(({ keys, label }) => (
-          <div key={label} className="builder-editor__help-row">
-            <dt>{TIP_LABELS[label]}</dt>
-            <dd>
-              {keys.map((k) => (
-                <kbd key={k}>{k}</kbd>
-              ))}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ShortcutTips ids={contentMode ? CONTENT_TIP_IDS : TIP_IDS} ai={Boolean(runtime.assistant)} publish={drafts} />
     </div>
   )
 }
@@ -370,9 +358,49 @@ function StyleFields({ block }: { block: Block }) {
   )
 }
 
+/** The canvas element's CSS display, or null: the display a block shows again with after a hidden size. */
+function canvasDisplay(runtime: Runtime, blockId: string): string | null {
+  const doc = runtime.iframeRef.current?.contentDocument
+  const el = doc?.querySelector(`[data-block-id="${CSS.escape(blockId)}"]`)
+  return el && doc?.defaultView ? doc.defaultView.getComputedStyle(el).display : null
+}
+
 /**
- * The block's HTML attributes (`block.attrs`): an id for "#id" links, an ARIA label and
- * aria-hidden. The id is stored only when it is valid and no other block of the page has it.
+ * "Hide on phones / tablets / desktops": the Display classes the Styles panel writes for those
+ * screen sizes (`screenHide.ts`), one undo step per box.
+ */
+function ScreenHideFields({ block }: { block: Block }) {
+  const runtime = useRuntime()
+  const entry = useStyleTokens(runtime.config.tokensEndpoint)
+  const tokens = useMemo(() => withFallback(entry.tokens), [entry.tokens])
+  const widths = useMemo(() => breakpointWidths(tokens), [tokens])
+  const hidden = hiddenRanges(block.className, tokens)
+  const labels: Record<ScreenRange, string> = {
+    phone: `Hide on phones (under ${widths.md} px)`,
+    tablet: `Hide on tablets (${widths.md} to ${widths.lg - 1} px)`,
+    desktop: `Hide on desktops (${widths.lg} px and up)`,
+  }
+  const toggle = (range: ScreenRange, hide: boolean) => {
+    const current = findBlock(runtime.store.getState().layout, block.id)?.className ?? ''
+    const next = setHiddenOn(current, range, hide, { tokens, shownDisplay: displayValue(canvasDisplay(runtime, block.id)) })
+    writeClassName(runtime, { blockId: block.id }, next)
+  }
+  return SCREEN_RANGES.map(({ id }) => (
+    <CheckboxInput
+      key={id}
+      id={`builder-${block.id}-hide-${id}`}
+      name={`builder.${block.id}.hide.${id}`}
+      label={labels[id]}
+      checked={hidden[id]}
+      onToggle={(e: ChangeEvent<HTMLInputElement>) => toggle(id, e.target.checked)}
+    />
+  ))
+}
+
+/**
+ * Where the block shows, its ARIA attributes, and in a folded "Code" group its HTML id and data
+ * attributes (`block.attrs`). The id is stored only when it is valid and no other block of the
+ * page has it.
  */
 function AdvancedFields({ block }: { block: Block }) {
   const runtime = useRuntime()
@@ -390,37 +418,14 @@ function AdvancedFields({ block }: { block: Block }) {
   }
   const problem = idProblem(draft.text.trim())
   const setAttr = (attrs: NonNullable<Extract<Operation, { type: 'update' }>['attrs']>) => runtime.store.apply({ type: 'update', id: block.id, attrs })
+  // A block without an element of its own (styles: false) has no classes to hide it by screen size.
+  const screens = def?.styles !== false
+  // The Code group starts open when it holds something, so a set id never hides.
+  const hasCode = Boolean(stored || (block.attrs?.data && Object.keys(block.attrs.data).length > 0))
 
   return (
     <div className="builder-editor__fields">
-      <div>
-        <TextInput
-          description='Links to this block with "#id", for example "contact".'
-          label="HTML id"
-          onChange={(e: ChangeEvent<HTMLInputElement>) => {
-            const text = e.target.value
-            const id = text.trim()
-            if (id === stored || idProblem(id)) {
-              setDraft({ text, source: stored })
-              return
-            }
-            setDraft({ text, source: id })
-            setAttr({ id: id || null })
-          }}
-          path={`builder.${block.id}.attrs.id`}
-          showError={problem !== null}
-          value={draft.text}
-        />
-        {problem && <InputError>{problem}</InputError>}
-      </div>
-      <TextInput
-        description="The name screen readers read, for example for a link that shows only an icon."
-        label="ARIA label"
-        onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
-        path={`builder.${block.id}.attrs.ariaLabel`}
-        value={block.attrs?.ariaLabel ?? ''}
-      />
-      <div>
+      <div className="builder-advanced__hide">
         <CheckboxInput
           id={`builder-${block.id}-hidden`}
           name={`builder.${block.id}.hidden`}
@@ -428,9 +433,11 @@ function AdvancedFields({ block }: { block: Block }) {
           checked={block.hidden === true}
           onToggle={(e: ChangeEvent<HTMLInputElement>) => runtime.store.apply({ type: 'update', id: block.id, hidden: e.target.checked })}
         />
+        {screens && <ScreenHideFields block={block} />}
         <p className="field-description">
-          The site does not show this block. To hide it on some screens only, open Styles, pick a screen size, and set
-          Display to Hidden. That hides it at this size and wider.
+          {screens
+            ? 'The site does not show the block at these sizes. A screen size box sets Display to None for that size, as in Styles.'
+            : 'The site does not show this block.'}
         </p>
       </div>
       {def?.slots && Object.keys(def.slots).length > 0 && (
@@ -445,6 +452,13 @@ function AdvancedFields({ block }: { block: Block }) {
           <p className="field-description">For lists like FAQs or team cards. Editors can copy, delete and reorder the items, but not restyle them.</p>
         </div>
       )}
+      <TextInput
+        description="The name screen readers read, for example for a link that shows only an icon."
+        label="ARIA label"
+        onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
+        path={`builder.${block.id}.attrs.ariaLabel`}
+        value={block.attrs?.ariaLabel ?? ''}
+      />
       <CheckboxInput
         id={`builder-${block.id}-aria-hidden`}
         name={`builder.${block.id}.attrs.ariaHidden`}
@@ -452,7 +466,29 @@ function AdvancedFields({ block }: { block: Block }) {
         checked={block.attrs?.ariaHidden === true}
         onToggle={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaHidden: e.target.checked || null })}
       />
-      <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
+      <FieldSection label="Code" description="For developers: an id for links to this block, and attributes for the site’s scripts." collapsed={!hasCode}>
+        <div>
+          <TextInput
+            description='Links to this block with "#id", for example "contact".'
+            label="HTML id"
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              const text = e.target.value
+              const id = text.trim()
+              if (id === stored || idProblem(id)) {
+                setDraft({ text, source: stored })
+                return
+              }
+              setDraft({ text, source: id })
+              setAttr({ id: id || null })
+            }}
+            path={`builder.${block.id}.attrs.id`}
+            showError={problem !== null}
+            value={draft.text}
+          />
+          {problem && <InputError>{problem}</InputError>}
+        </div>
+        <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
+      </FieldSection>
     </div>
   )
 }

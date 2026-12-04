@@ -148,6 +148,29 @@ function ownPreview(block: Block): string {
   }
 }
 
+/** A contents hint names this many kinds of blocks, then "+N" for the rest. */
+const CONTENTS_MAX = 3
+
+/**
+ * What a container holds, by the names of the blocks right inside it: "Heading, Text",
+ * "3 × Article", "Image, Stack, Text +2". "Empty" when it holds nothing. For Layers rows that have
+ * no text of their own to show.
+ */
+export function contentsHint(block: Block, typeLabel: (type: string) => string): string {
+  const children = childrenOf(block)
+  if (children.length === 0) return 'Empty'
+  const runs: { name: string; count: number }[] = []
+  for (const child of children) {
+    const name = blockName(child, typeLabel(child.type))
+    const last = runs.at(-1)
+    if (last?.name === name) last.count++
+    else runs.push({ name, count: 1 })
+  }
+  const shown = runs.slice(0, CONTENTS_MAX).map(({ name, count }) => (count > 1 ? `${count} × ${name}` : name))
+  const rest = runs.slice(CONTENTS_MAX).reduce((sum, run) => sum + run.count, 0)
+  return rest > 0 ? `${shown.join(', ')} +${rest}` : shown.join(', ')
+}
+
 /** The text shown after the type name in an outline row. Empty when the block has a custom label. */
 export function blockPreview(block: Block): string {
   if (customLabel(block)) return ''

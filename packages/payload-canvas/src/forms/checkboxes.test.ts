@@ -63,8 +63,8 @@ describe('the checkboxes field', () => {
     assert.equal(moreFormFields.checkboxes, checkboxesFormField)
     const block = withFormFieldSettings(withFormConditions(checkboxesFormField))
     assert.deepEqual(names(block.fields as Loose[]), [
-      'name',
       'label',
+      'name',
       'description',
       'width',
       'defaultValue',

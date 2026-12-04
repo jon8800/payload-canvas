@@ -1,13 +1,14 @@
 'use client'
 
-// The breadcrumb ("Pages › Home", the title editable in place) and the status chip with its
-// details card.
+// The breadcrumb ("Pages › Home", the title editable in place) and the document status: the
+// published state with its details card and the save state, in one group.
 
 import { Link, useConfig } from '@payloadcms/ui'
 import { useOptimistic, useRef, useState, useTransition, type KeyboardEvent, type RefObject } from 'react'
 
 import type { BuilderDocMeta, DocStatus } from '../../../live/types'
 import { Icon } from '../icons'
+import { SaveState } from './DocumentActions'
 import { useRuntime } from '../runtime'
 import { useOwnProperties } from '../sections/components'
 import { useCollectionLabel } from '../templates/useTemplate'
@@ -197,13 +198,29 @@ export function SectionNote() {
   const component = useOwnProperties(runtime).length > 0
   if (!isSection) return null
   const lines = component
-    ? ['Changes here show on every copy of this component.', 'Pages with plain copies keep their own blocks.']
+    ? ['Changes here show on every copy of this saved section.', 'Pages with plain copies keep their own blocks.']
     : ['Changes here apply to new inserts only.', 'Pages that already use this section keep their own copy.']
   return (
     // A button, so keyboard users reach it and its tooltip.
     <button type="button" className="builder-bar__note" aria-label={lines.join(' ')} data-tooltip={lines.join('\n')}>
       <Icon name="help" size={14} />
     </button>
+  )
+}
+
+/**
+ * One status group: "● Changed · Saved 12:04". The published state comes first, with one dot in
+ * its colour; the save state follows as quieter text in the same pill, so the two read as one
+ * status, not two. Retry (after a failed save) sits right after the pill.
+ */
+export function DocumentStatus() {
+  const runtime = useRuntime()
+  const { status } = useValue(runtime.doc.meta)
+  return (
+    <div className="builder-bar__status-group" data-status={status ?? undefined}>
+      <StatusChip />
+      <SaveState />
+    </div>
   )
 }
 

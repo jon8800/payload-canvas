@@ -1,7 +1,7 @@
 'use client'
 
 // Components in the inspector. On a copy (a `sectionRef` block): the component's properties as
-// normal fields, "Edit component" and how many places use it. In a saved section with
+// normal fields, "Edit saved section" and how many places use it. In a saved section with
 // properties: a banner with the same count. The property buttons are in ./PropertyControls.tsx.
 
 import { useConfig, useRouteTransition } from '@payloadcms/ui'
@@ -88,7 +88,7 @@ function useEditComponent(savedId: string | number | null) {
   }
 }
 
-/** A copy of a component: its properties as fields, "Edit component" and the places that use it. */
+/** A copy of a component: its properties as fields, "Edit saved section" and the places that use it. */
 export function ComponentValuesPanel({ block }: { block: Block }) {
   const runtime = useRuntime()
   const saved = useValue(runtime.sections.saved)
@@ -115,11 +115,11 @@ export function ComponentValuesPanel({ block }: { block: Block }) {
   const contentMode = useContentMode(runtime)
   const edit = useEditComponent(section && !contentMode ? savedId : null)
   if (savedId === null) return null
-  if (saved === null || looking) return <p className="builder-editor__hint">Loading the component…</p>
+  if (saved === null || looking) return <p className="builder-editor__hint">Loading the saved section…</p>
   if (!section) {
     return (
       <p className="builder-comp__missing">
-        <Icon name="warning" size={14} /> This component was deleted. Pick another one, or delete this block.
+        <Icon name="warning" size={14} /> This saved section was deleted. Pick another one, or delete this block.
       </p>
     )
   }
@@ -149,12 +149,15 @@ export function ComponentValuesPanel({ block }: { block: Block }) {
         </div>
         {edit && (
           <button type="button" className="builder-comp__edit" onClick={edit}>
-            Edit component
+            Edit saved section
           </button>
         )}
       </div>
       {properties.length === 0 ? (
-        <p className="builder-editor__hint">No properties yet. In the component, use the ◆ button next to a field to add one.</p>
+        <p className="builder-editor__hint">
+          No properties yet. In the saved section, use the <Icon name="component" size={12} className="builder-comp__inline-icon" /> button next to a field to
+          add one.
+        </p>
       ) : (
         <>
           <RenderBlockFields
@@ -163,7 +166,7 @@ export function ComponentValuesPanel({ block }: { block: Block }) {
             path={`builder.${block.id}.${SECTION_REF_VALUES}`}
             onChange={onChange}
           />
-          <p className="builder-editor__hint">Empty fields show the content of the component.</p>
+          <p className="builder-editor__hint">Empty fields show the content of the saved section.</p>
         </>
       )}
     </section>
@@ -183,7 +186,7 @@ export function ComponentBanner() {
     <div className="builder-comp__banner" role="note">
       <Icon name="component" size={14} />
       <p>
-        <strong>Component</strong> with {properties.length} {properties.length === 1 ? 'property' : 'properties'}
+        <strong>Saved section</strong> with {properties.length} {properties.length === 1 ? 'property' : 'properties'}
         {usedText ? `. ${usedText}` : ''}. Changes show on every copy.
       </p>
     </div>

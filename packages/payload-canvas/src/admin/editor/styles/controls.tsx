@@ -5,7 +5,7 @@
 
 import { useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 
-import type { Breakpoint, StylePropertyDef, StyleTokens } from '../../../core'
+import type { Breakpoint, StylePropertyDef, StyleTokens, StyleValue } from '../../../core'
 import { Icon } from '../icons'
 import { useRuntime } from '../runtime'
 import { Select } from '../ui/Select'
@@ -13,9 +13,11 @@ import { Slider } from '../ui/Slider'
 import { ColorField } from './ColorPicker'
 import { useStyles, writeStyle } from './context'
 import { ChevronIcon, ResetIcon } from './icons'
+import { fractionPercent, overrideHint, pixelText, PROP_HINTS, SIZE_HINTS, sourceHint, spacingPixels } from './labels'
 import { displayValue, parseTyped } from './model'
 import { filterSuggestions, Popover, SuggestList, usePopover, type Suggestion } from './popover'
-import { overrideHint, sourceHint, useProp } from './useProp'
+import { BREAKPOINT_NAMES } from './tokens'
+import { useProp } from './useProp'
 
 /** "1.02": a decimal number that is not a listed scale value is arbitrary when it replaces one. */
 const DECIMAL = /^\d*\.\d+$/
@@ -57,13 +59,14 @@ export function OverrideMark({ prop }: { prop: string }) {
   const pop = usePopover('auto')
   if (!override) return null
   const breakpoint = override.variant.breakpoint
+  const name = BREAKPOINT_NAMES[breakpoint]
   const hint = overrideHint(override)
   return (
     <>
       <button
         type="button"
         className="builder-styles__override-mark"
-        data-tooltip={`${hint}\nClick to edit ${breakpoint} or remove it.`}
+        data-tooltip={`${hint}\nClick to edit or remove it.`}
         data-tooltip-side="top"
         aria-label={hint}
         aria-haspopup="dialog"
@@ -72,7 +75,7 @@ export function OverrideMark({ prop }: { prop: string }) {
       />
       <Popover {...pop.props} label={`${def?.label ?? prop} override`} className="builder-styles__popover--override">
         <p className="builder-styles__override-text">
-          <code>{override.className}</code> wins at {breakpoint} and wider, so the canvas does not show the value set here.
+          {name} and up use <code>{override.className}</code>. The canvas is that wide, so it shows that value, not the one set here.
         </p>
         <div className="builder-styles__override-actions">
           <button
@@ -83,7 +86,7 @@ export function OverrideMark({ prop }: { prop: string }) {
               edit(breakpoint)
             }}
           >
-            Edit {breakpoint}
+            Edit for {name}
           </button>
           <button
             type="button"
@@ -93,7 +96,7 @@ export function OverrideMark({ prop }: { prop: string }) {
               error.set(writeStyle(runtime, { blockId, part }, override.variant, tokens, prop, null))
             }}
           >
-            Remove {override.className}
+            Remove the {name} value
           </button>
         </div>
       </Popover>
@@ -144,15 +147,27 @@ export function ResetButton({ prop }: { prop: string }) {
 }
 
 /**
- * A property label. Blue when a class sets it at this breakpoint and state, amber when the value
- * comes from a smaller breakpoint or a shorthand; hover says which class. A dot follows it when a
- * larger breakpoint overrides the value on the canvas.
+ * A property label. Blue when a class sets it at this screen size and state, amber when the value
+ * is inherited (a smaller size, the default state or a shorthand). Hover says what the control does
+ * (`hint`, with the CSS name) and which class sets the value. A dot follows it when a wider screen
+ * size overrides the value on the canvas.
  */
-export function PropLabel({ prop, label, className = 'builder-styles__label' }: { prop: string; label: string; className?: string }) {
+export function PropLabel({
+  prop,
+  label,
+  hint = PROP_HINTS[prop],
+  className = 'builder-styles__label',
+}: {
+  prop: string
+  label: string
+  hint?: string
+  className?: string
+}) {
   const { value } = useProp(prop)
+  const tooltip = [hint, sourceHint(value)].filter(Boolean).join('\n')
   return (
     <span className="builder-styles__label-cell" data-source={value?.source ?? 'none'}>
-      <span className={className} data-tooltip={sourceHint(value)} data-tooltip-side="top">
+      <span className={className} data-tooltip={tooltip || undefined} data-tooltip-side="top">
         {label}
       </span>
       <OverrideMark prop={prop} />
@@ -160,13 +175,16 @@ export function PropLabel({ prop, label, className = 'builder-styles__label' }: 
   )
 }
 
-/** Label, control and reset button in one line. Hidden when the class model has no such property. */
-export function Row({ prop, label, children }: { prop: string; label?: string; children?: ReactNode }) {
+/**
+ * Label, control and reset button in one line. Hidden when the class model has no such property.
+ * `hint` replaces the label's standard hint (`PROP_HINTS`).
+ */
+export function Row({ prop, label, hint, children }: { prop: string; label?: string; hint?: string; children?: ReactNode }) {
   const { def } = useProp(prop)
   if (!def) return null
   return (
     <div className="builder-styles__row">
-      <PropLabel prop={prop} label={label ?? def.label} />
+      <PropLabel prop={prop} label={label ?? def.label} hint={hint ?? PROP_HINTS[prop]} />
       <div className="builder-styles__control">{children ?? <AutoControl prop={prop} />}</div>
       <ResetButton prop={prop} />
     </div>
@@ -264,7 +282,8 @@ export function tokenSuggestions(tokens: StyleTokens, def: StylePropertyDef): Su
   const list = def.tokens ? tokens[def.tokens] : undefined
   if (!list) return []
   return cached(tokens, `token:${def.tokens}`, () => {
-    const all = list.map((t) => ({ value: t.name, hint: shortValue(t.value) }))
+    // Sizes in rem show in pixels: "5xl" 48px.
+    const all = list.map((t) => ({ value: t.name, hint: pixelText(t.value) ?? shortValue(t.value) }))
     return def.tokens === 'fonts' ? variablesFirst(variableSuggestions(tokens, 'font'), all, 'Theme') : all
   })
 }
@@ -280,9 +299,9 @@ export function sizeSuggestions(tokens: StyleTokens, withContainers: boolean): S
     return variablesFirst(
       variables,
       [
-        ...SIZE_KEYWORDS.map((value) => ({ value })),
-        ...(withContainers ? tokens.containers.map((t) => ({ value: t.name, hint: shortValue(t.value) })) : []),
-        ...FRACTIONS.map((value) => ({ value })),
+        ...SIZE_KEYWORDS.map((value) => ({ value, hint: SIZE_HINTS[value] })),
+        ...(withContainers ? tokens.containers.map((t) => ({ value: t.name, hint: pixelText(t.value) ?? shortValue(t.value) })) : []),
+        ...FRACTIONS.map((value) => ({ value, hint: fractionPercent(value) ?? undefined })),
         ...spacingSuggestions(tokens).filter((s) => s.value !== 'px' && !names.has(s.value)).map(({ group: _group, ...s }) => s),
       ],
       'Sizes',
@@ -292,6 +311,22 @@ export function sizeSuggestions(tokens: StyleTokens, withContainers: boolean): S
 
 function shortValue(value: string): string {
   return value.length > 28 ? `${value.slice(0, 26)}…` : value
+}
+
+/**
+ * A value's size for the hint inside its input: a spacing step or a fraction ("4" is 16px, "1/2"
+ * is 50%), or a theme size in rem ("5xl" is 48px). Null for anything else.
+ */
+export function pixelHint(def: StylePropertyDef, value: StyleValue | null, tokens: StyleTokens): string | null {
+  if (!value) return null
+  let text: string | null = null
+  if (def.kind === 'spacing') text = spacingPixels(value.value) ?? fractionPercent(value.value)
+  else if (def.kind === 'token' && def.tokens) {
+    const list = tokens[def.tokens] as Array<{ name: string; value: string }> | undefined
+    const token = list?.find((t) => t.name === value.value)
+    text = token ? pixelText(token.value) : null
+  }
+  return text && value.negative ? `-${text}` : text
 }
 
 // ---------------------------------------------------------------------------
@@ -315,6 +350,7 @@ export function ValueInput({
   placeholder?: string
 }) {
   const { def, value, isSet, set, override } = useProp(prop)
+  const { tokens } = useStyles()
   const undoKeys = useUndoKeys()
   const listId = useId()
   const pop = usePopover('manual', true)
@@ -369,10 +405,11 @@ export function ValueInput({
   const inheritedText = !isSet ? displayValue(value) : ''
   // Box model cells have no label: the tooltip names the side and where its value comes from.
   const cellHint = [def.label, override ? overrideHint(override) : sourceHint(value)].filter(Boolean).join('\n')
+  // The size of a scale step at the input's end ("5xl" 48px). Not while typing, not in box model cells.
+  const sizeHint = cell || draft !== null ? null : pixelHint(def, value, tokens)
 
-  return (
-    <>
-      <input
+  const input = (
+    <input
         className={cell ? 'builder-styles__cell' : 'builder-styles__input'}
         data-source={value?.source ?? 'none'}
         data-overridden={override ? true : undefined}
@@ -403,6 +440,22 @@ export function ValueInput({
         }}
         onKeyDown={onKeyDown}
       />
+  )
+
+  return (
+    <>
+      {cell ? (
+        input
+      ) : (
+        <span className="builder-styles__input-wrap" data-hint={sizeHint ? '' : undefined}>
+          {input}
+          {sizeHint && (
+            <span className="builder-styles__input-hint" data-source={value?.source ?? 'none'} aria-hidden="true">
+              {sizeHint}
+            </span>
+          )}
+        </span>
+      )}
       {suggestions.length > 0 && (
         <Popover {...pop.props} className="builder-styles__popover--list">
           <div id={listId}>
@@ -453,11 +506,15 @@ export function EnumSelect({ prop }: { prop: string }) {
   )
 }
 
-export type SegmentItem = { match: string[]; label: string; icon?: ReactNode; text?: string }
+/**
+ * One option of a segmented control: an icon, a short glyph (`text`, such as "Aa"), or else the
+ * `label` as a word. `hint` says what it does, after the label in the tooltip.
+ */
+export type SegmentItem = { match: string[]; label: string; icon?: ReactNode; text?: string; hint?: string }
 
 /**
- * Icon buttons for the common options. When the property has options that are not in `items`,
- * a "…" button opens a list of every option. It is highlighted while one of those options is active.
+ * Buttons for the common options. When the property has options that are not in `items`, a "…"
+ * button opens a list of every option. It is highlighted while one of those options is active.
  */
 export function Segmented({ prop, items, rotate }: { prop: string; items: SegmentItem[]; rotate?: 90 | -90 }) {
   const { def, value, isSet, set } = useProp(prop)
@@ -474,7 +531,7 @@ export function Segmented({ prop, items, rotate }: { prop: string; items: Segmen
   return (
     <div className="builder-styles__segmented-wrap">
       <fieldset className="builder-styles__segmented" aria-label={def.label}>
-        {shownItems.map(({ option, label, icon, text }) => {
+        {shownItems.map(({ option, label, icon, text, hint }) => {
           const active = value?.value === option.value
           return (
             <button
@@ -483,7 +540,8 @@ export function Segmented({ prop, items, rotate }: { prop: string; items: Segmen
               className="builder-styles__segment"
               aria-pressed={active}
               data-source={active ? value?.source : undefined}
-              data-tooltip={label}
+              data-kind={icon ? 'icon' : text ? 'glyph' : 'word'}
+              data-tooltip={hint ? `${label}: ${hint}` : label}
               aria-label={label}
               onClick={() => set(active && isSet ? null : option.value)}
             >
@@ -547,7 +605,7 @@ const POSITION_CELLS: Array<{ value: string; label: string; also?: string }> = [
   { value: 'top', label: 'Top' },
   { value: 'top-right', label: 'Top right', also: 'right-top' },
   { value: 'left', label: 'Left' },
-  { value: 'center', label: 'Center' },
+  { value: 'center', label: 'Centre' },
   { value: 'right', label: 'Right' },
   { value: 'bottom-left', label: 'Bottom left', also: 'left-bottom' },
   { value: 'bottom', label: 'Bottom' },

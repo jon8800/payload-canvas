@@ -515,7 +515,7 @@ In content mode, editors can:
 
 They cannot add, move, duplicate or delete other blocks, and they see no Blocks or Sections tab, no **+** buttons, no drag and drop, no Styles, Motion or Advanced tab, no classes, section variants, visibility conditions, bindings or page regions. Design props (selects, checkboxes, numbers, relationships, heading levels) are hidden too. The top bar shows **Content mode**.
 
-Users with design rights get **Preview as client** (the eye icon) in the top bar. It shows the editor as clients see it. Turn it off to edit the design again.
+Users with design rights get **Edit as client** (the person with a pencil) in the top bar. It shows the editor as clients see it. Turn it off to edit the design again.
 
 Which props are content. The field type decides: `text`, `textarea`, `richText`, `upload`, `email` and link groups (`linkField()`) are content. A group, row or array is content when every field inside it is. Everything else is design. Override it per field with `admin.custom.builderContent`:
 
@@ -1357,7 +1357,7 @@ Limits:
 
 ### Built-in blocks
 
-Some blocks most sites need come with the plugin, but they are off until you add them: `icon`, `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next), `embed` (custom HTML) and `stickyRunway` (a pinned runway, see [Scroll progress and the sticky runway](#scroll-progress-and-the-sticky-runway)). (The live saved section block, `sectionRef`, is not one of them: the plugin adds it, see [Live saved sections](#live-saved-sections-sectionref).) Add the definitions next to `defaultBlocks()`, and the components next to yours:
+Some blocks most sites need come with the plugin, but they are off until you add them: `icon`, `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next), `embed` (custom HTML) and `stickyRunway` (**Sticky scroll section** in the editor, see [Scroll progress and the sticky runway](#scroll-progress-and-the-sticky-runway)). (The live saved section block, `sectionRef`, is not one of them: the plugin adds it, see [Live saved sections](#live-saved-sections-sectionref).) Add the definitions next to `defaultBlocks()`, and the components next to yours:
 
 ```ts
 // src/builder.ts
@@ -1426,9 +1426,9 @@ export const icons = { arrowRight: ArrowRight, check: Check, close: Close } sati
 **A button with an icon.** Put a `text` block and an `icon` block in a `link` block. An icon is an inline block, so it may go straight into a link. Give the link the button's classes (`inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2`). The `button` block has no icon props.
 
 
-#### Disclosure and accordion
+#### Collapsible and accordion
 
-`disclosure` is one show/hide item: a native `<details>` with a `summary` slot (always visible) and a `content` slot. It opens with the mouse and the keyboard without script, and the closed content stays in the HTML for search engines. `accordion` is a list of disclosures in its `items` slot (also a `repeat` or `collectionList` of disclosures). Include both: `include: ['disclosure', 'accordion']`.
+`disclosure` (**Collapsible** in the editor) is one show/hide item: a native `<details>` with a `summary` slot (always visible) and a `content` slot. It opens with the mouse and the keyboard without script, and the closed content stays in the HTML for search engines. `accordion` is a list of disclosures in its `items` slot (also a `repeat` or `collectionList` of disclosures). Include both: `include: ['disclosure', 'accordion']`.
 
 - `disclosure` props: `open` (open at first) and `animate` (the content grows and fades in, in 200 ms, in CSS only; off with reduced motion, and in browsers without `::details-content`).
 - On the canvas it starts open or closed as on the site. A click on the title opens or closes it, a double-click edits the title text, and selecting a block inside opens it.
@@ -2305,7 +2305,7 @@ A component is a saved section with **properties**: the parts each copy may chan
 
 **Make one.** Save a section, then open it with **Edit section**. Select a block and open its **Content** tab. Next to a text, rich text, image, link, select or checkbox field, click the ◆ button (**Make it a property**) and give the property a name. The field now shows a **Property** chip; its own value is the default every copy starts with. The **Visible** row under the fields makes a property that shows or hides the block. Use the same name on two fields to fill both with one value. The **×** on the chip makes it a normal field again. A banner on top of the inspector says how many places use the component.
 
-**Use one.** Components are in **Add › Sections** under **Saved**, with a ◆ mark and "Component". A click or a drag adds a copy that stays in sync (a `sectionRef` block). Select it to see the component's properties as normal fields; an empty field shows the component's own content. The editor loads the newest 200 saved sections for the library; a copy of an older one loads its section by id (0.6.17; before, it said the component was deleted). **Edit component** opens the component; **Back** returns to the page. The card's **…** menu adds the component as plain blocks instead. A saved section without properties still goes in as plain blocks; its **…** menu adds a copy that stays in sync.
+**Use one.** Saved sections that stay in sync are in **Add › Sections** under **Saved**, with a ◆ mark and "Stays in sync on every page". A click or a drag adds a copy that stays in sync (a `sectionRef` block). Select it to see the saved section's properties as normal fields; an empty field shows the saved section's own content. The editor loads the newest 200 saved sections for the library; a copy of an older one loads its section by id (0.6.17; before, it said the saved section was deleted). **Edit saved section** opens the saved section; **Back** returns to the page. The card's **…** menu adds the saved section as plain blocks instead. A saved section without properties still goes in as plain blocks; its **…** menu adds a copy that stays in sync.
 
 **Detach.** **Detach section** in the copy's **…** menu turns it into plain blocks with the copy's values in them.
 
@@ -2671,9 +2671,9 @@ A section that pins while the page scrolls past it (a picture that grows to full
 - **Reduced motion:** the value is 1, the readable end state, and nothing listens to the scroll.
 - **Cost:** one `requestAnimationFrame` loop for all progress blocks of the page, and only while the page scrolls or resizes. A frame reads one rect per block near the window (an `IntersectionObserver` turns blocks half a window away on and off), first all reads, then all writes, and writes a value only when it changed. On a test page in Edge one block's read and write took about 2.6 µs.
 
-**The sticky runway** (`stickyRunway`, a built-in block: `builtinBlocks({ include: ['stickyRunway'] })`, component in `builtinComponents()`) is the tall box. Its `children` slot sticks to the top of the window and is one window high, so its content stays on screen while the page scrolls the rest of the runway. It always reports its progress: `contain` on `--scroll-progress`, or the block's own `motion.progress`.
+**The Sticky scroll section** (`stickyRunway`, a built-in block: `builtinBlocks({ include: ['stickyRunway'] })`, component in `builtinComponents()`) is the tall box. Its `children` slot sticks to the top of the window and is one window high, so its content stays on screen while the page scrolls the rest of the section. It always reports its progress: `contain` on `--scroll-progress`, or the block's own `motion.progress`.
 
-- **Runway length** (`length`: `150vh` to `500vh`, default `200vh`): how long the content stays pinned. A class on the block (`h-[340vh]`) sets any other height.
+- **Scroll length** (`length`: `150vh` to `500vh`, default `200vh`): how long the content stays pinned. A class on the block (`h-[340vh]`) sets any other height.
 - **Sticky top** (`top`, for example `4rem` under a fixed header). The pinned part is the window height less the top.
 - Style the pinned part with its part classes (**Style target** → **Pinned content**, `partClassName.children`), for example `flex items-center justify-center bg-muted`. The plugin's own defaults use `:where()`, so classes win.
 - On the site it starts the motion runtime itself, so a page with a runway and no other animation still gets its progress.

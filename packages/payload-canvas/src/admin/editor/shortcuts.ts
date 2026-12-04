@@ -21,6 +21,7 @@ import {
 } from './actions'
 import { startInlineEditing, startRegionEditing } from './inline'
 import { leftTabForDigit, selectLeftTab, type LeftTab } from './layout/leftTabs'
+import { panelsKeyCaps } from './layout/collapse'
 import { BLOCK_KEYS, isMac, keyCaps } from './menu/keys'
 import { openSelectionMenu, requestRename } from './menu/requests'
 import type { Runtime } from './runtime'
@@ -110,41 +111,114 @@ export function publishShortcut(): { keys: string[]; text: string; aria: string 
     : { keys: ['Ctrl', 'Alt', 'P'], text: 'Ctrl+Alt+P', aria: 'Control+Alt+P' }
 }
 
-/**
- * Key caps for the shortcut help, with the platform's modifier key. `ai` adds the assistant
- * shortcut, `publish` the Publish shortcut (collections with drafts).
- */
-export function shortcutList({ ai = false, publish = false, comments = false }: { ai?: boolean; publish?: boolean; comments?: boolean } = {}): {
+/** The user guide, linked from the shortcut help and the inspector's empty state. */
+export const GUIDE_URL = 'https://github.com/jon8800/payload-canvas/blob/main/packages/payload-canvas/README.md'
+
+export type ShortcutId =
+  | 'sidePanels'
+  | 'select'
+  | 'expand'
+  | 'parent'
+  | 'clear'
+  | 'editText'
+  | 'rename'
+  | 'move'
+  | 'hide'
+  | 'menu'
+  | 'delete'
+  | 'undo'
+  | 'redo'
+  | 'copy'
+  | 'cut'
+  | 'paste'
+  | 'duplicate'
+  | 'copyStyles'
+  | 'pasteStyles'
+  | 'panels'
+  | 'assistant'
+  | 'publish'
+  | 'help'
+  | 'comments'
+
+export type Shortcut = {
+  id: ShortcutId
   keys: string[]
   label: string
-}[] {
+  /** A short label for the inspector's tips. */
+  short?: string
+}
+
+export type ShortcutGroup = { title: string; items: Shortcut[] }
+
+export type ShortcutOptions = {
+  /** The AI assistant shortcut. */
+  ai?: boolean
+  /** The Publish shortcut (collections with drafts). */
+  publish?: boolean
+  /** Comment mode. */
+  comments?: boolean
+}
+
+/**
+ * The shortcut help in groups, with the platform's modifier key. Each key is listed once; the
+ * options add the shortcuts of features this editor has.
+ */
+export function shortcutGroups({ ai = false, publish = false, comments = false }: ShortcutOptions = {}): ShortcutGroup[] {
   const mod = isMac() ? '⌘' : 'Ctrl'
-  return [
-    ...(publish ? [{ keys: publishShortcut().keys, label: 'Publish changes' }] : []),
-    ...(ai ? [{ keys: [mod, 'I'], label: 'Open or close the AI assistant' }] : []),
-    ...(comments ? [{ keys: ['C'], label: 'Comment mode' }] : []),
-    { keys: [mod, 'Z'], label: 'Undo' },
-    { keys: [mod, 'Shift', 'Z'], label: 'Redo' },
-    { keys: [mod, 'C'], label: 'Copy block' },
-    { keys: [mod, 'X'], label: 'Cut block' },
-    { keys: [mod, 'V'], label: 'Paste into or after the selection' },
-    { keys: [mod, 'D'], label: 'Duplicate block' },
-    { keys: keyCaps(BLOCK_KEYS.copyStyles), label: 'Copy the styles of the block' },
-    { keys: keyCaps(BLOCK_KEYS.pasteStyles), label: 'Paste styles onto the block' },
-    { keys: ['Delete'], label: 'Delete block' },
-    { keys: [mod, 'Shift', 'H'], label: 'Hide or show on the site' },
-    { keys: [isMac() ? '⌥' : 'Alt', '↑', '↓'], label: 'Move block up or down' },
-    { keys: [isMac() ? '⌥' : 'Alt', '1', '2', '3'], label: 'Layers, Blocks or Sections panel' },
-    { keys: ['Enter'], label: 'Edit the text of the selected block (or double-click it)' },
-    { keys: ['Shift', 'Enter'], label: 'Select the parent block' },
-    { keys: ['Shift', 'F10'], label: 'Block menu (or right-click the block)' },
-    { keys: ['Esc'], label: 'Clear the selection' },
-    { keys: ['↑', '↓'], label: 'Previous or next block (Layers)' },
-    { keys: ['←', '→'], label: 'Collapse or expand (Layers)' },
-    { keys: ['F2'], label: 'Rename block' },
-    { keys: ['Enter'], label: 'Edit the selected block (Layers)' },
-    { keys: ['?'], label: 'Show this list' },
+  const alt = isMac() ? '⌥' : 'Alt'
+  const groups: ShortcutGroup[] = [
+    {
+      title: 'Select',
+      items: [
+        { id: 'select', keys: ['↑', '↓'], label: 'Previous or next block in Layers' },
+        { id: 'expand', keys: ['←', '→'], label: 'Collapse or expand in Layers' },
+        { id: 'parent', keys: ['Shift', 'Enter'], label: 'Select the parent block' },
+        { id: 'clear', keys: ['Esc'], label: 'Clear the selection' },
+      ],
+    },
+    {
+      title: 'Edit',
+      items: [
+        // On the canvas Enter edits the text in place; in Layers it opens the block's first field.
+        { id: 'editText', keys: ['Enter'], label: 'Edit the text (or double-click the block)' },
+        { id: 'rename', keys: ['F2'], label: 'Rename block' },
+        { id: 'move', keys: [alt, '↑', '↓'], label: 'Move block up or down' },
+        { id: 'hide', keys: [mod, 'Shift', 'H'], label: 'Hide or show on the site' },
+        { id: 'menu', keys: ['Shift', 'F10'], label: 'Block menu (or right-click the block)' },
+        { id: 'delete', keys: ['Delete'], label: 'Delete block' },
+        { id: 'undo', keys: [mod, 'Z'], label: 'Undo', short: 'Undo' },
+        { id: 'redo', keys: [mod, 'Shift', 'Z'], label: 'Redo' },
+      ],
+    },
+    {
+      title: 'Copy and paste',
+      items: [
+        { id: 'copy', keys: [mod, 'C'], label: 'Copy block', short: 'Copy block' },
+        { id: 'cut', keys: [mod, 'X'], label: 'Cut block' },
+        { id: 'paste', keys: [mod, 'V'], label: 'Paste inside or after the selection', short: 'Paste' },
+        { id: 'duplicate', keys: [mod, 'D'], label: 'Duplicate block' },
+        { id: 'copyStyles', keys: keyCaps(BLOCK_KEYS.copyStyles), label: 'Copy styles' },
+        { id: 'pasteStyles', keys: keyCaps(BLOCK_KEYS.pasteStyles), label: 'Paste styles' },
+      ],
+    },
+    {
+      title: 'Panels and page',
+      items: [
+        { id: 'panels', keys: [alt, '1', '2', '3'], label: 'Layers, Blocks or Sections panel' },
+        { id: 'sidePanels', keys: panelsKeyCaps(isMac()), label: 'Hide or show both side panels' },
+        ...(ai ? [{ id: 'assistant' as const, keys: [mod, 'I'], label: 'Open or close the AI assistant', short: 'AI assistant' }] : []),
+        ...(publish ? [{ id: 'publish' as const, keys: publishShortcut().keys, label: 'Publish changes', short: 'Publish' }] : []),
+        { id: 'help', keys: ['?'], label: 'Show the shortcuts', short: 'All shortcuts' },
+      ],
+    },
   ]
+  if (comments) groups.push({ title: 'Comments', items: [{ id: 'comments', keys: ['C'], label: 'Comment mode on or off' }] })
+  return groups
+}
+
+/** Every shortcut in one list, in the order of `shortcutGroups`. */
+export function shortcutList(options: ShortcutOptions = {}): Shortcut[] {
+  return shortcutGroups(options).flatMap((group) => group.items)
 }
 
 /** Keys that act on the selected block. Without a selection they keep their normal meaning. */

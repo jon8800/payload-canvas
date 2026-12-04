@@ -1,0 +1,41 @@
+// The Undo button in the editor's undo messages (notifyToast.ts). Payload's toasts have no style
+// for an action button. The toast renders in Payload's toaster, outside `.builder-editor`, so only
+// Payload's CSS variables apply here, not the editor's `--be-*` tokens.
+
+@layer payload-default {
+  // In the builder, every toast sits above the canvas status bar (34px tall), so it never covers
+  // the zoom and panel buttons. Sonner sets the toaster's `bottom` inline (Payload's
+  // `--gutter-h / 2`), so `translate` lifts it: the toast's bottom ends 44px above the window's.
+  body:has(.builder-editor__statusbar) .payload-toast-container[data-y-position='bottom'] {
+    translate: 0 calc(var(--gutter-h) / 2 - 44px);
+  }
+
+  .payload-toast-container .builder-undo-toast {
+    .toast-title {
+      margin-right: 0;
+    }
+
+    // Sonner's own CSS puts the close button on the top-left corner, so the button needs no room for it.
+    .builder-undo-toast__action {
+      flex: none;
+      padding: calc(var(--base) * 0.2) calc(var(--base) * 0.6);
+      border: none;
+      border-radius: var(--style-radius-s, 4px);
+      background: var(--theme-elevation-800);
+      color: var(--theme-elevation-0);
+      font: inherit;
+      font-weight: 600;
+      line-height: var(--base);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--theme-elevation-600);
+      }
+
+      &:focus-visible {
+        outline: var(--accessibility-outline);
+        outline-offset: var(--accessibility-outline-offset);
+      }
+    }
+  }
+}

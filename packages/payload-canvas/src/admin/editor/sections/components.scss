@@ -159,6 +159,12 @@
     }
   }
 
+  // The property button's icon inside a hint sentence.
+  .builder-comp__inline-icon {
+    color: var(--theme-success-600);
+    vertical-align: -2px;
+  }
+
   .builder-comp__title {
     display: flex;
     flex: 1;

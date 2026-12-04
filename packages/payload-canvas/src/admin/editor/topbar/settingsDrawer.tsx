@@ -34,7 +34,27 @@ import { createPortal } from 'react-dom'
 import { autosaveAction, closeMustSave, closesDrawerAtOnce, escapeRoute, keepEscapeInPopup, trackDrawerPopups } from './closeSave'
 
 import { staleFieldAuthor, topFieldLabel } from '../../../live/staleMessages'
+import { drawerSelector } from './screens/DrawerWidth'
 import './settingsDrawer.scss'
+
+/**
+ * Payload's drawer header starts with the document id ("ID: 240"), which means nothing to most
+ * editors. In the settings drawer it moves to the end of the form, as small secondary text that
+ * developers can still find and copy. Payload's header box gives way (`display: contents`), so its
+ * id label can take a place of its own in the form, which becomes a column.
+ */
+export function SettingsDrawerIdAtEnd({ slug }: { slug: string }) {
+  const at = drawerSelector(slug)
+  return (
+    <style>{`
+${at} .collection-edit__form { display: flex; flex-direction: column; min-height: 100%; }
+${at} .doc-drawer__header { display: contents; }
+${at} .doc-drawer__header-content { padding: calc(var(--base) * 2) var(--gutter-h) var(--base); }
+${at} .doc-drawer__header .id-label { order: 1; align-self: flex-start; margin: auto var(--gutter-h) 0; padding: calc(var(--base) * 2) 0 calc(var(--base) * 1.5); background: none; color: var(--theme-elevation-500); font-size: calc(1rem - 2px); }
+${at} .doc-drawer__header .id-label a { color: inherit; }
+`}</style>
+  )
+}
 
 /** Slug of the builder's settings drawer. Null outside the builder view. */
 export const SettingsDrawerSlug = createContext<string | null>(null)

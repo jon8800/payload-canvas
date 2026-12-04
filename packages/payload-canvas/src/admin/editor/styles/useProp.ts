@@ -30,16 +30,3 @@ export function useProp(prop: string): PropState {
     set: (v, options) => set(prop, v, options),
   }
 }
-
-/** "Overridden at md by md:text-6xl." */
-export function overrideHint(override: StyleValue): string {
-  return `Overridden at ${override.variant.breakpoint} and wider by ${override.className}.`
-}
-
-/** Tooltip that says where a value comes from. */
-export function sourceHint(value: StyleValue | null): string | undefined {
-  if (!value) return undefined
-  if (value.source === 'set') return `Set by ${value.className}`
-  if (value.source === 'shorthand') return `From the shorthand ${value.className}`
-  return `Inherited from ${value.className}`
-}

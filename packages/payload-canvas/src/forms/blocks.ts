@@ -36,21 +36,21 @@ export function formFieldSlug(type: string): string | null {
 const KNOWN: Record<string, { label: string; icon: string; description: string }> = {
   text: { label: 'Text', icon: 'text', description: 'A one-line answer, such as a name.' },
   email: { label: 'Email', icon: 'mail', description: 'An email address. The form checks its format.' },
-  textarea: { label: 'Long text', icon: 'richText', description: 'A longer answer over several lines, such as a message.' },
+  textarea: { label: 'Long text', icon: 'textarea', description: 'A longer answer over several lines, such as a message.' },
   number: { label: 'Number', icon: 'hash', description: 'A number.' },
   phone: { label: 'Phone', icon: 'phone', description: 'A phone number. The form checks that it has 6 to 15 digits.' },
   url: { label: 'Web address', icon: 'link', description: 'A web address, such as https://example.com. The form checks its format.' },
   select: { label: 'Dropdown', icon: 'select', description: 'One choice from a list of options.' },
   radio: { label: 'Radio buttons', icon: 'radio', description: 'One choice from a few options, all shown at once.' },
-  checkbox: { label: 'Checkbox', icon: 'check', description: 'A box to tick, for example to join the newsletter.' },
-  checkboxes: { label: 'Checkboxes', icon: 'check', description: 'Several options, each with a box to tick. You can set the fewest and the most picks.' },
-  consent: { label: 'Consent', icon: 'check', description: 'A box to tick next to text with a link, for example "I accept the privacy policy".' },
-  country: { label: 'Country', icon: 'select', description: 'A list of countries.' },
-  state: { label: 'State', icon: 'select', description: 'A list of US states.' },
+  checkbox: { label: 'Checkbox', icon: 'checkbox', description: 'A box to tick, for example to join the newsletter.' },
+  checkboxes: { label: 'Checkboxes', icon: 'checkboxes', description: 'Several options, each with a box to tick. You can set the fewest and the most picks.' },
+  consent: { label: 'Consent', icon: 'consent', description: 'A box to tick next to text with a link, for example "I accept the privacy policy".' },
+  country: { label: 'Country', icon: 'flag', description: 'A list of countries.' },
+  state: { label: 'State', icon: 'map', description: 'A list of US states.' },
   date: { label: 'Date', icon: 'calendar', description: 'A date, picked from a calendar.' },
   file: { label: 'File upload', icon: 'upload', description: 'A file the visitor uploads, such as a CV. You set the file types and the size limit.' },
   hidden: { label: 'Hidden field', icon: 'eyeOff', description: 'A value sent with every answer that visitors do not see, such as the campaign name.' },
-  message: { label: 'Message', icon: 'richText', description: 'Text between the fields, such as a note. Visitors do not fill it in.' },
+  message: { label: 'Message', icon: 'info', description: 'Text between the fields, such as a note. Visitors do not fill it in.' },
   upload: { label: 'File upload', icon: 'upload', description: 'A file the visitor uploads.' },
   payment: { label: 'Payment', icon: 'block', description: 'A payment field.' },
 }
@@ -138,7 +138,8 @@ export function formFieldBlocks(blocks: readonly PayloadBlockConfig[]): BlockDef
     const known = KNOWN[slug]
     // A new field starts with a name and a label, so the form saves at once (the plugin requires
     // a name). Only the builder's insert uses these defaults; the stored data is unchanged.
-    const fields = inTabs(withHiddenWidth(withNameMarker(withStartValues(def.fields, { name: slug, label: known?.label ?? def.label }))))
+    // The label comes before the name: people fill in what visitors read first, the stored key second.
+    const fields = inTabs(withHiddenWidth(withNameMarker(withLabelFirst(withStartValues(def.fields, { name: slug, label: known?.label ?? def.label })))))
     // Two fields with one name would overwrite each other's answers: a new or copied field gets `text2`.
     // Parts: the label, input, help text, error and options take classes of their own (Styles panel).
     // A stored `width` (the plugin's setting) becomes classes when the builder opens the form; until
@@ -166,6 +167,22 @@ function withStartValues<T>(fields: T[], values: Record<string, string>): T[] {
     const name = typeof field.name === 'string' ? field.name : ''
     if (name in values && field.defaultValue === undefined) return { ...field, defaultValue: values[name] } as T
     return raw
+  })
+}
+
+/** The fields with `label` before `name` in every row that holds both (the plugin puts the name first). */
+function withLabelFirst<T>(fields: T[]): T[] {
+  return fields.map((raw) => {
+    const field = raw as unknown as LooseField
+    if (!Array.isArray(field.fields) || field.name) return raw
+    const inner = withLabelFirst(field.fields as T[])
+    const nameAt = inner.findIndex((f) => (f as unknown as LooseField).name === 'name')
+    const labelAt = inner.findIndex((f) => (f as unknown as LooseField).name === 'label')
+    if (nameAt === -1 || labelAt === -1 || labelAt < nameAt) return { ...field, fields: inner } as T
+    const sorted = [...inner]
+    sorted[nameAt] = inner[labelAt]!
+    sorted[labelAt] = inner[nameAt]!
+    return { ...field, fields: sorted } as T
   })
 }
 

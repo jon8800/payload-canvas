@@ -1,8 +1,8 @@
 'use client'
 
-// The top of the Styles panel: the one classes field of the block (or part), its "⋯" menu, and
-// while the controls edit an editable class, a short banner with how far a change reaches and
-// Publish, Rename and Delete. `ClassChips` (RawClasses.tsx) draws the field.
+// The classes field of the block (or part) with its "⋯" menu, in the Styles panel's Code section;
+// and while the controls edit an editable class, the banner at the top of the panel with how far a
+// change reaches and Publish, Rename and Delete. `ClassChips` (RawClasses.tsx) draws the field.
 
 import { useModal } from '@payloadcms/ui'
 import { useEffect, useState } from 'react'
@@ -62,7 +62,7 @@ export function ClassBar({ className, own }: { className: string; own: BuilderCl
   return (
     <div className="builder-classes" data-editing={editing ? '' : undefined}>
       <div className="builder-classes__head">
-        <span className="builder-styles__raw-label" aria-hidden="true">
+        <span className="builder-styles__raw-label" aria-hidden="true" data-tooltip="Tailwind classes and your site’s own classes" data-tooltip-side="top">
           Classes
         </span>
         <MenuButton className="builder-classes__menu" triggerLabel="Class actions" tooltip="New class, manage classes, import, edit as text" label="Classes" items={menu}>
@@ -82,13 +82,12 @@ export function ClassBar({ className, own }: { className: string; own: BuilderCl
           onSelect={(item) => classes?.target.set(item?.id ?? null)}
         />
       )}
-      {editing && classes && <ClassBanner item={editing} />}
     </div>
   )
 }
 
 /** While the controls edit a class: what a change reaches, its save state, Publish and the class actions. */
-function ClassBanner({ item }: { item: BuilderClass }) {
+export function ClassBanner({ item }: { item: BuilderClass }) {
   const runtime = useRuntime()
   const classes = runtime.classes!
   const usage = useValue(classes.usage)

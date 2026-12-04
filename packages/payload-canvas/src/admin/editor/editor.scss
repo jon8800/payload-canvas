@@ -44,7 +44,8 @@
     --be-accent-text: var(--theme-success-600);
     // The selection tag's fill: white text on it passes AA in both themes.
     --be-accent-solid: var(--color-success-600);
-    --be-subtle: var(--theme-elevation-400);
+    // Placeholders and quiet text. elevation-400 gave 4.1:1 on the dark panel; 500 passes AA.
+    --be-subtle: var(--theme-elevation-500);
     --be-panel: var(--theme-bg);
     --be-raised: var(--theme-elevation-50);
     --be-hover: var(--theme-elevation-100);
@@ -361,7 +362,10 @@
     z-index: 100;
     top: calc(100% + 8px);
     right: 0;
-    width: 340px;
+    // Wide enough for the shortcut groups in two columns; scrolls on a short laptop screen.
+    width: min(620px, calc(100vw - 32px));
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
     padding: 12px 14px;
     border: 1px solid var(--be-border);
     border-radius: var(--be-radius-m);
@@ -1284,9 +1288,10 @@
     font-weight: var(--be-weight-strong);
   }
 
+  // Help text under the block name: the "m" size of the type scale, like other help text.
   .builder-editor__block-sub {
     color: var(--be-muted);
-    font-size: var(--be-text-s);
+    font-size: var(--be-text-m);
   }
 
   .builder-editor__tabs {
@@ -1338,17 +1343,6 @@
     .builder-editor__hint {
       max-width: 260px;
     }
-  }
-
-  .builder-editor__tips {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    width: 100%;
-    max-width: 260px;
-    margin: 18px 0 0;
-    padding: 12px 0 0;
-    border-top: 1px solid var(--be-border-soft);
   }
 
   .builder-editor__menu.builder-styles__popover {

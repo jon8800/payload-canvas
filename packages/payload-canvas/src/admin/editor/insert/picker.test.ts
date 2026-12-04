@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import type { BlockDefinition, Layout, SectionDefinition } from '../../../core/types'
-import { pickerItems } from './picker'
+import { pickerItems, shownActive, stepActive } from './picker'
 
 const blocks: BlockDefinition[] = [
   { type: 'heading', label: 'Heading', fields: [], category: 'Content' },
@@ -128,5 +128,26 @@ describe('pickerItems and a slot new block', () => {
   it('finds it by its name and leaves it out elsewhere', () => {
     assert.equal(pickerItems({ blocks: withSlides, sections: [], layout: carousel, parentId: 'c', slot: 'slides', query: 'slide' })[0]?.label, 'Slide')
     assert.ok(!pickerItems({ blocks: withSlides, sections: [], layout: carousel, parentId: null, slot: 'children', query: '' }).some((i) => i.label === 'Slide'))
+  })
+})
+
+describe('the highlighted row', () => {
+  it('starts with none, so Enter adds nothing by accident', () => {
+    assert.equal(shownActive(-1, 5), -1)
+    assert.equal(shownActive(0, 0), -1)
+  })
+
+  it('stays inside the list when it gets shorter', () => {
+    assert.equal(shownActive(4, 2), 1)
+    assert.equal(shownActive(1, 5), 1)
+  })
+
+  it('arrow keys go from none to the first or the last row, then wrap', () => {
+    assert.equal(stepActive(-1, 1, 5), 0)
+    assert.equal(stepActive(-1, -1, 5), 4)
+    assert.equal(stepActive(4, 1, 5), 0)
+    assert.equal(stepActive(0, -1, 5), 4)
+    assert.equal(stepActive(2, 1, 5), 3)
+    assert.equal(stepActive(-1, 1, 0), -1)
   })
 })

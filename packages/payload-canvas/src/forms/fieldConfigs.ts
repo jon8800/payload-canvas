@@ -23,7 +23,7 @@ const textLike = (slug: string, singular: string, plural: string): Block => ({
   slug,
   labels: { singular, plural },
   fields: [
-    { type: 'row', fields: [name, label] },
+    { type: 'row', fields: [label, name] },
     { type: 'row', fields: [width, { name: 'defaultValue', type: 'text', label: 'Default value', localized: true }] },
     placeholder,
     required,
@@ -41,7 +41,7 @@ export const hiddenFormField: Block = {
   slug: 'hidden',
   labels: { singular: 'Hidden field', plural: 'Hidden fields' },
   fields: [
-    { type: 'row', fields: [name, { ...label, admin: { description: 'For emails and submissions only. Visitors do not see it.' } } as Field] },
+    { type: 'row', fields: [{ ...label, admin: { description: 'For emails and submissions only. Visitors do not see it.' } } as Field, name] },
     { name: 'defaultValue', type: 'text', label: 'Value', admin: { description: 'Sent with every answer.' } },
   ],
 }
@@ -51,7 +51,7 @@ export const consentFormField: Block = {
   slug: 'consent',
   labels: { singular: 'Consent', plural: 'Consents' },
   fields: [
-    { type: 'row', fields: [name, { ...label, admin: { description: 'A short name for emails and submissions.' } } as Field] },
+    { type: 'row', fields: [{ ...label, admin: { description: 'A short name for emails and submissions.' } } as Field, name] },
     {
       name: 'text',
       type: 'richText',
@@ -76,7 +76,7 @@ export const checkboxesFormField: Block = {
   slug: 'checkboxes',
   labels: { singular: 'Checkboxes', plural: 'Checkboxes' },
   fields: [
-    { type: 'row', fields: [name, label] },
+    { type: 'row', fields: [label, name] },
     {
       type: 'row',
       fields: [
@@ -124,7 +124,7 @@ export const fileFormField: Block = {
   slug: 'file',
   labels: { singular: 'File upload', plural: 'File uploads' },
   fields: [
-    { type: 'row', fields: [name, label] },
+    { type: 'row', fields: [label, name] },
     width,
     required,
     {

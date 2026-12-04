@@ -240,6 +240,8 @@ function MediaPanel({
   const [alt, setAlt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // The picture whose file failed to load, small copy and original both: the panel says so.
+  const [missingFile, setMissingFile] = useState<string | null>(null)
   const busy = useValueSelector(imageEditor(runtime), (s) => Boolean(s.busy && s.busy.key === ownerKey(target) && s.busy.path === path))
 
   useEffect(() => {
@@ -314,20 +316,33 @@ function MediaPanel({
       )}
 
       <div className="builder-media__current">
-        {preview ? (
+        {preview && missingFile !== preview ? (
           <img
             className="builder-media__thumb"
             src={preview}
             alt=""
-            // A missing thumbnail file: show the original.
+            // A missing thumbnail file: show the original. Both missing: say so.
             onError={(e) => {
               const url = asString(doc?.url)
-              if (url && e.currentTarget.getAttribute('src') !== url) e.currentTarget.src = url
+              if (url && e.currentTarget.getAttribute('src') !== url) {
+                e.currentTarget.src = url
+                return
+              }
+              setMissingFile(preview)
             }}
           />
-        ) : <span className="builder-media__thumb builder-media__thumb--empty"><Icon name={isVideo ? 'video' : 'image'} size={16} /></span>}
+        ) : (
+          <span className={`builder-media__thumb builder-media__thumb--empty${preview ? ' builder-media__thumb--missing' : ''}`}>
+            <Icon name={preview ? 'warning' : isVideo ? 'video' : 'image'} size={16} />
+          </span>
+        )}
         <span className="builder-media__file">{ref ? asString(doc?.filename) || 'Loading…' : 'No media set'}</span>
       </div>
+      {preview && missingFile === preview && (
+        <output className="builder-media__note builder-media__note--warning">
+          The file for this image is missing on the server. Upload it again, or choose another image.
+        </output>
+      )}
 
       <div className="builder-media__actions">
         <button type="button" className="builder-editor__menu-item" disabled={busy} onClick={() => onLibrary(collection, path)}>

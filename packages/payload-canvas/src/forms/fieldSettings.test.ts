@@ -129,7 +129,7 @@ describe('formFieldBlocks tabs', () => {
     assert.deepEqual(
       tabs.tabs?.map((t) => [t.label, names(t.fields)]),
       [
-        ['Field', ['name', 'label', 'description', 'width', 'defaultValue', 'placeholder', 'labelVisibility']],
+        ['Field', ['label', 'name', 'description', 'width', 'defaultValue', 'placeholder', 'labelVisibility']],
         ['Validation', ['required', 'errorMessage']],
         ['Conditions', ['conditions']],
       ],
@@ -144,8 +144,8 @@ describe('formFieldBlocks tabs', () => {
     assert.deepEqual(def.payload, { slug: 'text', classKeys: { className: 'cssClass', partClassName: 'partClasses' } })
     assert.equal(def.styles, true)
     assert.deepEqual(Object.keys(def.parts ?? {}), ['label', 'input', 'help', 'error'])
-    // The name field warns about renames in a form with submissions.
-    assert.equal(tabs.tabs?.[0].fields[0]?.fields?.[0]?.admin?.custom?.builderFieldName, true)
+    // The name field (after the label) warns about renames in a form with submissions.
+    assert.equal(tabs.tabs?.[0].fields[0]?.fields?.[1]?.admin?.custom?.builderFieldName, true)
   })
 })
 

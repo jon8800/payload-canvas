@@ -6,7 +6,7 @@ import { bindingPaths, scopeSources, visibilityFieldPaths } from '../../core/bin
 import { COLLECTION_LIST_BLOCK, REPEAT_BLOCK } from '../../core/blockNames'
 import { walkBlocks } from '../../core/tree'
 import type { Block, BindingField, BlockDefinition, Layout } from '../../core/types'
-import { blockPreview, blockSummary, childrenOf, typeName } from './names'
+import { blockPreview, blockSummary, childrenOf, contentsHint, customLabel, typeName } from './names'
 import { findBindingField } from './templates/binding'
 
 export type OutlineRowData = {
@@ -44,6 +44,20 @@ export function definitionMap(blocks: readonly BlockDefinition[]): Map<string, B
 }
 
 /**
+ * True when an unnamed container's row shows its preview (its first heading or text inside), false
+ * when it shows what it holds instead. The text belongs to the closest container: a row of cards
+ * whose first card starts with "Fast pages" shows "3 × Article", and the card shows "Fast pages".
+ * "Section · Our services" > "Stack · Our services" says the same thing twice, and a bare "Stack"
+ * says nothing.
+ */
+function ownsPreview(block: Block, preview: string, parentText: string, definitions: Map<string, BlockDefinition>): boolean {
+  if (!preview || preview === parentText) return false
+  const first = childrenOf(block)[0]
+  const firstIsContainer = first !== undefined && slotNames(definitions.get(first.type)).length > 0
+  return !(firstIsContainer && blockPreview(first) === preview)
+}
+
+/**
  * Visible rows, depth first. Children of collapsed containers are left out. With a search, only
  * the shown blocks are rows, and every row around a match is open (collapsed or not).
  */
@@ -54,6 +68,7 @@ export function visibleRows(
   search: LayersSearch | null = null,
 ): OutlineRowData[] {
   const definitions = definitionMap(blocks)
+  const labelOf = (type: string) => definitions.get(type)?.label ?? type
   const out: OutlineRowData[] = []
   const visit = (list: Block[], depth: number, parentText: string, itemLabel?: string) => {
     list.forEach((block, i) => {
@@ -63,14 +78,13 @@ export function visibleRows(
       const children = childrenOf(block)
       const open = search ? children.some((child) => search.shown.has(child.id)) : !collapsed.has(block.id)
       const preview = blockPreview(block)
-      // "Section · Our services" > "Stack · Our services" says the same thing twice.
-      const text = container && preview === parentText ? '' : preview
+      const text = container && !customLabel(block) && !ownsPreview(block, preview, parentText, definitions) ? contentsHint(block, labelOf) : preview
       const itemName = itemLabel ? `${itemLabel} ${i + 1}` : null
       const dim = search !== null && !search.matches.has(block.id)
       out.push({ block, depth, container, open, childCount: children.length, text, itemName, dim })
       if (!open) return
       // Slot by slot, in the definition's order (not the stored key order), so each slot numbers its own items.
-      for (const [slot, items] of orderedSlots(block, definition)) visit(items, depth + 1, preview, definition?.slots?.[slot]?.itemLabel)
+      for (const [slot, items] of orderedSlots(block, definition)) visit(items, depth + 1, text, definition?.slots?.[slot]?.itemLabel)
     })
   }
   visit(layout.blocks, 0, '')

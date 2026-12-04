@@ -1,0 +1,14 @@
+// The inspector's Advanced tab (Inspector.tsx). Payload CSS variables only, no Tailwind.
+
+@layer payload-default {
+  // "Hide at all screen sizes" and the phone, tablet and desktop boxes: one tight group.
+  .builder-advanced__hide {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--base) * 0.4);
+
+    .field-description {
+      margin: 0;
+    }
+  }
+}

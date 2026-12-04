@@ -23,6 +23,9 @@ import type { Block, CanvasMeasurement, Layout, Operation, Position, SectionDefi
 import { normalizeClasses, parseStyles, setStylesOps, stylesText, type CopiedStyles } from './menu/styleClipboard'
 import type { Runtime } from './runtime'
 import { countText } from './counts'
+import { blockName } from './names'
+import { addedSectionText, deletedText, descendantCount } from './notify'
+import { showUndo } from './notifyToast'
 
 /**
  * Where a click-inserted block goes: into the selected container's first slot, else after the
@@ -81,7 +84,7 @@ export function withNewIds(block: Block): Block {
 
 /**
  * Adds a new block of `type` where a click puts it (see insertPosition), selects it, asks the
- * inspector to focus its first field, and says where it went ("Added Heading in Section").
+ * inspector to focus its first field, and says where it went, with Undo ("Added Heading in Section").
  */
 export function insertNewBlock(runtime: Runtime, type: string): boolean {
   return insertNewBlockAt(runtime, type, insertPosition(runtime, type))
@@ -112,7 +115,19 @@ export function insertNewBlockAt(runtime: Runtime, type: string, to: Position, t
   runtime.focusRequest.set(block.id)
   const parent = to.parentId ? findBlock(runtime.store.getState().layout, to.parentId) : null
   const label = template?.label ?? runtime.blockLabel(type)
-  runtime.notify(parent ? `Added ${label} in ${parent.label?.trim() || runtime.blockLabel(parent.type)}` : `Added ${label}`)
+  showUndo(runtime.store, parent ? `Added ${label} in ${nameOf(runtime, parent)}` : `Added ${label}`)
+  return true
+}
+
+/** The block's name as Layers shows it: its own name, else its type ("Section" for a section Stack). */
+function nameOf(runtime: Runtime, block: Block): string {
+  return blockName(block, runtime.blockLabel(block.type))
+}
+
+/** Inserts a section's blocks at `to` (see insertBlocks) and says so, with Undo ("Added the Hero section"). */
+export function insertSection(runtime: Runtime, blocks: Block[], label: string, to: Position): boolean {
+  if (!insertBlocks(runtime, blocks, to)) return false
+  showUndo(runtime.store, addedSectionText(label))
   return true
 }
 
@@ -192,15 +207,21 @@ export function duplicateBlock(runtime: Runtime, id: string) {
   // One insert of a ready copy (one undo step): its blocks get free values for their unique props
   // (form field names) in its scope, also inside a Stack or Grid of form fields.
   const newId = createId()
-  const op = duplicateOperation(runtime.store.getState().layout, id, newId, runtime.config.blocks)
-  if (op && runtime.store.apply(op, { select: newId })) runtime.notify('Duplicated')
+  const { layout } = runtime.store.getState()
+  const block = findBlock(layout, id)
+  const op = duplicateOperation(layout, id, newId, runtime.config.blocks)
+  if (block && op && runtime.store.apply(op, { select: newId })) showUndo(runtime.store, `Duplicated ${nameOf(runtime, block)}`)
 }
 
+/** Deletes the block and everything inside it, and says so with Undo ("Deleted Hero and 23 blocks inside it"). */
 export function removeBlock(runtime: Runtime, id: string) {
   const { selectedId, layout } = runtime.store.getState()
+  const block = findBlock(layout, id)
+  if (!block) return
   // Keep a useful selection: the parent of the removed block, if the removed block was selected.
   const parentId = findLocation(layout, id)?.parentId ?? null
-  runtime.store.apply({ type: 'remove', id }, { select: selectedId === id ? parentId : undefined })
+  if (!runtime.store.apply({ type: 'remove', id }, { select: selectedId === id ? parentId : undefined })) return
+  showUndo(runtime.store, deletedText(nameOf(runtime, block), descendantCount(block)))
 }
 
 export function toggleHidden(runtime: Runtime, id: string) {
@@ -357,7 +378,7 @@ export function pasteBlocks(runtime: Runtime, blocks: Block[]): boolean {
   const first = blocks[0]
   if (!first) return false
   const done = insertBlocks(runtime, blocks, insertPosition(runtime, first))
-  if (done) runtime.notify(blocks.length === 1 ? `Pasted ${runtime.blockLabel(first.type)}` : `Pasted ${countText(blocks.length, { one: 'block', many: 'blocks' })}`)
+  if (done) showUndo(runtime.store, blocks.length === 1 ? `Pasted ${nameOf(runtime, first)}` : `Pasted ${countText(blocks.length, { one: 'block', many: 'blocks' })}`)
   return done
 }
 

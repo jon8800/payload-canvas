@@ -1,8 +1,9 @@
 'use client'
 
-// The full-screen builder's one top bar. Left: back, the admin home, the document title and its
-// status. Center: undo, redo and the canvas width. Right: who is here, the save state, preview,
-// page settings, help and Publish. The AI assistant opens from the inspector tab (or Ctrl+I).
+// The full-screen builder's one top bar. Left: back, the admin home, the document title and one
+// status group (published state and save state). Center: undo, redo, the canvas width and the
+// screen size it shows. Right: who is here, comments, preview, page settings, help and Publish.
+// The AI assistant opens from the inspector tab (or Ctrl+I).
 
 import { Link, useConfig } from '@payloadcms/ui'
 import { useSearchParams } from 'next/navigation'
@@ -12,18 +13,19 @@ import { Icon, type IconName } from '../icons'
 import { Presence } from '../live/PresenceUI'
 import { CommentsButton } from '../comments/CommentsPanel'
 import { useRuntime } from '../runtime'
-import { shortcutList } from '../shortcuts'
+import { ShortcutList } from '../ShortcutList'
 import { useEditor } from '../store'
 import { TemplateControl } from '../templates/SamplePicker'
 import { useCollectionLabel } from '../templates/useTemplate'
-import { breakpointAt, breakpointWidths, useStyleTokens, withFallback } from '../styles/tokens'
+import { BREAKPOINT_NAMES, breakpointWidths, MOBILE_WIDTH, TABLET_WIDTH, useStyleTokens, withFallback } from '../styles/tokens'
 import { DESKTOP_WIDTH, DEVICE_WIDTHS, deviceForWidth, MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH, type Device } from '../styles/viewport'
 import { useValue } from '../valueStore'
 import { LocaleSwitcher } from '../locale/LocaleSwitcher'
-import { DocumentTitle, documentTitle, SectionNote, StatusChip } from './DocumentTitle'
-import { PageSettings, PreviewButton, PublishButton, SaveState } from './DocumentActions'
+import { DocumentStatus, DocumentTitle, documentTitle, SectionNote } from './DocumentTitle'
+import { PageSettings, PreviewButton, PublishButton } from './DocumentActions'
 import { ContentModeLabel, PreviewAsClientToggle } from './ContentModeToggle'
 import { ScreenDrawer } from './screens/ScreenDrawer'
+import { FILL_HINT, screenSizeAt } from './screenSize'
 import { tabTitle } from './tabTitle'
 import { useDismiss } from './useDismiss'
 import { editViewPath, listViewPath } from '../../../plugin/links'
@@ -40,11 +42,12 @@ export function backPath(from: string | null, admin: string): string | null {
   return from
 }
 
-const devices: { id: Device; label: string; icon: IconName }[] = [
-  { id: 'fluid', label: 'Fluid · fills the free space', icon: 'width' },
-  { id: 'desktop', label: `Desktop · ${DESKTOP_WIDTH} px`, icon: 'desktop' },
-  { id: 'tablet', label: 'Tablet · 768 px', icon: 'tablet' },
-  { id: 'mobile', label: 'Mobile · 390 px', icon: 'mobile' },
+// Named like the Styles panel's screen sizes (BREAKPOINT_NAMES). A 390 px phone shows the styles for all screens.
+const devices: { id: Device; label: string; tooltip?: string; icon: IconName }[] = [
+  { id: 'fluid', label: 'Fill the free space', tooltip: FILL_HINT, icon: 'width' },
+  { id: 'desktop', label: `${BREAKPOINT_NAMES.xl} · ${DESKTOP_WIDTH} px`, icon: 'desktop' },
+  { id: 'tablet', label: `${BREAKPOINT_NAMES.md} · ${TABLET_WIDTH} px`, icon: 'tablet' },
+  { id: 'mobile', label: `Phone · ${MOBILE_WIDTH} px`, icon: 'mobile' },
 ]
 
 /** `icon` is the admin's icon graphic (Payload's, or the app's `admin.components.graphics.Icon`). */
@@ -98,7 +101,7 @@ export function TopBar({ icon }: { icon: ReactNode }) {
           {icon}
         </Link>
         <DocumentTitle />
-        <StatusChip />
+        <DocumentStatus />
         <ContentModeLabel />
         <SectionNote />
       </div>
@@ -114,8 +117,6 @@ export function TopBar({ icon }: { icon: ReactNode }) {
       <div className="builder-bar__end">
         <EditorError />
         <Presence widths={widths} />
-        <SaveState />
-        <span className="builder-bar__divider" />
         <CommentsButton />
         <PreviewAsClientToggle />
         <PreviewButton />
@@ -158,25 +159,27 @@ function HistoryButtons() {
   )
 }
 
-/** Device sizes, a custom width and the breakpoint active at that width. */
-function CanvasWidth({ widths }: { widths: Parameters<typeof breakpointAt>[0] }) {
+/** Device sizes, a custom width and the screen size the canvas shows at that width. */
+function CanvasWidth({ widths }: { widths: Parameters<typeof screenSizeAt>[0] }) {
   const runtime = useRuntime()
   const { store } = runtime
   const width = useEditor(store, (s) => s.canvasWidth)
   const frame = useValue(runtime.frame)
   const device = deviceForWidth(width)
+  // The frame's width: also when Fluid shows the desktop width on a narrow stage.
   const shownWidth = Math.round(width ?? frame.width)
+  const screen = screenSizeAt(widths, shownWidth)
   return (
     <div className="builder-bar__group">
       <fieldset className="builder-editor__segmented" aria-label="Canvas width">
-        {devices.map(({ id, label, icon }) => (
+        {devices.map(({ id, label, tooltip, icon }) => (
           <button
             key={id}
             type="button"
             className="builder-editor__segment"
             aria-pressed={device === id}
             aria-label={label}
-            data-tooltip={label}
+            data-tooltip={tooltip ?? label}
             onClick={() => store.setCanvasWidth(DEVICE_WIDTHS[id])}
           >
             <Icon name={icon} />
@@ -184,13 +187,9 @@ function CanvasWidth({ widths }: { widths: Parameters<typeof breakpointAt>[0] })
         ))}
       </fieldset>
       <WidthInput key={shownWidth} value={shownWidth} onCommit={(px) => store.setCanvasWidth(px)} onRefuse={runtime.warn} />
-      <span
-        className="builder-editor__bp-badge"
-        data-tooltip="The breakpoint the canvas shows at this width"
-        aria-label={`Breakpoint ${shownWidth > 0 ? breakpointAt(widths, shownWidth) : 'unknown'}`}
-      >
-        {shownWidth > 0 ? breakpointAt(widths, shownWidth) : '–'}
-      </span>
+      <output className="builder-editor__bp-badge builder-bar__screen" data-tooltip={screen?.hint} aria-label={screen ? `Screen size: ${screen.name}` : undefined}>
+        {screen?.name ?? ''}
+      </output>
     </div>
   )
 }
@@ -212,15 +211,18 @@ function EditorError() {
 
 const clamp = (px: number) => Math.min(MAX_CANVAS_WIDTH, Math.max(MIN_CANVAS_WIDTH, px))
 
+/** The width as text; empty until the canvas has been measured (0). */
+const widthText = (px: number) => (px > 0 ? String(px) : '')
+
 /** Custom canvas width. Enter or blur applies it; Escape reverts. Out-of-range values are clamped, with a notice. */
 function WidthInput({ value, onCommit, onRefuse }: { value: number; onCommit: (px: number) => void; onRefuse: (text: string) => void }) {
-  const [draft, setDraft] = useState(String(value))
+  const [draft, setDraft] = useState(widthText(value))
   const commit = () => {
     const px = Math.round(Number(draft))
-    if (!draft.trim() || !Number.isFinite(px) || px === value) return setDraft(String(value))
+    if (!draft.trim() || !Number.isFinite(px) || px === value) return setDraft(widthText(value))
     const next = clamp(px)
     if (next !== px) onRefuse(`The canvas width must be ${MIN_CANVAS_WIDTH}–${MAX_CANVAS_WIDTH} px. It is now ${next} px.`)
-    if (next === value) return setDraft(String(value))
+    if (next === value) return setDraft(widthText(value))
     onCommit(next)
   }
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -228,7 +230,7 @@ function WidthInput({ value, onCommit, onRefuse }: { value: number; onCommit: (p
     if (e.key === 'Escape') {
       // Escape only reverts the width; it must not clear the block selection.
       e.stopPropagation()
-      setDraft(String(value))
+      setDraft(widthText(value))
       e.currentTarget.blur()
     }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -284,18 +286,7 @@ function ShortcutHelp() {
       {open && (
         <section className="builder-editor__help-panel" aria-label="Keyboard shortcuts">
           <p className="builder-editor__help-title">Keyboard shortcuts</p>
-          <dl>
-            {shortcutList({ ai: Boolean(runtime.config.ai), publish: drafts, comments: Boolean(runtime.comments) }).map(({ keys, label }) => (
-              <div key={label} className="builder-editor__help-row">
-                <dt>{label}</dt>
-                <dd>
-                  {keys.map((k) => (
-                    <kbd key={k}>{k}</kbd>
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <ShortcutList ai={Boolean(runtime.config.ai)} publish={drafts} comments={Boolean(runtime.comments)} />
         </section>
       )}
     </div>

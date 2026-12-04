@@ -10,7 +10,7 @@ import { localeLabel } from '../../../core'
 import type { Rect } from '../../../core/types'
 import { Icon } from '../icons'
 import { useRuntime } from '../runtime'
-import { breakpointAt } from '../styles/tokens'
+import { BREAKPOINT_NAMES, breakpointAt } from '../styles/tokens'
 import { useEditor } from '../store'
 import { sameItems, useValue, useValueSelector } from '../valueStore'
 import { propPathOf } from './field'
@@ -94,7 +94,7 @@ export function Presence({ widths }: { widths: Parameters<typeof breakpointAt>[0
     if (follow !== null && follow === peer?.clientId) return undefined
     const who = `${nameOf(info)}${ai ? ' (AI)' : ''}`
     const width = peer?.canvasWidth
-    const where = width ? ` · editing on ${breakpointAt(widths, width)} (${width}px)` : ''
+    const where = width ? ` · editing on ${BREAKPOINT_NAMES[breakpointAt(widths, width)]} (${width} px)` : ''
     const language = peer?.locale && localization ? ` · in ${localeLabel(localization, peer.locale)}` : ''
     return `${who}${language}${where} · ${follow === peer?.clientId ? 'click to stop following' : 'click to follow'}`
   }

@@ -134,3 +134,55 @@ describe('brokenBindingIds', () => {
     assert.deepEqual(brokenBindingIds(withList, sources, null), fullScan(withList, null))
   })
 })
+
+const text = (id: string, value: string): Block => ({ id, type: 'text', props: { text: value } })
+const stack = (id: string, children: Block[], extra: Partial<Block> = {}): Block => ({ id, type: 'stack', ...extra, slots: { children } })
+
+describe('visibleRows text', () => {
+  it('an unnamed container that repeats its parent, or has no text, shows what it holds', () => {
+    const layout: Layout = {
+      version: 1,
+      blocks: [
+        stack('work', [
+          stack('intro', [heading('h', 'Selected work'), text('t', 'A few recent sites')]),
+          stack('cards', [stack('c1', [heading('h1', 'Linden Bakery')]), stack('c2', [heading('h2', 'Riverside Arts')]), stack('c3', [heading('h3', 'Hale')])]),
+          stack('empty', []),
+        ]),
+      ],
+    }
+    const rows = visibleRows(blocks, layout, new Set())
+    const byId = Object.fromEntries(rows.map((r) => [r.block.id, r.text]))
+    // The heading belongs to the closest container; the ones around it show what they hold.
+    assert.equal(byId.work, '3 × Stack')
+    assert.equal(byId.intro, 'Selected work')
+    assert.equal(byId.cards, '3 × Stack')
+    assert.equal(byId.c1, 'Linden Bakery')
+    assert.equal(byId.c2, 'Riverside Arts')
+    assert.equal(byId.empty, 'Empty')
+    // A heading row keeps its own text.
+    assert.equal(byId.h, 'Selected work')
+  })
+
+  it('a container that repeats its parent’s text shows its contents', () => {
+    // An image first: the card keeps the heading, the stack inside it repeats it.
+    const layout: Layout = { version: 1, blocks: [stack('card', [{ id: 'i', type: 'heading', props: { text: '' } }, stack('inner', [heading('h', 'Fast pages'), text('t', 'Server-rendered')])])] }
+    const byId = Object.fromEntries(visibleRows(blocks, layout, new Set()).map((r) => [r.block.id, r.text]))
+    assert.equal(byId.card, 'Fast pages')
+    assert.equal(byId.inner, 'Heading, Text')
+  })
+
+  it('repeated blocks count, long contents end in +N, and a named container shows no hint', () => {
+    const layout: Layout = {
+      version: 1,
+      blocks: [
+        stack('row', [stack('a', [], { label: 'Card' }), stack('b', [], { label: 'Card' }), stack('c', [], { label: 'Card' })]),
+        stack('mixed', [heading('h1', ''), text('t1', ''), stack('s', []), text('t2', ''), text('t3', '')]),
+        stack('named', [], { label: 'Footer' }),
+      ],
+    }
+    const byId = Object.fromEntries(visibleRows(blocks, layout, new Set()).map((r) => [r.block.id, r.text]))
+    assert.equal(byId.row, '3 × Card')
+    assert.equal(byId.mixed, 'Heading, Text, Stack +2')
+    assert.equal(byId.named, '')
+  })
+})

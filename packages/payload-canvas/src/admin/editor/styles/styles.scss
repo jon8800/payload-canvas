@@ -94,11 +94,13 @@
     padding: 4px 0 8px;
     border-bottom: 1px solid var(--bs-border);
     background: var(--theme-bg);
+    container-type: inline-size;
   }
 
+  // Six screen sizes in one row of device icons. The tooltip and the line under them give the name.
   .builder-styles__breakpoints {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 3px;
   }
 
@@ -134,23 +136,6 @@
       top: 3px;
       right: 3px;
     }
-  }
-
-  .builder-styles__chip {
-    flex-direction: column;
-    gap: 0;
-    height: 34px;
-    line-height: 1.1;
-  }
-
-  .builder-styles__chip-name {
-    font-weight: var(--be-weight-strong);
-  }
-
-  .builder-styles__chip-width {
-    color: var(--bs-muted);
-    font-size: var(--be-text-s);
-    font-variant-numeric: tabular-nums;
   }
 
   .builder-styles__state-row {
@@ -230,6 +215,47 @@
     }
   }
 
+  // What the label colours and the override dot mean: one quiet line under the screen sizes.
+  .builder-styles__legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    margin: 0 0 4px;
+    color: var(--bs-muted);
+    font-size: var(--be-text-s);
+    line-height: 1.5;
+  }
+
+  .builder-styles__legend-item {
+    cursor: default;
+
+    &[data-source='set'] {
+      color: var(--bs-accent-text);
+    }
+
+    &[data-source='inherited'] {
+      color: var(--theme-warning-600, #b7791f);
+    }
+
+    // The same dot as after an overridden label (`.builder-styles__override-mark`).
+    &[data-kind='override'] {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+
+      &::before {
+        content: '';
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--bs-override);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--bs-override) 22%, transparent);
+      }
+    }
+  }
+
   .builder-styles__dot {
     display: inline-block;
     flex: none;
@@ -269,6 +295,21 @@
     .builder-styles__dot {
       margin-left: 4px;
     }
+  }
+
+  // Quiet words at the end of a section heading: "3 classes".
+  .builder-styles__section-note {
+    margin-left: auto;
+    color: var(--bs-muted);
+    font-weight: var(--be-weight-regular);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  // The developer section comes last, a little apart from the visual controls.
+  .builder-styles__section--code {
+    margin-top: 8px;
+    border-top: 1px solid var(--theme-elevation-100);
   }
 
   .builder-styles__sub-head {
@@ -473,6 +514,51 @@
 
     &::placeholder {
       color: var(--bs-dim);
+    }
+  }
+
+  // A value input and, at its end, the size of a scale step ("5xl" 48px). A narrow field drops it.
+  .builder-styles__input-wrap {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    container-type: inline-size;
+
+    .builder-styles__mini > & {
+      flex: none;
+    }
+
+    &[data-hint] > .builder-styles__input {
+      padding-right: 46px;
+    }
+  }
+
+  .builder-styles__input-hint {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    color: var(--bs-muted);
+    font-size: var(--be-text-s);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+    translate: 0 -50%;
+
+    // An inherited value shows as a dim placeholder: its size is dim too.
+    &[data-source='inherited'],
+    &[data-source='shorthand'] {
+      color: var(--bs-dim);
+    }
+  }
+
+  @container (max-width: 80px) {
+    .builder-styles__input-hint {
+      display: none;
+    }
+
+    .builder-styles__input-wrap[data-hint] > .builder-styles__input {
+      padding-right: 6px;
     }
   }
 
@@ -681,6 +767,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    [data-kind='word'] > & {
+      font-size: var(--be-text-s);
+      font-weight: var(--be-weight-medium);
+    }
   }
 
   .builder-styles__line {
@@ -815,7 +906,7 @@
     font-size: var(--be-text-s);
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    pointer-events: none;
+    cursor: default;
   }
 
   .builder-styles__ring-top {

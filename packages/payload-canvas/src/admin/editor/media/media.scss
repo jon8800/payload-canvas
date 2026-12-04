@@ -225,6 +225,17 @@
     font-size: var(--be-text-s);
   }
 
+  // A picture whose file is gone from the server.
+  .builder-media__note--warning {
+    display: block;
+    color: var(--theme-warning-600, var(--theme-text));
+    font-size: var(--be-text-m);
+  }
+
+  .builder-media__thumb--missing {
+    color: var(--theme-warning-500, var(--be-muted));
+  }
+
   .builder-media__error {
     margin: 0;
     color: var(--theme-error-500);

@@ -10,7 +10,7 @@ import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type RefObject 
 
 import { useRuntime } from '../runtime'
 import { useEditor } from '../store'
-import { breakpointAt, breakpointWidths, useStyleTokens, withFallback } from '../styles/tokens'
+import { BREAKPOINT_NAMES, breakpointAt, breakpointWidths, useStyleTokens, withFallback } from '../styles/tokens'
 import { DEVICE_WIDTHS, deviceForWidth, MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH } from '../styles/viewport'
 import { KEY_STEP, KEY_STEP_LARGE } from './panels'
 import { resizedWidth, type ResizeStart } from './frameWidth'
@@ -48,7 +48,7 @@ export function FrameResize({ wrapRef, frameRef, frameWidth, zoom, space }: Fram
   const drag = useRef<Drag | null>(null)
   // The device (or fluid, `null`) the first drag started from. A double-click goes back to it.
   const origin = useRef<number | null>(null)
-  const label = (px: number) => `${px} px · ${breakpointAt(widths, px)}`
+  const label = (px: number) => `${px} px · ${BREAKPOINT_NAMES[breakpointAt(widths, px)]}`
 
   /** Back to the device the drag started from; from a device (or fluid), to fluid. */
   const reset = () => {

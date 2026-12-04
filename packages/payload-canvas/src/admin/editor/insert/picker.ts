@@ -82,3 +82,19 @@ export function pickerItems(args: {
       : []
   return [...own, ...blockItems, ...sectionItems]
 }
+
+/**
+ * The highlighted row, or -1 for none. The picker opens with none, so Enter inserts nothing until
+ * the user types (the best match is highlighted) or moves with the arrow keys.
+ */
+export function shownActive(active: number, count: number): number {
+  if (active < 0 || count === 0) return -1
+  return Math.min(active, count - 1)
+}
+
+/** The row an arrow key highlights: from none, Down goes to the first row and Up to the last. Wraps. */
+export function stepActive(active: number, step: 1 | -1, count: number): number {
+  if (count === 0) return -1
+  if (active < 0) return step === 1 ? 0 : count - 1
+  return (active + step + count) % count
+}

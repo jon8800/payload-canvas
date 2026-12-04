@@ -42,8 +42,15 @@ export type PropertySpec = StylePropertyDef & {
 
 type Option = string | [value: string, label: string]
 
+/** The editor's words use Australian English; option values stay CSS (`center`, `capitalize`). */
+const SPELLING: Record<string, string> = { center: 'centre', capitalize: 'capitalise', color: 'colour', gray: 'grey' }
+
 function title(value: string): string {
-  const text = value.replaceAll('-', ' ')
+  const text = value
+    .replaceAll('-', ' ')
+    .split(' ')
+    .map((word) => SPELLING[word] ?? word)
+    .join(' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
@@ -176,7 +183,7 @@ const SPECS: PropertySpec[] = [
     prop('font-weight', 'Weight', 'token', 'font', { tokens: 'fontWeights', accept: isFontWeight }),
     prop('line-height', 'Line height', 'token', 'leading', { tokens: 'leading' }),
     prop('letter-spacing', 'Letter spacing', 'token', 'tracking', { tokens: 'tracking' }),
-    prop('text-color', 'Color', 'color', 'text', { accept: isTextColor }),
+    prop('text-color', 'Colour', 'color', 'text', { accept: isTextColor }),
     prop('text-align', 'Align', 'enum', 'text', { options: options('left', 'center', 'right', 'justify', 'start', 'end') }),
     {
       id: 'text-transform',
@@ -219,7 +226,7 @@ const SPECS: PropertySpec[] = [
     prop('border-width-bottom', 'Border bottom', 'number', 'border-b', { bare: '1', accept: isBorderWidth, parents: ['border-width-y'] }),
     prop('border-width-left', 'Border left', 'number', 'border-l', { bare: '1', accept: isBorderWidth, parents: ['border-width-x'] }),
     prop('border-style', 'Border style', 'enum', 'border', { options: options('solid', 'dashed', 'dotted', 'double', 'hidden', 'none') }),
-    prop('border-color', 'Border color', 'color', 'border', { accept: isBorderColor }),
+    prop('border-color', 'Border colour', 'color', 'border', { accept: isBorderColor }),
     prop('radius-t', 'Radius top', 'token', 'rounded-t', { tokens: 'radius', bare: 'DEFAULT', parents: ['radius'], hidden: true }),
     prop('radius-r', 'Radius right', 'token', 'rounded-r', { tokens: 'radius', bare: 'DEFAULT', parents: ['radius'], hidden: true }),
     prop('radius-b', 'Radius bottom', 'token', 'rounded-b', { tokens: 'radius', bare: 'DEFAULT', parents: ['radius'], hidden: true }),

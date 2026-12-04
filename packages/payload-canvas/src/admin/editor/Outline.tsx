@@ -242,7 +242,7 @@ export function Outline() {
             disabled={total === 0}
             onClick={() => setOpen(allCollapsed(layout))}
           >
-            <Icon name="chevronRight" size={14} />
+            <Icon name="collapseAll" size={14} />
           </button>
           <button
             type="button"
@@ -252,7 +252,7 @@ export function Outline() {
             disabled={total === 0}
             onClick={() => setOpen(new Set())}
           >
-            <Icon name="chevronDown" size={14} />
+            <Icon name="expandAll" size={14} />
           </button>
         </span>
       </div>

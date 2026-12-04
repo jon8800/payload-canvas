@@ -13,14 +13,14 @@
 import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
-import { currentPosition, insertBlocks, insertNewBlockAt } from '../actions'
+import { currentPosition, insertNewBlockAt, insertSection } from '../actions'
 import { BlockIcon, Icon } from '../icons'
 import { inlineEditing } from '../inline'
 import { useContentMode } from '../contentMode'
 import { useRuntime } from '../runtime'
 import { Popover, usePopover } from '../styles/popover'
 import { useValue, useValueSelector } from '../valueStore'
-import { pickerItems, type PickerItem } from './picker'
+import { pickerItems, shownActive, stepActive, type PickerItem } from './picker'
 import { spotPosition, type InsertSpot } from './spots'
 
 const noSubscription = () => () => {}
@@ -98,7 +98,8 @@ function InsertPicker({ spot, onDone }: { spot: InsertSpot; onDone: () => void }
   const runtime = useRuntime()
   const saved = useValue(runtime.sections.saved)
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
+  // Nothing is highlighted at first, so Enter adds nothing by accident (see shownActive).
+  const [active, setActive] = useState(-1)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -118,7 +119,7 @@ function InsertPicker({ spot, onDone }: { spot: InsertSpot; onDone: () => void }
       }),
     [runtime, saved, spot, query],
   )
-  const current = Math.min(active, Math.max(0, items.length - 1))
+  const current = shownActive(active, items.length)
 
   const choose = (item: PickerItem | undefined) => {
     if (!item) return
@@ -133,14 +134,13 @@ function InsertPicker({ spot, onDone }: { spot: InsertSpot; onDone: () => void }
       insertNewBlockAt(runtime, item.type, to, item.template)
       return
     }
-    if (insertBlocks(runtime, item.section.blocks, to)) runtime.notify(`Added ${item.section.label}`)
+    insertSection(runtime, item.section.blocks, item.section.label, to)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      const step = e.key === 'ArrowDown' ? 1 : -1
-      setActive((current + step + items.length) % Math.max(1, items.length))
+      setActive(stepActive(current, e.key === 'ArrowDown' ? 1 : -1, items.length))
     } else if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault()
       setActive(e.key === 'Home' ? 0 : items.length - 1)
@@ -172,7 +172,8 @@ function InsertPicker({ spot, onDone }: { spot: InsertSpot; onDone: () => void }
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
-            setActive(0)
+            // Typing highlights the best match: type, then Enter.
+            setActive(e.target.value.trim() ? 0 : -1)
           }}
           onKeyDown={onKeyDown}
         />

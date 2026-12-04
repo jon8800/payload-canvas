@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 
 import { useStyles } from './context'
 import { OverrideMark, ResetButton, spacingSuggestions, SubSection, suggestionsFor, ValueInput } from './controls'
+import { ROW_HINTS } from './labels'
 import type { Suggestion } from './popover'
 import { useProp } from './useProp'
 
@@ -23,7 +24,9 @@ function Cell({ prop }: { prop: string }) {
 function RingBox({ ring, children }: { ring: Ring; children: ReactNode }) {
   return (
     <div className={`builder-styles__ring builder-styles__ring--${ring}`}>
-      <span className="builder-styles__ring-label">{ring}</span>
+      <span className="builder-styles__ring-label" data-tooltip={ROW_HINTS[ring]} data-tooltip-side="top">
+        {ring}
+      </span>
       {SIDES.map((side) => (
         <div key={side} className={`builder-styles__ring-${side}`}>
           <Cell prop={`${ring}-${side}`} />
@@ -54,11 +57,13 @@ export function MiniField({ prop, caption, suggestions }: { prop: string; captio
   )
 }
 
-/** A label and up to four compact fields in one line. */
-export function MiniRow({ label, children }: { label: string; children: ReactNode }) {
+/** A label and up to four compact fields in one line. `hint`: the label's tooltip (what the fields do). */
+export function MiniRow({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="builder-styles__mini-row">
-      <span className="builder-styles__label">{label}</span>
+      <span className="builder-styles__label" data-tooltip={hint} data-tooltip-side="top">
+        {label}
+      </span>
       <div className="builder-styles__mini-fields">{children}</div>
     </div>
   )
@@ -66,7 +71,7 @@ export function MiniRow({ label, children }: { label: string; children: ReactNod
 
 function Shortcuts({ ring }: { ring: Ring }) {
   return (
-    <MiniRow label={ring === 'margin' ? 'Margin' : 'Padding'}>
+    <MiniRow label={ring === 'margin' ? 'Margin' : 'Padding'} hint={ROW_HINTS[ring]}>
       <MiniField prop={ring} caption="All" />
       <MiniField prop={`${ring}-x`} caption="X" />
       <MiniField prop={`${ring}-y`} caption="Y" />

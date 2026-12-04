@@ -28,7 +28,11 @@ import { playMotion } from './motion/play'
 import { useCanvasMenus } from './menu/useCanvasMenus'
 import { cursorAt } from './live'
 import { FollowFrame } from './live/PresenceUI'
+import { bindPanelsKey } from './layout/collapse'
 import { FrameResize } from './layout/FrameResize'
+import { fillsStage, frameLayout, type ZoomMode } from './layout/frameWidth'
+import { PanelToggle } from './layout/PanelToggle'
+import { usePanels } from './layout/usePanels'
 import { imageEditor, updateImageEditor, uploadImage } from './media/actions'
 import { EmptyStart } from './empty/EmptyStart'
 import { EDGE_BAND, INSERT_BUTTON, insertSpotAt, sameSpot } from './insert/spots'
@@ -39,7 +43,7 @@ import { editedFormIds } from './sharedForm'
 import { bindShortcuts } from './shortcuts'
 import { useEditor } from './store'
 import { postContext, templateContext } from './templates/state'
-import { breakpointAt, breakpointWidths, useStyleTokens, withFallback } from './styles/tokens'
+import { BREAKPOINT_NAMES, breakpointAt, breakpointWidths, useStyleTokens, withFallback } from './styles/tokens'
 import { deviceForWidth } from './styles/viewport'
 import { sameItems, useValue } from './valueStore'
 
@@ -64,6 +68,8 @@ export function Canvas() {
   const runtime = useRuntime()
   const { iframeRef, pointerLock, config } = runtime
   useCanvasMenus(runtime)
+  // Hidden side panels: the stage says which, and layout.scss hides them (`:has()`).
+  const hiddenPanels = usePanels(runtime)
   const width = useEditor(runtime.store, (s) => s.canvasWidth)
   const locked = useValue(pointerLock)
   const error = useValue(runtime.canvasError)
@@ -103,8 +109,10 @@ export function Canvas() {
     return () => observer.disconnect()
   }, [])
 
-  // Fluid (no fixed width) always fills the stage at 100 %, so the canvas shows the breakpoint of
-  // the free space. A fixed width wider than the stage zooms out to fit.
+  // Fluid (no fixed width) fills a stage at least as wide as the desktop, at 100 %. On a narrower
+  // stage (a laptop with both panels open) it shows the desktop width zoomed out to fit, so the
+  // canvas never shows the phone layout without saying so (layout/frameWidth.ts). A fixed width
+  // wider than the stage zooms out to fit too.
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit')
   // Another device (or Fluid) starts at Fit: a manual zoom belongs to the frame it was set for.
   // A custom width (resize handles, the width box) keeps it.
@@ -113,10 +121,10 @@ export function Canvas() {
     setZoomWidth(width)
     if (deviceForWidth(width) !== null && zoomMode !== 'fit') setZoomMode('fit')
   }
-  const fluid = width === null
-  const frameWidth = fluid ? stage.width : width
-  const fit = !fluid && frameWidth > stage.width && stage.width > 0 ? stage.width / frameWidth : 1
-  const zoom = fluid ? 1 : zoomMode === 'fit' ? fit : zoomMode
+  // A canvas that fills the stage has no zoom: a zoom set on the scaled desktop does not come back.
+  const fills = fillsStage(width, stage.width)
+  if (fills && zoomMode !== 'fit') setZoomMode('fit')
+  const { width: frameWidth, fit, zoom } = frameLayout(width, stage.width, zoomMode)
   useEffect(() => runtime.frame.set({ width: frameWidth, zoom }), [runtime, frameWidth, zoom])
   // The stage scrolls sideways only when the zoomed frame is wider than the stage (a fixed zoom).
   // Otherwise it clips: while the zoom eases to a new value, the scaled frame is wider for a moment.
@@ -351,7 +359,17 @@ export function Canvas() {
     const bind = () => {
       unbind?.()
       const doc = iframe.contentDocument
-      unbind = doc ? bindShortcuts(runtime, doc, { forwarded: true }) : null
+      if (!doc) {
+        unbind = null
+        return
+      }
+      const offShortcuts = bindShortcuts(runtime, doc, { forwarded: true })
+      // Ctrl+\ hides or shows the side panels also while the canvas has the focus.
+      const offPanels = bindPanelsKey(runtime, doc)
+      unbind = () => {
+        offShortcuts()
+        offPanels()
+      }
     }
     if (iframe.contentDocument?.readyState === 'complete') bind()
     iframe.addEventListener('load', bind)
@@ -428,7 +446,7 @@ export function Canvas() {
   const loading = !load.shown
 
   return (
-    <section className="builder-editor__stage">
+    <section className="builder-editor__stage" data-hide-left={hiddenPanels.left || undefined} data-hide-right={hiddenPanels.right || undefined}>
       {error && (
         <output className="builder-editor__canvas-error">
           {error}
@@ -441,7 +459,7 @@ export function Canvas() {
         <div
           ref={wrapRef}
           className="builder-editor__frame-wrap"
-          data-device={fluid ? 'fluid' : 'fixed'}
+          data-device={fills ? 'fluid' : 'fixed'}
           style={{ width: frameWidth * zoom || '100%', height: stage.height || '100%' }}
         >
           <div
@@ -474,34 +492,43 @@ export function Canvas() {
         <FollowFrame />
         <Notice />
       </div>
-      <StatusBar frameWidth={frameWidth} zoom={zoom} fit={fit} zoomMode={fluid ? 'fit' : zoomMode} fluid={fluid} onZoom={setZoomMode} />
+      <StatusBar frameWidth={frameWidth} zoom={zoom} fit={fit} zoomMode={zoomMode} fills={fills} onZoom={setZoomMode} />
     </section>
   )
 }
 
-/** "fit" zooms the frame out until it fits the stage. A number is a fixed zoom; the stage scrolls sideways. */
-type ZoomMode = 'fit' | number
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 1]
 
-/** Zoom out, the current zoom (click to fit), zoom in. Fluid always shows 100 %: no zoom there. */
+/** Zoom out, the current zoom (click to fit), zoom in. A fluid canvas that fills the stage shows 100 %: no zoom there. */
 function ZoomControl({
   zoom,
   fit,
   mode,
-  fluid,
+  fills,
+  screen,
   onZoom,
 }: {
   zoom: number
   fit: number
   mode: ZoomMode
-  fluid: boolean
+  fills: boolean
+  /** The screen size the canvas shows ("Desktop"), for the tooltip. */
+  screen: string
   onZoom: (mode: ZoomMode) => void
 }) {
   const percent = Math.round(zoom * 100)
-  const smaller = fluid ? undefined : ZOOM_STEPS.toReversed().find((step) => step < zoom - 0.005)
-  const larger = fluid ? undefined : ZOOM_STEPS.find((step) => step > zoom + 0.005)
+  const smaller = fills ? undefined : ZOOM_STEPS.toReversed().find((step) => step < zoom - 0.005)
+  const larger = fills ? undefined : ZOOM_STEPS.find((step) => step > zoom + 0.005)
   // A fixed zoom that equals the fit zoom goes back to "fit", so the frame follows the stage again.
   const pick = (step: number | undefined) => step !== undefined && onZoom(Math.abs(step - fit) < 0.005 ? 'fit' : step)
+  const fitted = mode === 'fit'
+  const tooltip = fills
+    ? 'The canvas fills the free space at 100 %. Pick a device to zoom.'
+    : fitted && zoom < 1
+      ? `Shrunk to ${percent} % so the whole ${screen} layout fits. Zoom in to see it larger.`
+      : fitted
+        ? 'Zoom fits the free space'
+        : 'Fit to the free space'
   return (
     <span className="builder-editor__zoom-control">
       <button
@@ -517,12 +544,13 @@ function ZoomControl({
       <button
         type="button"
         className="builder-editor__zoom"
-        aria-pressed={mode === 'fit'}
-        aria-label={`Zoom ${percent}%. ${mode === 'fit' ? 'Fits the stage.' : 'Click to fit the stage.'}`}
-        data-tooltip={fluid ? 'Fluid fills the stage at 100 %. Pick a device to zoom.' : mode === 'fit' ? 'Zoom fits the stage' : 'Fit to the stage'}
+        aria-pressed={fitted}
+        aria-label={`Zoom ${percent}%. ${fitted ? 'Fits the free space.' : 'Click to fit the free space.'}`}
+        data-tooltip={tooltip}
+        data-tooltip-side="top"
         onClick={() => onZoom('fit')}
       >
-        {mode === 'fit' ? `Fit · ${percent}%` : `${percent}%`}
+        {fills ? '100%' : fitted ? `Fit · ${percent}%` : `${percent}%`}
       </button>
       <button
         type="button"
@@ -556,20 +584,23 @@ function Notice() {
   )
 }
 
-/** Selection path (clickable) on the left, width, breakpoint and zoom on the right. */
+/**
+ * The panel toggles at both ends; the selection path (clickable) on the left; zoom, animations and
+ * the drag style on the right. The top bar names the width and the screen size the canvas shows.
+ */
 function StatusBar({
   frameWidth,
   zoom,
   fit,
   zoomMode,
-  fluid,
+  fills,
   onZoom,
 }: {
   frameWidth: number
   zoom: number
   fit: number
   zoomMode: ZoomMode
-  fluid: boolean
+  fills: boolean
   onZoom: (mode: ZoomMode) => void
 }) {
   const runtime = useRuntime()
@@ -581,40 +612,43 @@ function StatusBar({
 
   return (
     <footer className="builder-editor__statusbar">
-      <nav className="builder-editor__breadcrumb" aria-label="Selection path">
-        {path.length === 0 ? (
-          <span className="builder-editor__crumb-empty">
-            <Icon name="cursor" size={14} /> Nothing selected
-          </span>
-        ) : (
-          path.map((block, i) => (
-            <span key={block.id} className="builder-editor__crumb-item">
-              {i > 0 && <Icon name="chevronRight" size={12} className="builder-editor__crumb-sep" />}
-              <button
-                type="button"
-                className="builder-editor__crumb"
-                aria-current={i === path.length - 1 ? 'true' : undefined}
-                onClick={() => runtime.store.select(block.id)}
-                onPointerEnter={() => runtime.store.hover(block.id)}
-                onPointerLeave={() => runtime.store.hover(null)}
-              >
-                <BlockIcon name={runtime.blockIcon(block.type)} size={14} />
-                {blockName(block, runtime.blockLabel(block.type))}
-              </button>
+      <div className="builder-statusbar__side">
+        <PanelToggle panel="left" />
+        <nav className="builder-editor__breadcrumb" aria-label="Selection path">
+          {path.length === 0 ? (
+            <span className="builder-editor__crumb-empty">
+              <Icon name="cursor" size={14} /> Nothing selected
             </span>
-          ))
-        )}
-      </nav>
-      {px > 0 && (
-        <span className="builder-editor__frame-info">
-          <span data-tooltip="Canvas width and the breakpoint it shows">
-            {px} px · {breakpointAt(widths, px)}
+          ) : (
+            path.map((block, i) => (
+              <span key={block.id} className="builder-editor__crumb-item">
+                {i > 0 && <Icon name="chevronRight" size={12} className="builder-editor__crumb-sep" />}
+                <button
+                  type="button"
+                  className="builder-editor__crumb"
+                  aria-current={i === path.length - 1 ? 'true' : undefined}
+                  onClick={() => runtime.store.select(block.id)}
+                  onPointerEnter={() => runtime.store.hover(block.id)}
+                  onPointerLeave={() => runtime.store.hover(null)}
+                >
+                  <BlockIcon name={runtime.blockIcon(block.type)} size={14} />
+                  {blockName(block, runtime.blockLabel(block.type))}
+                </button>
+              </span>
+            ))
+          )}
+        </nav>
+      </div>
+      <div className="builder-statusbar__side builder-statusbar__side--end">
+        {px > 0 && (
+          <span className="builder-editor__frame-info">
+            <ZoomControl zoom={zoom} fit={fit} mode={zoomMode} fills={fills} screen={BREAKPOINT_NAMES[breakpointAt(widths, px)]} onZoom={onZoom} />
+            <PlayMotionToggle runtime={runtime} />
+            <DragModeMenu runtime={runtime} />
           </span>
-          <ZoomControl zoom={zoom} fit={fit} mode={zoomMode} fluid={fluid} onZoom={onZoom} />
-          <PlayMotionToggle runtime={runtime} />
-          <DragModeMenu runtime={runtime} />
-        </span>
-      )}
+        )}
+        <PanelToggle panel="right" />
+      </div>
     </footer>
   )
 }

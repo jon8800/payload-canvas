@@ -64,6 +64,45 @@
       crosshair;
   }
 
+  // Top centre of the canvas while comment mode is on.
+  .builder-comments-layer__banner {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 4px 4px 12px;
+    border-radius: 999px;
+    background: var(--theme-elevation-900);
+    box-shadow: var(--be-shadow);
+    color: var(--theme-elevation-0);
+    font-size: var(--be-text-m);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .builder-comments-layer__done {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--be-accent);
+    color: var(--be-accent-fg);
+    font: inherit;
+    font-weight: var(--be-weight-medium);
+    cursor: pointer;
+
+    &:hover {
+      background: var(--be-accent-strong);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--be-accent);
+      outline-offset: 2px;
+    }
+  }
+
   .builder-comments-layer__hover {
     position: absolute;
     border: var(--be-px) dashed var(--be-accent);

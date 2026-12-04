@@ -9,7 +9,7 @@ import { isComponent } from '../../core/components'
 import { sectionVersion, sectionVersions } from '../../core/sections'
 import type { Block, BlockDefinition, SectionDefinition } from '../../core/types'
 import { builderViewPath } from '../../plugin/links'
-import { componentCopy, insertBlocks, insertNewBlock, plainSectionBlocks, sectionPosition } from './actions'
+import { componentCopy, insertNewBlock, insertSection, plainSectionBlocks, sectionPosition } from './actions'
 import { BlockIcon, Icon } from './icons'
 import { showAddedInLayers } from './layout/leftTabs'
 import { MenuButton } from './menu/Menu'
@@ -231,7 +231,7 @@ function SectionCard({ section }: { section: SectionDefinition }) {
   const { setNodeRef, listeners, attributes } = useDraggable({ id: `section:${section.id}`, data, disabled: !root })
 
   const insert = () => {
-    if (showAddedInLayers(runtime, insertBlocks(runtime, blocks, sectionPosition(runtime)), { focus: true })) runtime.notify(`Added ${shown.label}`)
+    showAddedInLayers(runtime, insertSection(runtime, blocks, shown.label, sectionPosition(runtime)), { focus: true })
   }
 
   // Versions flip in place: the card keeps one height (one label line, two description lines).
@@ -255,7 +255,7 @@ function SectionCard({ section }: { section: SectionDefinition }) {
             {shown.label}
           </span>
           {(description || copy || (flips && versions.some((v) => v.description))) && (
-            <span className="builder-editor__card-desc">{description ?? (copy ? 'Component' : undefined)}</span>
+            <span className="builder-editor__card-desc">{description ?? (copy ? 'Stays in sync on every page' : undefined)}</span>
           )}
         </span>
       </button>
@@ -289,7 +289,7 @@ function SavedSectionMenu({ section, component }: { section: SectionDefinition; 
   } = useConfig()
   const collection = runtime.config.savedSections?.collection
   const addSaved = (blocks: Block[]) => {
-    if (showAddedInLayers(runtime, insertBlocks(runtime, blocks, sectionPosition(runtime)), { focus: true })) runtime.notify(`Added ${section.label}`)
+    showAddedInLayers(runtime, insertSection(runtime, blocks, section.label, sectionPosition(runtime)), { focus: true })
   }
   // Opens the section in the full-screen builder, like a page.
   const edit = () => {
@@ -305,7 +305,7 @@ function SavedSectionMenu({ section, component }: { section: SectionDefinition; 
       label="Saved section actions"
       footer={component ? 'Changes show on every copy.' : 'Pages that use this section keep their own copy.'}
       items={() => [
-        ...(collection ? [{ icon: 'compose' as const, label: component ? 'Edit component' : 'Edit section', run: edit }] : []),
+        ...(collection ? [{ icon: 'compose' as const, label: component ? 'Edit saved section' : 'Edit section', run: edit }] : []),
         component
           ? { icon: 'section' as const, label: 'Add as plain blocks', run: () => addSaved(plainSectionBlocks(runtime, section.blocks)) }
           : { icon: 'sectionRef' as const, label: 'Add a copy that stays in sync', run: () => addSaved([componentCopy(section)!]) },

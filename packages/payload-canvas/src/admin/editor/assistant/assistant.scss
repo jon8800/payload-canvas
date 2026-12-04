@@ -840,8 +840,12 @@
       color: var(--be-subtle);
     }
 
+    // The field around it draws the one focus ring. Payload's own textarea focus styles would add
+    // a second ring inside it.
+    &:focus,
     &:focus-visible {
       outline: none;
+      box-shadow: none;
     }
 
     &:disabled {

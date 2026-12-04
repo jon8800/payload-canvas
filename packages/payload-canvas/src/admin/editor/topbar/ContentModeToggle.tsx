@@ -1,7 +1,7 @@
 'use client'
 
 // Content mode in the top bar: a calm "Content mode" label while only text, images and links can
-// change, and for designers a "Preview as client" toggle that turns content mode on and off.
+// change, and for designers an "Edit as client" toggle that turns content mode on and off.
 
 import { setPreviewAsClient, useContentMode } from '../contentMode'
 import { Icon } from '../icons'
@@ -23,22 +23,25 @@ export function ContentModeLabel() {
   )
 }
 
-/** "Preview as client": designers see and edit the page as a client does. Hidden for clients. */
+/**
+ * "Edit as client": designers see and edit the page as a client does (content mode). Its own icon,
+ * a person with a pencil, so it never reads as the Preview button's eye. Hidden for clients.
+ */
 export function PreviewAsClientToggle() {
   const runtime = useRuntime()
   const on = useContentMode(runtime)
   if (!runtime.canEditDesign) return null
-  const tip = on ? 'Back to full editing' : 'Edit as a client: text, images and links only'
+  const tip = on ? 'On. Click to go back to full editing' : 'Change only text, images and links, as a client does'
   return (
     <button
       type="button"
       className="builder-editor__icon-button"
       aria-pressed={on}
-      aria-label="Preview as client"
-      data-tooltip={`Preview as client · ${tip}`}
+      aria-label="Edit as client"
+      data-tooltip={`Edit as client · ${tip}`}
       onClick={() => setPreviewAsClient(runtime, !on)}
     >
-      <Icon name={on ? 'eyeOff' : 'eye'} />
+      <Icon name="userEdit" />
     </button>
   )
 }

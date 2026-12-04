@@ -12,6 +12,7 @@ import { mainGroup } from './mainGroup'
 import { AutoControl, PositionGrid, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
 import type { Suggestion } from './popover'
 import * as I from './icons'
+import { alignAxes, alignmentHint, alignmentName, AXIS_LABELS, ROW_HINTS, type Axis } from './labels'
 import { displayValue, propertiesIn, propertyDef } from './model'
 
 // ---------------------------------------------------------------------------
@@ -36,7 +37,7 @@ function Section({ group, title, children }: { group: StyleGroup; title: string;
           <I.ChevronIcon />
         </span>
         {title}
-        {hasSet && <span className="builder-styles__dot" data-tooltip="Has values at this breakpoint and state" />}
+        {hasSet && <span className="builder-styles__dot" data-tooltip="Has styles set for this screen size and state" />}
       </button>
       {open && <div className="builder-styles__section-body">{children}</div>}
     </section>
@@ -66,48 +67,67 @@ function SplitToggle({ open, onToggle, label, icon }: { open: boolean; onToggle:
 // Option icons
 // ---------------------------------------------------------------------------
 
+// Display and Wrap show words, like Webflow: the icons alone did not say what they do. Inline
+// block and the other display values stay in the "…" list.
 const DISPLAY: SegmentItem[] = [
-  { match: ['block'], label: 'Block', icon: <I.DisplayBlockIcon /> },
-  { match: ['flex'], label: 'Flex', icon: <I.DisplayFlexIcon /> },
-  { match: ['grid'], label: 'Grid', icon: <I.DisplayGridIcon /> },
-  { match: ['inline-block'], label: 'Inline block', icon: <I.DisplayInlineIcon /> },
-  { match: ['hidden', 'none'], label: 'Hidden', icon: <I.DisplayNoneIcon /> },
+  { match: ['block'], label: 'Block', hint: 'full width, one under another' },
+  { match: ['flex'], label: 'Flex', hint: 'items in a row or a column' },
+  { match: ['grid'], label: 'Grid', hint: 'items in rows and columns' },
+  { match: ['hidden', 'none'], label: 'Hidden', hint: 'not shown at this screen size' },
 ]
 const DIRECTION: SegmentItem[] = [
-  { match: ['row'], label: 'Row', icon: <I.ArrowRightIcon /> },
-  { match: ['col', 'column'], label: 'Column', icon: <I.ArrowDownIcon /> },
-  { match: ['row-reverse'], label: 'Row reverse', icon: <I.ArrowLeftIcon /> },
-  { match: ['col-reverse', 'column-reverse'], label: 'Column reverse', icon: <I.ArrowUpIcon /> },
+  { match: ['row'], label: 'Row', hint: 'left to right', icon: <I.ArrowRightIcon /> },
+  { match: ['col', 'column'], label: 'Column', hint: 'top to bottom', icon: <I.ArrowDownIcon /> },
+  { match: ['row-reverse'], label: 'Row, reversed', hint: 'right to left', icon: <I.ArrowLeftIcon /> },
+  { match: ['col-reverse', 'column-reverse'], label: 'Column, reversed', hint: 'bottom to top', icon: <I.ArrowUpIcon /> },
 ]
 const WRAP: SegmentItem[] = [
-  { match: ['nowrap'], label: 'No wrap', icon: <I.NoWrapIcon /> },
-  { match: ['wrap'], label: 'Wrap', icon: <I.WrapIcon /> },
+  { match: ['nowrap'], label: 'No wrap', hint: 'keep the items on one line' },
+  { match: ['wrap'], label: 'Wrap', hint: 'move items that do not fit to a new line' },
 ]
-const JUSTIFY: SegmentItem[] = [
-  { match: ['start'], label: 'Start', icon: <I.JustifyStartIcon /> },
-  { match: ['center'], label: 'Center', icon: <I.JustifyCenterIcon /> },
-  { match: ['end'], label: 'End', icon: <I.JustifyEndIcon /> },
-  { match: ['between'], label: 'Space between', icon: <I.JustifyBetweenIcon /> },
-  { match: ['around'], label: 'Space around', icon: <I.JustifyAroundIcon /> },
-  { match: ['evenly'], label: 'Space evenly', icon: <I.JustifyEvenlyIcon /> },
+
+type AlignIcon = { match: string; icon: ReactNode }
+
+const JUSTIFY_ICONS: AlignIcon[] = [
+  { match: 'start', icon: <I.JustifyStartIcon /> },
+  { match: 'center', icon: <I.JustifyCenterIcon /> },
+  { match: 'end', icon: <I.JustifyEndIcon /> },
+  { match: 'between', icon: <I.JustifyBetweenIcon /> },
+  { match: 'around', icon: <I.JustifyAroundIcon /> },
+  { match: 'evenly', icon: <I.JustifyEvenlyIcon /> },
 ]
-const ALIGN: SegmentItem[] = [
+const ALIGN_ICONS: AlignIcon[] = [
+  { match: 'start', icon: <I.AlignStartIcon /> },
+  { match: 'center', icon: <I.AlignCenterIcon /> },
+  { match: 'end', icon: <I.AlignEndIcon /> },
+  { match: 'stretch', icon: <I.AlignStretchIcon /> },
+  { match: 'baseline', icon: <I.AlignBaselineIcon /> },
+]
+
+/** Alignment buttons named by side for the axis they act on: Left, Centre, Right or Top, Centre, Bottom. */
+function alignItems(icons: AlignIcon[], axis: Axis, reversed = false): SegmentItem[] {
+  return icons.map(({ match, icon }) => ({ match: [match], label: alignmentName(match, axis, reversed), hint: alignmentHint(match, axis), icon }))
+}
+
+/** Align self has no axis of its own (it follows the parent's): plain start, centre and end. */
+const ALIGN_SELF: SegmentItem[] = [
+  { match: ['auto'], label: 'Auto', hint: 'follow the parent', text: 'Auto' },
   { match: ['start'], label: 'Start', icon: <I.AlignStartIcon /> },
-  { match: ['center'], label: 'Center', icon: <I.AlignCenterIcon /> },
+  { match: ['center'], label: 'Centre', icon: <I.AlignCenterIcon /> },
   { match: ['end'], label: 'End', icon: <I.AlignEndIcon /> },
   { match: ['stretch'], label: 'Stretch', icon: <I.AlignStretchIcon /> },
   { match: ['baseline'], label: 'Baseline', icon: <I.AlignBaselineIcon /> },
 ]
 const TEXT_ALIGN: SegmentItem[] = [
   { match: ['left'], label: 'Left', icon: <I.TextLeftIcon /> },
-  { match: ['center'], label: 'Center', icon: <I.TextCenterIcon /> },
+  { match: ['center'], label: 'Centre', icon: <I.TextCenterIcon /> },
   { match: ['right'], label: 'Right', icon: <I.TextRightIcon /> },
-  { match: ['justify'], label: 'Justify', icon: <I.TextJustifyIcon /> },
+  { match: ['justify'], label: 'Justify', hint: 'even left and right edges', icon: <I.TextJustifyIcon /> },
 ]
 const TRANSFORM: SegmentItem[] = [
   { match: ['normal-case', 'none'], label: 'None', text: '–' },
   { match: ['uppercase'], label: 'Uppercase', text: 'AA' },
-  { match: ['capitalize'], label: 'Capitalize', text: 'Aa' },
+  { match: ['capitalize'], label: 'Capitalise', hint: 'first letter of each word', text: 'Aa' },
   { match: ['lowercase'], label: 'Lowercase', text: 'aa' },
 ]
 const DECORATION: SegmentItem[] = [
@@ -135,6 +155,27 @@ function useValueOf(prop: string): string {
   return useStyles().read.get(prop)?.value ?? ''
 }
 
+/** What a justify or align row does, for its label: "Horizontal alignment of the items (justify-content)". */
+const alignHint = (axis: Axis, css: string) => `${axis === 'x' ? 'Horizontal' : 'Vertical'} alignment of the items (${css})`
+
+/**
+ * Align X and Align Y. `justify-content` runs along the row and `align-items` across it, so in a
+ * column they swap axes; Align X always comes first.
+ */
+function AlignRows({ direction, grid }: { direction: string; grid: boolean }) {
+  const { justify, align, reversed } = alignAxes(direction, grid)
+  const vertical = justify === 'y'
+  const rows = [
+    <Row key="justify" prop="justify-content" label={AXIS_LABELS[justify]} hint={alignHint(justify, 'justify-content')}>
+      <Segmented prop="justify-content" items={alignItems(JUSTIFY_ICONS, justify, reversed)} rotate={vertical ? 90 : undefined} />
+    </Row>,
+    <Row key="align" prop="align-items" label={AXIS_LABELS[align]} hint={alignHint(align, 'align-items')}>
+      <Segmented prop="align-items" items={alignItems(ALIGN_ICONS, align)} rotate={vertical ? -90 : undefined} />
+    </Row>,
+  ]
+  return <>{vertical ? rows.toReversed() : rows}</>
+}
+
 function LayoutSection() {
   const { tokens } = useStyles()
   const display = useValueOf('display')
@@ -142,7 +183,6 @@ function LayoutSection() {
   const wrap = useValueOf('flex-wrap')
   const isFlex = /flex/.test(display)
   const isGrid = /grid/.test(display)
-  const vertical = /col/.test(direction)
 
   return (
     <Section group="layout" title="Layout">
@@ -154,12 +194,7 @@ function LayoutSection() {
           <Row prop="flex-direction" label="Direction">
             <Segmented prop="flex-direction" items={DIRECTION} />
           </Row>
-          <Row prop="justify-content" label="Justify">
-            <Segmented prop="justify-content" items={JUSTIFY} rotate={vertical ? 90 : undefined} />
-          </Row>
-          <Row prop="align-items" label="Align">
-            <Segmented prop="align-items" items={ALIGN} rotate={vertical ? -90 : undefined} />
-          </Row>
+          <AlignRows direction={direction} grid={false} />
           <Row prop="flex-wrap" label="Wrap">
             <Segmented prop="flex-wrap" items={WRAP} />
           </Row>
@@ -170,16 +205,11 @@ function LayoutSection() {
         <>
           <Row prop="grid-cols" label="Columns" />
           <Row prop="grid-rows" label="Rows" />
-          <Row prop="justify-content" label="Justify">
-            <Segmented prop="justify-content" items={JUSTIFY} />
-          </Row>
-          <Row prop="align-items" label="Align">
-            <Segmented prop="align-items" items={ALIGN} />
-          </Row>
+          <AlignRows direction="" grid />
         </>
       )}
       {(isFlex || isGrid) && (
-        <MiniRow label="Gap">
+        <MiniRow label="Gap" hint={ROW_HINTS.gap}>
           <MiniField prop="gap" caption="All" />
           <MiniField prop="gap-x" caption="X" />
           <MiniField prop="gap-y" caption="Y" />
@@ -188,16 +218,16 @@ function LayoutSection() {
       <PinControl />
       <SubSection title="As a child" props={['align-self', 'flex', 'grow', 'shrink', 'basis', 'order', 'col-span', 'row-span']}>
         <Row prop="align-self" label="Align self">
-          <Segmented prop="align-self" items={[{ match: ['auto'], label: 'Auto', text: 'Auto' }, ...ALIGN]} />
+          <Segmented prop="align-self" items={ALIGN_SELF} />
         </Row>
-        <Row prop="flex" />
+        <Row prop="flex" label="Sizing" />
         <Row prop="grow" />
         <Row prop="shrink" />
         <Row prop="basis">
           <AutoOrSize prop="basis" suggestions={sizeSuggestions(tokens, false)} />
         </Row>
         <Row prop="order" />
-        <Row prop="col-span" label="Col span" />
+        <Row prop="col-span" label="Column span" />
         <Row prop="row-span" label="Row span" />
       </SubSection>
       <SubSection title="Overflow" props={['overflow', 'overflow-x', 'overflow-y']}>
@@ -211,7 +241,7 @@ function LayoutSection() {
 
 const PIN_HINT =
   'Sticks to the top of the window while its parent scrolls past (position: sticky). ' +
-  'Set it at a breakpoint to pin from that width up; turn it off at a breakpoint to stop there.'
+  'Turn it on at a screen size to pin from that size up. Turn it off at a wider size to stop there.'
 
 /**
  * "Pin while the parent scrolls" at the edited breakpoint: `sticky`, a top offset and
@@ -283,7 +313,7 @@ function SpacingSection() {
   return (
     <Section group="spacing" title="Spacing">
       <BoxModel />
-      <MiniRow label="Between">
+      <MiniRow label="Between" hint={ROW_HINTS.between}>
         <MiniField prop="space-x" caption="X" />
         <MiniField prop="space-y" caption="Y" />
       </MiniRow>
@@ -297,16 +327,16 @@ function SizeSection() {
   const maxWidth = sizeSuggestions(tokens, true)
   return (
     <Section group="size" title="Size">
-      <MiniRow label="Size">
+      <MiniRow label="Size" hint={ROW_HINTS.size}>
         <MiniField prop="width" caption="Width" suggestions={size} />
         <MiniField prop="height" caption="Height" suggestions={size} />
       </MiniRow>
-      <MiniRow label="Max">
+      <MiniRow label="Max" hint={ROW_HINTS.max}>
         <MiniField prop="max-width" caption="Width" suggestions={maxWidth} />
         <MiniField prop="max-height" caption="Height" suggestions={size} />
       </MiniRow>
       <SubSection title="More sizing" props={['min-width', 'min-height', 'aspect-ratio', 'object-fit', 'object-position']}>
-        <MiniRow label="Min">
+        <MiniRow label="Min" hint={ROW_HINTS.min}>
           <MiniField prop="min-width" caption="Width" suggestions={size} />
           <MiniField prop="min-height" caption="Height" suggestions={size} />
         </MiniRow>
@@ -328,10 +358,10 @@ function PositionSection() {
       <Row prop="position" />
       {offsets && (
         <>
-          <MiniRow label="Inset">
+          <MiniRow label="Inset" hint={ROW_HINTS.inset}>
             <MiniField prop="inset" caption="All" />
           </MiniRow>
-          <MiniRow label="Sides">
+          <MiniRow label="Sides" hint={ROW_HINTS.sides}>
             <MiniField prop="top" caption="Top" />
             <MiniField prop="right" caption="Right" />
             <MiniField prop="bottom" caption="Bottom" />
@@ -352,7 +382,7 @@ function TypographySection() {
       <Row prop="font-weight" label="Weight" />
       <Row prop="line-height" label="Line height" />
       <Row prop="letter-spacing" label="Letter spacing" />
-      <Row prop="text-color" label="Color" />
+      <Row prop="text-color" label="Colour" />
       <Row prop="text-align" label="Align">
         <Segmented prop="text-align" items={TEXT_ALIGN} />
       </Row>
@@ -365,7 +395,7 @@ function TypographySection() {
       <Row prop="text-decoration" label="Decoration">
         <Segmented prop="text-decoration" items={DECORATION} />
       </Row>
-      <Row prop="white-space" label="Whitespace" />
+      <Row prop="white-space" label="Line breaks" />
       <Row prop="text-wrap" label="Wrap" />
     </Section>
   )
@@ -375,7 +405,7 @@ function BackgroundSection() {
   const direction = useValueOf('gradient-direction')
   return (
     <Section group="background" title="Background">
-      <Row prop="background-color" label="Color" />
+      <Row prop="background-color" label="Colour" />
       <Row prop="gradient-direction" label="Gradient" />
       {direction !== '' && (
         <>
@@ -403,7 +433,7 @@ function BorderSection() {
         </div>
       </Row>
       {corners && (
-        <MiniRow label="Corners">
+        <MiniRow label="Corners" hint={ROW_HINTS.corners}>
           <MiniField prop="radius-tl" caption="TL" />
           <MiniField prop="radius-tr" caption="TR" />
           <MiniField prop="radius-br" caption="BR" />
@@ -417,7 +447,7 @@ function BorderSection() {
         </div>
       </Row>
       {sides && (
-        <MiniRow label="Sides">
+        <MiniRow label="Sides" hint="Border width on each side">
           <MiniField prop="border-width-top" caption="Top" />
           <MiniField prop="border-width-right" caption="Right" />
           <MiniField prop="border-width-bottom" caption="Bottom" />
@@ -427,7 +457,7 @@ function BorderSection() {
       <Row prop="border-style" label="Style">
         <Segmented prop="border-style" items={BORDER_STYLE} />
       </Row>
-      <Row prop="border-color" label="Color" />
+      <Row prop="border-color" label="Colour" />
     </Section>
   )
 }

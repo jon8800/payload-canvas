@@ -127,6 +127,24 @@ export function breakpointWidths(tokens: StyleTokens): Record<Breakpoint, number
   return widths
 }
 
+/**
+ * The words people see for each breakpoint, in place of Tailwind's `sm`, `md`, `lg`, `xl`, `2xl`.
+ * Styles are mobile-first: "base" applies at every screen size until a wider breakpoint overrides it.
+ */
+export const BREAKPOINT_NAMES: Record<Breakpoint, string> = {
+  base: 'All screens',
+  sm: 'Large phone',
+  md: 'Tablet',
+  lg: 'Laptop',
+  xl: 'Desktop',
+  '2xl': 'Wide screen',
+}
+
+/** The size a breakpoint starts at, for a hint next to its name: "768 px and up", or "every size" for base. */
+export function breakpointRange(widths: Record<Breakpoint, number>, bp: Breakpoint): string {
+  return bp === 'base' ? 'every size' : `${widths[bp]} px and up`
+}
+
 /** The largest breakpoint active at `width`. */
 export function breakpointAt(widths: Record<Breakpoint, number>, width: number): Breakpoint {
   let match: Breakpoint = 'base'

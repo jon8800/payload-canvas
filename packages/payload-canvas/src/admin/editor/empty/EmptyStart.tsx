@@ -15,7 +15,7 @@ import { APPLIED_TEMPLATE_PATH, type AppliedTemplateResponse } from '../../../co
 import { sectionVersion } from '../../../core/sections'
 import type { SectionDefinition } from '../../../core/types'
 import { builderViewPath } from '../../../plugin/links'
-import { insertBlocks, sectionPosition } from '../actions'
+import { insertSection, sectionPosition } from '../actions'
 import { useContentMode } from '../contentMode'
 import { Icon } from '../icons'
 import { selectLeftTab } from '../layout/leftTabs'
@@ -148,7 +148,7 @@ function StartOptions({ titleId }: { titleId: string }) {
   const runtime = useRuntime()
   const picks = useMemo(() => suggestions(runtime.config.sections ?? []), [runtime.config.sections])
   const insert = (section: SectionDefinition) => {
-    if (insertBlocks(runtime, section.blocks, sectionPosition(runtime))) runtime.notify(`Added ${section.label}`)
+    insertSection(runtime, section.blocks, section.label, sectionPosition(runtime))
   }
   return (
     <>

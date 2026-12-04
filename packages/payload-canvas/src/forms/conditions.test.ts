@@ -219,7 +219,7 @@ describe('formFieldBlocks', () => {
     const row = tabs.tabs?.[0].fields[0] as Loose
     assert.deepEqual(
       row.fields?.map((f) => f.defaultValue),
-      ['checkbox', 'Checkbox'],
+      ['Checkbox', 'checkbox'],
     )
     assert.deepEqual(
       tabs.tabs?.[1].fields.map((f) => f.name),

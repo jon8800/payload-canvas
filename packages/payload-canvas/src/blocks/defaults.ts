@@ -344,8 +344,17 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         admin: { placeholder: 'From the image' },
         custom: { ai: { description: 'Empty: the alt text saved with the image.' } },
       },
-      { name: 'priority', type: 'checkbox', label: 'Load first', admin: { description: 'For the main image at the top.' } },
-      { name: 'sizes', type: 'text', label: 'Sizes', admin: { placeholder: '100vw', custom: { builderContent: false } } },
+      { name: 'priority', type: 'checkbox', label: 'Load first', admin: { description: 'Load this image before others. Use it for the main image at the top.' } },
+      {
+        name: 'sizes',
+        type: 'text',
+        label: 'Width on screen',
+        admin: {
+          placeholder: '100vw',
+          description: 'For developers: the HTML sizes value, so browsers load a file that fits. Empty: the full screen width.',
+          custom: { builderContent: false },
+        },
+      },
       focalField('image', mediaCollection),
     ],
     ai: {
@@ -689,7 +698,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         name: 'priority',
         type: 'checkbox',
         label: 'Load first',
-        admin: { description: 'For the main video at the top.' },
+        admin: { description: 'Load this video before others. Use it for the main video at the top.' },
         // Unlike images, a video never gets this from `priorityImages`: it would load the whole file.
         custom: { builderAutoPriority: false },
       },
@@ -730,7 +739,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
   const field = defineBlock({
     type: FIELD_BLOCK,
     label: 'Field',
-    description: 'Shows one field of the page or of each list item.',
+    description: 'Shows one piece of the page’s data, such as its title.',
     icon: 'field',
     category: 'Dynamic',
     fields: [
@@ -940,7 +949,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
   const repeat = defineBlock({
     type: REPEAT_BLOCK,
     label: 'Repeat',
-    description: 'Repeats its blocks for each row of a list field.',
+    description: 'Repeats its blocks once for each item of a list, like FAQs.',
     icon: 'repeat',
     category: 'Dynamic',
     fields: [

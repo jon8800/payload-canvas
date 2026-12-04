@@ -1,8 +1,39 @@
-// The canvas frame's resize handles: the width a drag gives. Pure, so it is easy to test.
+// The canvas frame's size and zoom, and the width a resize handle drag gives. Pure, so it is easy to test.
 // The frame stays centered, so a handle moves both edges: the width changes by twice the pointer
 // distance. The zoom stays the same during a drag.
 
-import { MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH } from '../styles/viewport'
+import { DESKTOP_WIDTH, MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH } from '../styles/viewport'
+
+/** "fit" zooms the frame out until it fits the stage. A number is a fixed zoom; the stage scrolls sideways. */
+export type ZoomMode = 'fit' | number
+
+export type FrameLayout = {
+  /** Frame width in CSS px. 0 while a fluid canvas waits for the stage to be measured. */
+  width: number
+  /** The zoom that fits the frame into the stage: 1 when it fits already. */
+  fit: number
+  /** The zoom in use. */
+  zoom: number
+  /** Fluid on a stage at least as wide as the desktop: the frame fills it at 100 %, with no zoom. */
+  fills: boolean
+}
+
+/**
+ * True when a fluid canvas fills the stage at 100 %. A stage narrower than the desktop (a laptop
+ * with both panels open) would show the phone or tablet layout without saying so, so fluid then
+ * shows the desktop width, zoomed out to fit. Before the stage is measured (0) it fills.
+ */
+export function fillsStage(canvasWidth: number | null, stage: number): boolean {
+  return canvasWidth === null && (stage <= 0 || stage >= DESKTOP_WIDTH)
+}
+
+/** The frame's width and zoom for the stored canvas width (`null`: fluid), the stage width and the zoom mode. */
+export function frameLayout(canvasWidth: number | null, stage: number, mode: ZoomMode): FrameLayout {
+  if (fillsStage(canvasWidth, stage)) return { width: Math.max(0, stage), fit: 1, zoom: 1, fills: true }
+  const width = canvasWidth ?? DESKTOP_WIDTH
+  const fit = stage > 0 && width > stage ? stage / width : 1
+  return { width, fit, zoom: mode === 'fit' ? fit : mode, fills: false }
+}
 
 /** With the snap key held, a width this close (in CSS px) to a breakpoint or device width jumps to it. */
 export const SNAP_DISTANCE = 32

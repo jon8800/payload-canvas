@@ -1,8 +1,9 @@
 'use client'
 
-// The Styles tab: the classes field (the block's classes; a click on an editable class makes the
-// controls edit it), the variant bar, the visual controls per style group, and while a class is
-// edited, its other classes and custom CSS.
+// The Styles tab: while an editable class is edited, its banner; the screen size bar and the legend
+// for the label colours; the visual controls per style group; and last, for developers, the Code
+// section: the classes field (a click on an editable class makes the controls edit it) and, while a
+// class is edited, its other classes and custom CSS.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -13,15 +14,17 @@ import { ClassManager } from '../classes/ClassManager'
 import { useRuntime } from '../runtime'
 import { useEditor } from '../store'
 import { createValueStore, useValue } from '../valueStore'
-import { ClassBar, ClassExtras } from './ClassBar'
+import { ClassBanner, ClassBar, ClassExtras } from './ClassBar'
 import { ClassCss } from './ClassCss'
 import { ClassDialog } from './ClassDialog'
+import { CodeSection } from './CodeSection'
 import { StylesContext, updateClassName, updateClassStyles, writeClassStyle, writeStyle, type StylesContextValue } from './context'
 import { createReader, variantKey } from './model'
 import { stopEditorKeys } from './popover'
+import { quietClasses } from './RawClasses'
 import { StyleSections } from './sections'
 import { BREAKPOINTS, breakpointAt, breakpointWidths, reloadStyleTokens, useStyleTokens, withFallback } from './tokens'
-import { VariantBar } from './VariantBar'
+import { StyleLegend, VariantBar } from './VariantBar'
 import './styles.scss'
 
 const NO_CLASSES = createValueStore<BuilderClass[]>([])
@@ -59,6 +62,8 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
   const inherited = useEditor(runtime.store, (s) => (part && !block.partClassName?.[part] ? partClassNameOf(s.layout, block.id, part, runtime.config.blocks) : ''))
   const blockClassName = (part ? block.partClassName?.[part] || inherited : block.className) ?? ''
   const own = useMemo(() => classesOn(blockClassName, classList), [blockClassName, classList])
+  // The chips the classes field shows: the editable classes and the classes no control shows.
+  const chipCount = useMemo(() => own.length + quietClasses(blockClassName, tokens, own).length, [own, blockClassName, tokens])
   // The class the controls edit: only one this block (or part) uses.
   const editing = targetId === null ? null : (own.find((c) => String(c.id) === String(targetId)) ?? null)
   const className = editing ? (editing.styles ?? '') : blockClassName
@@ -109,8 +114,9 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
     <StylesContext value={value}>
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops editor shortcuts from bubbling */}
       <div className="builder-styles" onKeyDown={stopEditorKeys}>
-        <ClassBar className={blockClassName} own={own} />
+        {editing && classes && <ClassBanner item={editing} />}
         <VariantBar />
+        <StyleLegend />
         {message && (
           <p className="builder-styles__hint builder-styles__hint--error" role="alert">
             {message}{' '}
@@ -130,10 +136,13 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
         {STYLE_PROPERTIES.length > 0 ? (
           <StyleSections />
         ) : (
-          <p className="builder-styles__hint">Visual style controls are not available yet. Edit the classes above.</p>
+          <p className="builder-styles__hint">Visual style controls are not available yet. Edit the classes in Code below.</p>
         )}
-        {editing && <ClassExtras item={editing} />}
-        {editing && <ClassCss item={editing} />}
+        <CodeSection count={chipCount}>
+          <ClassBar className={blockClassName} own={own} />
+          {editing && <ClassExtras item={editing} />}
+          {editing && <ClassCss item={editing} />}
+        </CodeSection>
       </div>
       {classes && <ClassDialog />}
       {classes && <ClassManager />}

@@ -67,6 +67,47 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Hidden side panels (collapse.ts, usePanels.ts). The canvas stage carries `data-hide-left` and
+  // `data-hide-right`. The panel and its separator leave the layout; the panel stays mounted, so
+  // its tab, scroll position and open rows come back with it.
+  // ---------------------------------------------------------------------------
+
+  .builder-editor__body:has(> .builder-editor__stage[data-hide-left]) {
+    > .builder-editor__left,
+    > .builder-editor__left + .builder-split {
+      display: none;
+    }
+  }
+
+  .builder-editor__body:has(> .builder-editor__stage[data-hide-right]) {
+    > .builder-editor__right,
+    > .builder-split:has(+ .builder-editor__right) {
+      display: none;
+    }
+  }
+
+  // The status bar's two sides: a panel toggle at the outer end of each (PanelToggle.tsx).
+  .builder-statusbar__side {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .builder-statusbar__side--end {
+    flex: none;
+  }
+
+  // Quiet until hovered, 6 px from the panel edge. Two classes: wins over editor.scss's padding.
+  .builder-editor .builder-editor__statusbar {
+    padding-inline: 6px;
+
+    .builder-panel-toggle {
+      color: var(--be-muted);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Left sidebar: Layers, Blocks and Sections tabs (LeftPanel.tsx)
   // ---------------------------------------------------------------------------
 

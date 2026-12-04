@@ -1357,11 +1357,11 @@ export interface Form {
             blockType: 'date';
           }
         | {
+            label?: string | null;
             /**
              * Lowercase, no spaces. Emails show the answer with {{name}}.
              */
             name: string;
-            label?: string | null;
             /**
              * Help text under the field, for example what to write or why you ask.
              */
@@ -1410,11 +1410,11 @@ export interface Form {
             blockType: 'phone';
           }
         | {
+            label?: string | null;
             /**
              * Lowercase, no spaces. Emails show the answer with {{name}}.
              */
             name: string;
-            label?: string | null;
             /**
              * Help text under the field, for example what to write or why you ask.
              */
@@ -1464,13 +1464,13 @@ export interface Form {
           }
         | {
             /**
-             * Lowercase, no spaces. Emails show the answer with {{name}}.
-             */
-            name: string;
-            /**
              * For emails and submissions only. Visitors do not see it.
              */
             label?: string | null;
+            /**
+             * Lowercase, no spaces. Emails show the answer with {{name}}.
+             */
+            name: string;
             /**
              * Sent with every answer.
              */
@@ -1501,13 +1501,13 @@ export interface Form {
           }
         | {
             /**
-             * Lowercase, no spaces. Emails show the answer with {{name}}.
-             */
-            name: string;
-            /**
              * A short name for emails and submissions.
              */
             label?: string | null;
+            /**
+             * Lowercase, no spaces. Emails show the answer with {{name}}.
+             */
+            name: string;
             /**
              * Help text under the field, for example what to write or why you ask.
              */
@@ -1571,11 +1571,11 @@ export interface Form {
             blockType: 'consent';
           }
         | {
+            label?: string | null;
             /**
              * Lowercase, no spaces. Emails show the answer with {{name}}.
              */
             name: string;
-            label?: string | null;
             /**
              * Help text under the field, for example what to write or why you ask.
              */
@@ -1649,11 +1649,11 @@ export interface Form {
             blockType: 'checkboxes';
           }
         | {
+            label?: string | null;
             /**
              * Lowercase, no spaces. Emails show the answer with {{name}}.
              */
             name: string;
-            label?: string | null;
             /**
              * Help text under the field, for example what to write or why you ask.
              */
@@ -3530,8 +3530,8 @@ export interface FormsSelect<T extends boolean = true> {
         phone?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               description?: T;
               width?: T;
               defaultValue?: T;
@@ -3560,8 +3560,8 @@ export interface FormsSelect<T extends boolean = true> {
         url?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               description?: T;
               width?: T;
               defaultValue?: T;
@@ -3590,8 +3590,8 @@ export interface FormsSelect<T extends boolean = true> {
         hidden?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               defaultValue?: T;
               conditions?:
                 | T
@@ -3612,8 +3612,8 @@ export interface FormsSelect<T extends boolean = true> {
         consent?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               description?: T;
               text?: T;
               width?: T;
@@ -3640,8 +3640,8 @@ export interface FormsSelect<T extends boolean = true> {
         checkboxes?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               description?: T;
               width?: T;
               defaultValue?: T;
@@ -3680,8 +3680,8 @@ export interface FormsSelect<T extends boolean = true> {
         file?:
           | T
           | {
-              name?: T;
               label?: T;
+              name?: T;
               description?: T;
               width?: T;
               required?: T;

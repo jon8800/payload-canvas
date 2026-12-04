@@ -240,6 +240,44 @@ const PATHS = {
       {dot(8, 8, 2.5)}
     </>
   ),
+  // Form fields: one box with a tick (Checkbox), a list of boxes (Checkboxes), a shield with a
+  // tick (Consent), a box of lines (Long text), a flag (Country), a folded map (State), and an
+  // information mark (Message: text between the fields).
+  checkbox: (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <path d="m5.25 8.25 1.9 1.9 3.6-4.15" />
+    </>
+  ),
+  checkboxes: (
+    <>
+      <rect x="1.75" y="2" width="5" height="5" rx="1" />
+      <path d="m3.15 4.6.85.85 1.45-1.7" />
+      <rect x="1.75" y="9" width="5" height="5" rx="1" />
+      <path d="M9 4.5h5.25M9 11.5h5.25" />
+    </>
+  ),
+  consent: (
+    <>
+      <path d="M8 1.75 13 3.5v4c0 3.05-2.05 5.35-5 6.75-2.95-1.4-5-3.7-5-6.75v-4l5-1.75Z" />
+      <path d="m5.75 8 1.5 1.5 3-3.25" />
+    </>
+  ),
+  textarea: (
+    <>
+      <rect x="1.75" y="2.5" width="12.5" height="11" rx="1.5" />
+      <path d="M4.5 5.75h7M4.5 8.25h7M4.5 10.75h4" />
+    </>
+  ),
+  flag: <path d="M3.25 14.25V2.25M3.25 2.75h9l-1.75 3.25 1.75 3.25h-9" />,
+  map: <path d="M1.75 4 5.5 2.5l5 1.5 3.75-1.5v9.5l-3.75 1.5-5-1.5-3.75 1.5V4ZM5.5 2.5V12M10.5 4v9.5" />,
+  info: (
+    <>
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 7.25v4" />
+      {dot(8, 4.9, 0.85)}
+    </>
+  ),
   relation: (
     <>
       <rect x="2" y="5.5" width="8.5" height="8.5" rx="1.5" />
@@ -321,10 +359,59 @@ const PATHS = {
       <path d="M7.25 12h1.5" />
     </>
   ),
+  // Screen sizes in the Styles panel: every size, a phone on its side, a laptop, a wide monitor.
+  screensAll: (
+    <>
+      <rect x="1.5" y="2.5" width="10" height="7" rx="1" />
+      <path d="M4.5 12.5h4" />
+      <rect x="10.5" y="6" width="4" height="8" rx="1" />
+    </>
+  ),
+  phoneWide: (
+    <>
+      <rect x="1.5" y="4.5" width="13" height="7" rx="1.5" />
+      <path d="M12 7.25v1.5" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect x="3" y="3" width="10" height="7" rx="1" />
+      <path d="M1.5 12.5h13" />
+    </>
+  ),
+  monitorWide: (
+    <>
+      <rect x="0.75" y="3.5" width="14.5" height="8" rx="1.5" />
+      <path d="M5.5 14h5M8 11.5V14" />
+    </>
+  ),
   width: <path d="M1.5 3v10M14.5 3v10M4 8h8M6 6 4 8l2 2M10 6l2 2-2 2" />,
   chevronLeft: <path d="m10 4-4 4 4 4" />,
   chevronRight: <path d="m6 4 4 4-4 4" />,
   chevronDown: <path d="m4 6 4 4 4-4" />,
+  // Layers: fold every row (two chevrons meeting at a line) and open every row (pointing away).
+  collapseAll: (
+    <>
+      <path d="m5 2.25 3 3 3-3M5 13.75l3-3 3 3" />
+      <path d="M2.5 8h11" opacity={0.5} />
+    </>
+  ),
+  expandAll: (
+    <>
+      <path d="m5 5.25 3-3 3 3M5 10.75l3 3 3-3" />
+      <path d="M2.5 8h11" opacity={0.5} />
+    </>
+  ),
+  // The user guide: an open book.
+  book: <path d="M8 4.25C6.75 3.2 4.9 2.75 2 2.75v9.75c2.9 0 4.75.45 6 1.5 1.25-1.05 3.1-1.5 6-1.5V2.75c-2.9 0-4.75.45-6 1.5Zm0 0V14" />,
+  // Edit as client (content mode): a person with a pencil.
+  userEdit: (
+    <>
+      <circle cx="6.25" cy="5" r="2.5" />
+      <path d="M1.75 13.75c.45-2.45 2.2-4 4.5-4 .8 0 1.55.2 2.2.55" />
+      <path d="M9.75 14.25v-1.6l3.6-3.6 1.6 1.6-3.6 3.6h-1.6Z" />
+    </>
+  ),
   search: (
     <>
       <circle cx="7" cy="7" r="4.5" />

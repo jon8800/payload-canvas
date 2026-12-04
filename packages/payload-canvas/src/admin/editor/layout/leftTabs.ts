@@ -3,6 +3,7 @@
 
 import type { IconName } from '../icons'
 import type { Runtime } from '../runtime'
+import { showPanel } from './collapse'
 
 export type LeftTab = 'layers' | 'blocks' | 'sections'
 
@@ -59,6 +60,8 @@ export function showAddedInLayers(runtime: Runtime, added: boolean, { focus = fa
  */
 export function selectLeftTab(runtime: Runtime, tab: LeftTab, { focus = false }: { focus?: boolean } = {}) {
   runtime.leftTab.set(tab)
+  // A hidden left panel shows again (Alt+1, a drag from the library, "Show in Layers").
+  showPanel(runtime, 'left')
   try {
     localStorage.setItem(STORAGE_KEY, tab)
   } catch {

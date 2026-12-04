@@ -15,18 +15,18 @@ export const RUNWAY_BLOCK = 'stickyRunway'
 export function runwayBlock(): BlockDefinition {
   return defineBlock({
     type: RUNWAY_BLOCK,
-    label: 'Sticky runway',
-    description: 'A tall section whose content stays pinned while the page scrolls, with a scroll progress for its blocks.',
+    label: 'Sticky scroll section',
+    description: 'A tall section whose content stays on screen while the page scrolls past it. Its blocks can animate with the scroll.',
     icon: 'runway',
     category: 'Layout',
     fields: [
       {
         name: 'length',
         type: 'select',
-        label: 'Runway length',
+        label: 'Scroll length',
         defaultValue: '200vh',
         options: RUNWAY_LENGTHS.map((value) => ({ label: `${Number.parseFloat(value) / 100} window heights`, value })),
-        admin: { description: 'How long the content stays pinned: the runway height. A class such as h-[340vh] sets any other.' },
+        admin: { description: 'How long the content stays on screen: the height of the section. A class such as h-[340vh] sets any other.' },
       },
       {
         name: 'top',
@@ -40,7 +40,7 @@ export function runwayBlock(): BlockDefinition {
       children: {
         label: 'Pinned content',
         styles: true,
-        description: 'Everything here stays on screen while the runway scrolls. Its blocks read --scroll-progress (0 to 1).',
+        description: 'Everything here stays on screen while the section scrolls. Its blocks read --scroll-progress (0 to 1).',
       },
     },
     ai: {

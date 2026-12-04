@@ -101,6 +101,14 @@ function ModeLayer({ comments }: { comments: CommentsController }) {
         }}
         onWheel={(e) => runtime.postToCanvas({ type: 'scrollBy', dx: e.deltaX, dy: e.deltaY })}
       />
+      {/* The single key C turns comment mode on, so the canvas says it is on and how to leave. */}
+      <output className="builder-comments-layer__banner">
+        <Icon name="comment" size={14} />
+        <span>Comment mode: click a block to leave a comment.</span>
+        <button type="button" className="builder-comments-layer__done" onClick={() => comments.toggle(false)}>
+          Done
+        </button>
+      </output>
       {hovered && (
         <div className="builder-comments-layer__hover" style={{ left: hovered.x, top: hovered.y, width: hovered.width, height: hovered.height }} />
       )}

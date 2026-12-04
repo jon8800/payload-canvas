@@ -25,8 +25,8 @@ const DISCLOSURE_CLASS =
 export function disclosureBlock(): BlockDefinition {
   return defineBlock({
     type: DISCLOSURE_BLOCK,
-    label: 'Disclosure',
-    description: 'A title that opens and closes the content below it.',
+    label: 'Collapsible',
+    description: 'A title that shows or hides the content below it, such as one FAQ question or a “Read more”.',
     icon: 'disclosure',
     category: 'Interactive',
     fields: [

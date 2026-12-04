@@ -1,6 +1,7 @@
 'use client'
 
-// The right side of the top bar: the save state, the Preview and settings icon buttons, and Publish.
+// The save state (in the top bar's status group, DocumentTitle.tsx) and the right side of the top
+// bar: the Preview and settings icon buttons, and Publish.
 
 import { ConfirmationModal, useConfig, useDocumentDrawer, useModal, useRouteTransition } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
@@ -10,6 +11,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { findBlock } from '../../../core'
 import { editViewPath } from '../../../plugin/links'
 import { BlockIcon, Icon } from '../icons'
+import { LayoutIcon } from '../layout/icons'
 import { MenuButton, type MenuEntry } from '../menu/Menu'
 import { blockSummary } from '../names'
 import { useEditor } from '../store'
@@ -24,7 +26,7 @@ import type { PublishProblem } from './problems'
 import { formatSaveTime } from './saveTime'
 import { RouterIntercept } from './screens/DrawerRouter'
 import { DrawerWidth } from './screens/DrawerWidth'
-import { SettingsDrawerReload, SettingsDrawerSlug } from './settingsDrawer'
+import { SettingsDrawerIdAtEnd, SettingsDrawerReload, SettingsDrawerSlug } from './settingsDrawer'
 import { useDrawerLabels } from './drawerLabels'
 import { focusDrawerField } from './settingsFocus'
 
@@ -32,9 +34,10 @@ type SaveStateName = 'connecting' | 'offline' | 'reconnecting' | 'failed' | 'sav
 
 /**
  * "Saving…" while this editor has unconfirmed changes or the session has unsaved commits, then
- * "Saved · 12:04" (with the day when it is not today). Errors win: "Offline" while commits cannot reach the server, "Not saved" (with
- * the reason in the tooltip and "Retry now") while the server cannot save the draft. The box has
- * a minimum width, so the bar does not shift between the normal states.
+ * "Saved 12:04" (with the day when it is not today). Errors win: "Offline" while commits cannot
+ * reach the server, "Not saved" (with the reason in the tooltip and "Retry now") while the server
+ * cannot save the draft. The text has a minimum width, so the bar does not shift between the
+ * normal states. It sits in the status group after the published state (DocumentStatus).
  */
 export function SaveState() {
   const runtime = useRuntime()
@@ -50,15 +53,18 @@ export function SaveState() {
   else if (live.status === 'reconnecting') state = 'reconnecting'
   else if (live.saveError) state = 'failed'
   else if (live.pending || live.unsaved) state = 'saving'
-  const time = formatSaveTime(live?.savedAt ?? updatedAt)
+  const savedAt = live?.savedAt ?? updatedAt
+  // The bar shows only the day of an earlier save; the tooltip has the time too.
+  const time = formatSaveTime(savedAt, { short: true })
+  const fullTime = formatSaveTime(savedAt)
   const saveError = live?.saveError ?? null
   const text = {
     connecting: 'Connecting…',
     offline: 'Offline · changes kept',
     reconnecting: 'Reconnecting…',
-    failed: saveError?.retrying ? 'Not saved — retrying…' : 'Not saved',
+    failed: saveError?.retrying ? 'Not saved, retrying…' : 'Not saved',
     saving: 'Saving…',
-    saved: time ? `Saved · ${time}` : 'Saved',
+    saved: time ? `Saved ${time}` : 'Saved',
   }[state]
   const tooltip = {
     connecting: 'Connecting to the live session',
@@ -69,7 +75,7 @@ ${
       saveError?.retrying ? 'It tries again automatically. ' : ''
     }Your changes are kept on the server.`,
     saving: `Your changes are being saved${asWhat}`,
-    saved: `All changes are saved${asWhat}`,
+    saved: `All changes are saved${asWhat}${fullTime && fullTime !== time ? ` · ${fullTime}` : ''}`,
   }[state]
 
   const retry = async () => {
@@ -81,7 +87,7 @@ ${
   return (
     <div className="builder-bar__save-wrap">
       <output className="builder-bar__save" data-state={state} data-tooltip={tooltip} aria-live="polite">
-        <span className="builder-bar__save-dot" aria-hidden="true" />
+        {(state === 'offline' || state === 'failed') && <Icon name="warning" size={13} />}
         <span className="builder-bar__save-text">{text}</span>
       </output>
       {state === 'failed' && (
@@ -212,6 +218,7 @@ export function PageSettings() {
       </button>
       {/* The settings drawer holds a few document fields, not a whole page: narrow, on the right. */}
       <DrawerWidth slug={drawerSlug} width="min(720px, calc(100% - var(--gutter-h)))" />
+      <SettingsDrawerIdAtEnd slug={drawerSlug} />
       <SettingsDrawerSlug value={drawerSlug}>
         <SettingsDrawerReload value={reload}>
           <RouterIntercept intercept={intercept}>
@@ -277,7 +284,15 @@ export function PublishButton() {
             ownFocus: true,
             run: () => openModal(revertSlug),
           },
-          { icon: 'eyeOff' as const, label: 'Unpublish', disabled: !published || busy !== null, danger: true, ownFocus: true, run: () => openModal(unpublishSlug) },
+          // Not the eye-off icon: in Layers that means "hide on the site".
+          {
+            icon: <LayoutIcon name="globeOff" size={14} />,
+            label: 'Unpublish',
+            disabled: !published || busy !== null,
+            danger: true,
+            ownFocus: true,
+            run: () => openModal(unpublishSlug),
+          },
         ]
       : []),
   ]

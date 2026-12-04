@@ -72,7 +72,7 @@ export function sectionDetachOps(layout: Layout, refId: string, copies: readonly
 export function sectionRefBlock(collection = 'builder-sections'): BlockDefinition {
   return defineBlock({
     type: SECTION_REF_BLOCK,
-    label: 'Component',
+    label: 'Saved section',
     description: 'A saved section that stays in sync on every page. Each copy can set its own text, images and links.',
     icon: 'sectionRef',
     category: 'Dynamic',
@@ -82,7 +82,7 @@ export function sectionRefBlock(collection = 'builder-sections'): BlockDefinitio
       {
         name: 'section',
         type: 'relationship',
-        label: 'Component',
+        label: 'Saved section',
         relationTo: collection as CollectionSlug,
         required: true,
       },

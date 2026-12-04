@@ -20,6 +20,13 @@ test('an earlier year also shows the year', () => {
   assert.equal(formatSaveTime('2025-10-06T12:00:00Z', options), '6 Oct 2025, 12:00')
 })
 
+test('short drops the time of an earlier day, not of today', () => {
+  const short = { ...options, short: true }
+  assert.equal(formatSaveTime('2026-10-06T23:42:00Z', short), '23:42')
+  assert.equal(formatSaveTime('2026-03-12T23:42:00Z', short), '12 Mar')
+  assert.equal(formatSaveTime('2025-03-12T23:42:00Z', short), '12 Mar 2025')
+})
+
 test('the day is judged in the given time zone', () => {
   // 23:30 UTC on 5 Oct is already 6 Oct in Sydney (UTC+11), so it is today there.
   const sydney = { locale: 'en-GB', timeZone: 'Australia/Sydney', now: new Date('2026-10-06T05:00:00Z') }

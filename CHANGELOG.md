@@ -4,6 +4,29 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.32] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.32`.
+
+Page builder fixes from a design review. The editor is now easier to read for people who edit content, and safer on a laptop.
+
+### Changed
+
+- **Big edits show a message with Undo.** Deleting, adding, duplicating or pasting a block shows, for example, "Deleted Hero and 23 blocks inside it · Undo". Only the person who made the change sees it. Undo reverses exactly that change; the message closes when another edit comes after it. Sections added from the library, the "+" picker or an empty page get it too.
+- **The "+" picker no longer highlights Stack when it opens,** so Enter adds nothing by accident. Type or use the arrow keys, then press Enter.
+- **On a laptop the canvas shows the Desktop layout shrunk to fit,** not the phone layout. Before, the two panels left about 470 px on a 1366 px screen, and Fill mode showed the base (phone) layout. Buttons at both ends of the bottom bar and Ctrl+\ (⌘\ on a Mac) hide and show the side panels; the editor remembers the choice.
+- **The top bar fits at 1366 px.** The page status and the save state read as one status ("Changed · Saved 10 Nov"). Unpublish has its own icon. The page settings drawer shows the ID at the bottom.
+- **Screen sizes have device names everywhere:** All screens, Large phone, Tablet, Laptop, Desktop and Wide screen, with the width ("768 px and up") as a hint. In the Styles panel they stay one compact row of buttons, now with a device icon each; the tooltip and the line under the row name the size ("Editing this block for Tablet, 768 px and up"). The Tailwind prefix stays as a hint for developers.
+- **The Styles panel uses plain words.** Display and Wrap show words, Align X and Align Y name their sides, scale steps show their size in pixels ("5xl 48px"), and one line explains the label colours (set here, inherited, changed at a wider size). The panel writes exactly the same classes as before.
+- **Classes and custom CSS moved to a Code section** at the bottom of the Styles panel, closed by default. In the Advanced tab, HTML id and data attributes sit in a folded Code group.
+- **The Advanced tab can hide a block on phones, tablets or desktops.** The switches write the same Display classes as the Styles panel.
+- **Layers rows show what a block holds** when it has no name: "Stack · Websites your team can change", "2 × Article", "Heading, Text". Stored names do not change.
+- **Clearer names and icons.** "Preview as client" is now **Edit as client**, with its own icon. A saved section that stays in sync is called a saved section everywhere ("Component" is gone). "Sticky runway" is now **Sticky scroll section** ("Runway length" is **Scroll length**), and "Disclosure" is **Collapsible**. Block types and field names do not change. Each form field type has its own icon, and form fields show Label before Name. The image block's "Sizes" is "Width on screen", and "Load first" explains itself.
+- **Keyboard shortcuts come in groups** (Select, Edit, Copy and paste, Panels and page, Comments), with a link to the guide. The inspector's empty state shows five tips.
+- **Comment mode says it is on:** a bar at the top of the canvas with a Done button. The single key C turns it on.
+- **Readability:** placeholders and quiet text pass WCAG AA contrast (4.1:1 before), help text under the block name is no longer 11 px, and the assistant's input shows one focus ring. Style labels use Australian English (Centre, Capitalise, Colour).
+- **The image panel says when a picture's file is missing on the server,** instead of a broken thumbnail.
+
 ## [0.6.31] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.31`.
