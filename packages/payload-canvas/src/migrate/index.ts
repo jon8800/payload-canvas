@@ -19,6 +19,7 @@ import {
   type PayloadSourceField,
   withLayoutDefaults,
 } from '../core/convertPayload'
+import { blocksWithBuilderConditions } from '../core/conditions'
 import { describeLayoutErrors } from '../core/issues'
 import { localeSettingsOf } from '../core/locale'
 import { normalizeLayout } from '../core/tree'
@@ -178,7 +179,8 @@ export async function migrateBlocksField(payload: Payload, options: MigrateBlock
     throw new Error(`[migrateBlocksField] "${collection}" has no top-level field "${from}".`)
   }
   const site = siteCssConfigOf(payload)
-  const blocks = options.blocks ?? site?.blocks
+  // The plugin's list has its simple `admin.condition` functions as JSON rules already; the app's own gets them here.
+  const blocks = options.blocks ? blocksWithBuilderConditions(options.blocks) : site?.blocks
   if (!blocks) throw new Error('[migrateBlocksField] No block definitions. Pass `blocks`, or add the websiteBuilder plugin.')
   const cssField = cssFieldName(to)
   const compile = cssCompiler(payload, site?.css ?? null)

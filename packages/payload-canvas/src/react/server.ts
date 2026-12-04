@@ -12,7 +12,7 @@ import { savedFormIds, savedFormsClasses } from '../forms/pageSync'
 import { savedSectionsSlugOf } from '../blocks/builtins/sectionRef'
 import { attachSections } from './render/sections'
 
-export { loadLayoutData, type LoadLayoutOptions } from './render/resolve'
+export { loadLayoutData, resolveFormRedirect, type LoadLayoutOptions, type ResolveFormRedirectOptions } from './render/resolve'
 export { loadTemplate, type LoadedTemplate, type LoadTemplateArgs } from './render/templates'
 export { loadedLists, type LoadedList } from './render/lists'
 export { localeArgs, localizeLayout, type RenderLocale } from './render/locale'
@@ -75,7 +75,8 @@ async function withSavedSections(payload: Payload, layout: Layout, blocks: reado
   if (!collection) return layout
   try {
     return await attachSections(layout, blocks, async (slug, ids) => {
-      const { docs } = await payload.find({ collection: slug as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { blocks: true } as never })
+      // Full access, as in `loadLayoutData`: only the class names of the blocks leave this read, as CSS.
+      const { docs } = await payload.find({ collection: slug as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { blocks: true } as never, overrideAccess: true })
       return new Map((docs as Array<Record<string, unknown>>).map((doc) => [doc.id as string | number, doc]))
       // A layout from `loadLayoutData` has its sections already: no second query.
     }, collection, { keepLoaded: true })
@@ -91,7 +92,8 @@ async function savedFormClasses(payload: Payload, layouts: readonly Layout[]): P
   const ids = savedFormIds(layouts)
   if (!forms || ids.length === 0) return []
   try {
-    const { docs } = await payload.find({ collection: forms as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { fields: true } as never })
+    // Full access: only the class names of the fields leave this read, as CSS.
+    const { docs } = await payload.find({ collection: forms as never, where: { id: { in: ids } }, depth: 0, limit: ids.length, pagination: false, select: { fields: true } as never, overrideAccess: true })
     return savedFormsClasses(docs as unknown as Array<Record<string, unknown>>)
   } catch {
     return []

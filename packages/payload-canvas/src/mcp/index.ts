@@ -30,6 +30,7 @@ import { createId } from '../core/ids'
 import { VISIBILITY_OPERATORS } from '../core/visibility'
 import { blockJsonSchema } from '../core/schema'
 import { checkSectionVariants, getBlockDefinition, sectionsWithDefaultClassNames } from '../core/blocks'
+import { blocksWithBuilderConditions } from '../core/conditions'
 import { findSectionVersion, sectionsThatFit } from '../core/sections'
 import { payloadBlocksProblems, type PayloadBlocksStorage } from '../core/payloadBlocks'
 import { localeSettingsOf, localizedKeys, resolveLayoutLocale, stampLocale, untranslatedKeys } from '../core/locale'
@@ -373,8 +374,9 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
   const templatesSlug = templateTargets.length > 0 ? (options.templates?.slug ?? DEFAULT_TEMPLATES_SLUG) : null
   const listable = listableCollections(options.collections, options.listCollections)
   // The same block list the plugin validates against (collection list: the collections with a url
-  // and `listCollections`; the live saved section block, which the plugin adds when saved sections are on).
-  const appBlocks = prepareBlocks(options.blocks, listable, DEFAULT_SAVED_SECTIONS_SLUG)
+  // and `listCollections`; the live saved section block, which the plugin adds when saved sections are on;
+  // simple `admin.condition` functions as JSON rules, so a hidden field is not required).
+  const appBlocks = blocksWithBuilderConditions(prepareBlocks(options.blocks, listable, DEFAULT_SAVED_SECTIONS_SLUG))
   /**
    * The block list of a request: the plugin's own (forms on pages completed: the Form block's
    * settings and the field blocks of the forms collection), else the app's list.

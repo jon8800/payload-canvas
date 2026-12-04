@@ -1,6 +1,8 @@
 // Replaces upload/relationship IDs in block props with documents.
 
-import { withPublicForms, withSavedFormFields } from '../../forms/pageSync'
+import { formRedirectReferences, withPublicForms, withSavedFormFields } from '../../forms/pageSync'
+import { formRedirectReference, formRedirectUrl, type FormRedirectReference, type ResolveFormRedirect } from '../../forms/redirect'
+import { defaultResolveLink } from './link'
 import type { BuilderServerConfig } from '../../live/document'
 import type { Payload, Where } from 'payload'
 import { resolveBindings, type Block, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
@@ -152,9 +154,10 @@ export type LoadLayoutOptions = RenderLocale & {
   /** The site's link resolver, for the `$url` binding path. `RenderLayout` resolves it otherwise. */
   resolveLink?: ResolveLink
   /**
-   * The visitor (the signed-in user, or none). Collection lists load their documents with this
-   * user's access (`overrideAccess: false`), so a list never shows documents or populated fields
-   * the visitor may not read, such as a user's email. Pass the user in draft mode.
+   * The visitor (the signed-in user, or none). Related documents and collection lists load with
+   * this user's access (`overrideAccess: false`), so a page never shows documents or fields the
+   * visitor may not read, such as a user's email. Pass the signed-in user in draft mode and in
+   * previews: without it, related drafts and documents only signed-in users may read stay IDs.
    */
   user?: unknown
   /**
@@ -182,15 +185,19 @@ export type LoadLayoutOptions = RenderLocale & {
 
 /**
  * Server helper: prepares a layout for `RenderLayout` with Payload's Local API.
- * 0. Puts the current blocks of each live saved section (`sectionRef`) into the layout.
+ * 0. Puts the current blocks of each live saved section (`sectionRef`) into the layout. The saved
+ *    sections collection is read with full access: its blocks are part of the page.
  * 1. Resolves bindings, visibility conditions and Field blocks against `options.context` (when given).
  *    `<path>.$url` bindings read the relationship fields' collections from the Payload config.
  * 2. Loads every collection list's documents (`depth: 1` or the list's `depth`; published only unless `draft`), with the
  *    access of `options.user` (anonymous without it).
- * 3. Replaces upload/relationship IDs in block props with documents (one batched `find` per collection).
+ * 3. Replaces upload/relationship IDs in block props with documents (one batched `find` per
+ *    collection), with the access of `options.user`. A document the user may not read stays an ID.
  * 4. Gives each Form block that shows a saved form that form's fields as its children (`withSavedFormFields`).
  * 5. Keeps only the public part of each Form block's form and settings (`withPublicForms`): a form's
- *    emails never reach the browser.
+ *    emails never reach the browser. A redirect becomes `{ url }`: a redirect to a page gets the
+ *    page's address (`resolveLink`, else the collection's `url` option), or none when the page
+ *    cannot be loaded.
  */
 export async function loadLayoutData(
   layout: Layout,
@@ -202,25 +209,13 @@ export async function loadLayoutData(
   const context = options?.context ?? null
   // Localized sites: the layout and its documents in the render's locale (render/locale.ts).
   const locale = localeArgs(options)
-  const fetchDocs: FetchDocs = async (collection, ids) => {
-    const result = await payload.find({
-      // The collection slug is dynamic, so it cannot match the generated slug union.
-      collection: collection as never,
-      where: publishedOnly(payload, collection, draft, { id: { in: ids } }),
-      depth: 0,
-      draft,
-      limit: ids.length,
-      pagination: false,
-      // Join fields (for example media's "Used in") are not needed to render; skip their subqueries.
-      joins: false,
-      ...locale,
-    })
-    return new Map(
-      (result.docs as Array<Record<string, unknown>>).map((doc) => [doc.id as Id, doc]),
-    )
-  }
+  // Related documents load with the visitor's access, like collection lists: the whole document
+  // goes into the page, so a relationship to users (or any collection with private fields) must
+  // not bring fields the visitor may not read. Unreadable documents stay IDs.
+  const fetchDocs = localFetchDocs(payload, { draft, locale, user: options?.user ?? null })
   // Live saved sections first, so their blocks get the same bindings, lists and documents.
-  const withSections = await attachSections(layout, blocks, fetchDocs, savedSectionsSlugOf(payload.config) ?? undefined)
+  const sections = savedSectionsSlugOf(payload.config)
+  const withSections = await attachSections(layout, blocks, savedSectionsFetch(payload, sections, fetchDocs, { draft, locale }), sections ?? undefined)
   const localized = localizeLayout(withSections, blocks, payload, options)
   // Which collection each relationship field points to, for `<path>.$url` bindings.
   const relations = relationsOf(payload)
@@ -248,8 +243,148 @@ export async function loadLayoutData(
   const loaded = await resolveLayoutData(withRelations(withItems, relations), blocks, fetchDocs)
   // A Form block that shows a saved form renders that form's fields as its own blocks.
   const withFields = withSavedFormFields(loaded)
+  // A redirect to a page becomes the page's address here: the browser gets `{ url }` only.
+  const redirects = await formRedirectResolver(payload, formRedirectReferences(withFields), fetchDocs, options?.resolveLink)
   // Form blocks are client components, so their props go into the page: only the public part goes.
-  return withPublicForms(withFields, formSettingsOf(payload.config))
+  return withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+}
+
+type LocalFetchOptions = { draft: boolean; locale: LocaleArgs; user?: unknown }
+
+/**
+ * `FetchDocs` over the Local API: published documents only unless `draft`, with the access of
+ * `user` (anonymous without one). A collection the user may not read gives no documents, and a
+ * failed read is logged and gives none: the references stay IDs, the page still renders.
+ */
+function localFetchDocs(payload: Payload, { draft, locale, user }: LocalFetchOptions): FetchDocs {
+  return async (collection, ids) => {
+    try {
+      const result = await payload.find({
+        // The collection slug is dynamic, so it cannot match the generated slug union.
+        collection: collection as never,
+        where: publishedOnly(payload, collection, draft, { id: { in: ids } }),
+        depth: 0,
+        draft,
+        limit: ids.length,
+        pagination: false,
+        // Join fields (for example media's "Used in") are not needed to render; skip their subqueries.
+        joins: false,
+        overrideAccess: false,
+        user: user as never,
+        // Read access that says no gives an empty result instead of an error.
+        disableErrors: true,
+        ...locale,
+      })
+      return new Map((result.docs as Array<Record<string, unknown>>).map((doc) => [doc.id as Id, doc]))
+    } catch (error) {
+      payload.logger.error({ err: error, msg: `[builder] Documents of "${collection}" failed to load. Their references stay IDs.` })
+      return new Map()
+    }
+  }
+}
+
+/**
+ * The loader for live saved sections (`sectionRef`). The plugin's saved sections collection is
+ * readable only by signed-in users, but a page that shows a section shows its blocks to every
+ * visitor, like the page's own layout. So that collection is read with full access, and only its
+ * `blocks`. The documents and collection lists inside those blocks still load with the visitor's
+ * access, like the rest of the page. Any other collection loads with `fetchDocs`. Without `slug`
+ * in the config, `attachSections` asks only for the collection its `sectionRef` definition names.
+ */
+function savedSectionsFetch(payload: Payload, slug: string | null, fetchDocs: FetchDocs, { draft, locale }: LocalFetchOptions): FetchDocs {
+  return async (collection, ids) => {
+    if (slug !== null && collection !== slug) return fetchDocs(collection, ids)
+    try {
+      const result = await payload.find({
+        collection: collection as never,
+        where: publishedOnly(payload, collection, draft, { id: { in: ids } }),
+        depth: 0,
+        draft,
+        limit: ids.length,
+        pagination: false,
+        select: { blocks: true } as never,
+        overrideAccess: true,
+        ...locale,
+      })
+      return new Map((result.docs as Array<Record<string, unknown>>).map((doc) => [doc.id as Id, doc]))
+    } catch (error) {
+      payload.logger.error({ err: error, msg: '[builder] Saved sections failed to load. They render nothing.' })
+      return new Map()
+    }
+  }
+}
+
+/**
+ * The address of a document a form redirects to: the site's link resolver, else the builder
+ * collection's `url` option (`websiteBuilder({ collections: { pages: { url } } })`), else
+ * `/<slug>` (`defaultResolveLink`).
+ */
+function documentAddress(config: { custom?: Record<string, unknown> } | undefined, resolveLink?: ResolveLink) {
+  const collections = (config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.collections
+  return (relationTo: string, doc: Record<string, unknown>): string | null => {
+    const link = { type: 'reference' as const, reference: { relationTo, value: doc } }
+    if (resolveLink) return resolveLink(link)
+    const url = collections?.[relationTo]?.url
+    if (!url) return defaultResolveLink(link)
+    try {
+      return url(doc)
+    } catch {
+      return null
+    }
+  }
+}
+
+/**
+ * Gives form redirects to documents their addresses: loads the documents that are still IDs with
+ * `fetchDocs` (one find per collection), then resolves each with `documentAddress`. A document
+ * that did not load (deleted, not published, not readable) has no address: no redirect.
+ */
+async function formRedirectResolver(
+  payload: Payload,
+  references: readonly FormRedirectReference[],
+  fetchDocs: FetchDocs,
+  resolveLink?: ResolveLink,
+): Promise<ResolveFormRedirect> {
+  const wanted = new Map<string, Set<Id>>()
+  for (const { relationTo, value } of references) {
+    if (!isId(value)) continue
+    const ids = wanted.get(relationTo) ?? new Set<Id>()
+    ids.add(value)
+    wanted.set(relationTo, ids)
+  }
+  const entries = [...wanted]
+  const results = await Promise.all(entries.map(([collection, ids]) => fetchDocs(collection, [...ids])))
+  const loaded = new Map(entries.map(([collection], i) => [collection, results[i]]))
+  const address = documentAddress(payload.config, resolveLink)
+  return ({ relationTo, value }) => {
+    const doc = isId(value) ? lookup(loaded.get(relationTo), value) : value
+    return isRecord(doc) ? address(relationTo, doc) : null
+  }
+}
+
+export type ResolveFormRedirectOptions = RenderLocale & {
+  /** The site's link resolver, as for `loadLayoutData`. Without it: the collection's `url` option, else `/<slug>`. */
+  resolveLink?: ResolveLink
+  /** The visitor. Default: none (anonymous access). */
+  user?: unknown
+  /** Allow a document that is not published yet. */
+  draft?: boolean
+}
+
+/**
+ * Server helper: the address a form's redirect group goes to, for a route that answers a form
+ * itself (for example the form route without JavaScript). Gives the same address `loadLayoutData`
+ * gives the page's form: a redirect to a document gets the document's address (loaded with the
+ * visitor's access, published only), a custom address is kept, and an address the browser must not
+ * follow (`javascript:`) or a document that cannot be loaded gives null.
+ *
+ *   const url = form.confirmationType === 'redirect' ? await resolveFormRedirect(payload, form.redirect, { resolveLink }) : null
+ */
+export async function resolveFormRedirect(payload: Payload, redirect: unknown, options?: ResolveFormRedirectOptions): Promise<string | null> {
+  const reference = formRedirectReference(redirect)
+  const fetchDocs = localFetchDocs(payload, { draft: options?.draft ?? false, locale: localeArgs(options), user: options?.user ?? null })
+  const resolve = await formRedirectResolver(payload, reference ? [reference] : [], fetchDocs, options?.resolveLink)
+  return formRedirectUrl(redirect, resolve)
 }
 
 /**

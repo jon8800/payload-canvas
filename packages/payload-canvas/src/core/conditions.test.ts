@@ -85,6 +85,19 @@ describe('withBuilderConditions', () => {
     const field = { name: 'a', type: 'text', admin: { condition: () => true, custom: { builderCondition: { field: 'b', truthy: true } } } }
     assert.deepEqual(readCondition(withBuilderConditions(field)), { field: 'b', truthy: true })
   })
+
+  it('returns a field with nothing to change as it is, also when it runs twice', () => {
+    const plain = { name: 'seo', type: 'group', fields: [{ name: 'title', type: 'text' }] }
+    assert.equal(withBuilderConditions(plain), plain)
+    const odd = { name: 'odd', type: 'text', admin: { condition: (data: { a?: number }) => (data?.a ?? 0) > 2 } }
+    assert.equal(withBuilderConditions(odd), odd)
+    const kept = { name: 'kept', type: 'text' }
+    const group = { name: 'g', type: 'group', fields: [kept, { name: 'url', type: 'text', admin: { condition: (_: unknown, s: { on?: boolean }) => s?.on } }] }
+    const once = withBuilderConditions(group)
+    assert.notEqual(once, group)
+    assert.equal(once.fields[0], kept)
+    assert.equal(withBuilderConditions(once), once)
+  })
 })
 
 describe('blocksWithBuilderConditions', () => {
@@ -108,6 +121,10 @@ describe('blocksWithBuilderConditions', () => {
     assert.deepEqual(readCondition(rows.blocks[0]!.fields[0]), { field: 'on', truthy: true })
     assert.deepEqual(unsupported, ['card.odd'])
     assert.equal(out[1], blocks[1])
+    assert.equal(out[0]!.fields![0], blocks[0]!.fields![0])
     assert.equal(readCondition(blocks[0]!.fields![1]), null)
+    // A second pass changes nothing: the same objects come back.
+    const again = blocksWithBuilderConditions(out)
+    assert.equal(again[0], out[0])
   })
 })

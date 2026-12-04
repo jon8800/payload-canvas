@@ -171,24 +171,40 @@ function escape(text: string): string {
 /**
  * A copy of a field config whose simple `admin.condition` functions (also in nested fields) are
  * JSON rules in `admin.custom.builderCondition`, so the inspector can show and hide the field.
- * A field that has a rule already keeps it. For document fields the inspector edits (regions
- * with `panel`); `fromPayloadBlocks` does the same for block fields.
+ * A field that has a rule already keeps it. A field with nothing to change (also inside) is
+ * returned as it is: the field registry finds fields by object, so converting twice is safe. For
+ * document fields the inspector edits (regions with `panel`); `fromPayloadBlocks` does the same
+ * for block fields.
  */
 export function withBuilderConditions<T>(field: T, onUnsupported?: (name: string) => void): T {
   if (!isPlainObject(field)) return field
   const out: Record<string, unknown> = { ...field }
+  let changed = false
   const admin = isPlainObject(field.admin) ? field.admin : null
   if (admin && typeof admin.condition === 'function' && !readCondition(field)) {
     const condition = conditionFromFunction(admin.condition)
-    if (condition) out.admin = { ...admin, custom: { ...(isPlainObject(admin.custom) ? admin.custom : {}), builderCondition: condition } }
-    else onUnsupported?.(typeof field.name === 'string' ? field.name : String(field.type ?? 'field'))
+    if (condition) {
+      out.admin = { ...admin, custom: { ...(isPlainObject(admin.custom) ? admin.custom : {}), builderCondition: condition } }
+      changed = true
+    } else onUnsupported?.(typeof field.name === 'string' ? field.name : String(field.type ?? 'field'))
   }
-  const nested = (list: unknown[]) => list.map((f) => withBuilderConditions(f, onUnsupported))
+  const nested = (list: unknown[]) => {
+    const next = list.map((f) => withBuilderConditions(f, onUnsupported))
+    if (next.every((f, i) => f === list[i])) return list
+    changed = true
+    return next
+  }
   if (Array.isArray(field.fields)) out.fields = nested(field.fields)
   if (Array.isArray(field.tabs)) out.tabs = nested(field.tabs)
   // A blocks field: the fields of each of its blocks.
-  if (Array.isArray(field.blocks)) out.blocks = field.blocks.map((b) => (isPlainObject(b) && Array.isArray(b.fields) ? { ...b, fields: nested(b.fields) } : b))
-  return out as T
+  if (Array.isArray(field.blocks)) {
+    out.blocks = field.blocks.map((b) => {
+      if (!isPlainObject(b) || !Array.isArray(b.fields)) return b
+      const fields = nested(b.fields)
+      return fields === b.fields ? b : { ...b, fields }
+    })
+  }
+  return (changed ? out : field) as T
 }
 
 /**
@@ -201,7 +217,9 @@ export function blocksWithBuilderConditions<T extends { type: string; fields?: u
   blocks: readonly T[],
   onUnsupported?: (block: string, field: string) => void,
 ): T[] {
-  return blocks.map((def) =>
-    Array.isArray(def.fields) ? { ...def, fields: def.fields.map((f) => withBuilderConditions(f, onUnsupported && ((name) => onUnsupported(def.type, name)))) } : def,
-  )
+  return blocks.map((def) => {
+    if (!Array.isArray(def.fields)) return def
+    const fields = def.fields.map((f) => withBuilderConditions(f, onUnsupported && ((name) => onUnsupported(def.type, name))))
+    return fields.every((f, i) => f === def.fields?.[i]) ? def : { ...def, fields }
+  })
 }

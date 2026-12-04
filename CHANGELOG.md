@@ -4,6 +4,27 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.28] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.28`.
+
+### Security
+
+- **Related documents on a page load with the visitor's access.** `loadLayoutData` loaded every relationship and upload prop with full access, so the whole document went into the page's HTML. A custom block with a relationship to users, or to any collection with private fields, sent those fields to every visitor. Now related documents load with `overrideAccess: false` and `options.user`, like collection lists. A document the visitor may not read stays an ID, and a failed read is logged and does not stop the page. Live saved sections still load in full (only their `blocks`), because the saved sections collection is readable only by signed-in users but its blocks are part of the page. The documents inside those blocks load with the visitor's access. **Upgrade:** pass the signed-in user as `user` to `loadLayoutData` in draft mode and in previews. Without it, related drafts and documents that only signed-in users may read stay IDs there.
+- **A form's redirect goes only to a site path or an http(s) address.** `CanvasForm` followed any stored address, so a `javascript:` address ran in the visitor's browser. `safeRedirectUrl` in `payload-canvas/forms` now checks every redirect, in the browser and in the starter's no-JavaScript route.
+- **Posts without a fill time skip that check only when Turnstile checks the form.** Since 0.6.21 a public post without spam values skipped the minimum fill time. With the default options (no Turnstile, no trusted IP header), a bot that posted straight to `/api/form-submissions` passed every check. Now a post without `spam.elapsedMs` skips the fill time only when Turnstile is on for the form and both keys are set. Without Turnstile it counts as too fast, as before 0.6.21. This also fixes posts that send only a Turnstile token (`spam: { token }`): before, they counted as too fast even when Turnstile passed. `requireSpamValues` now checks the time on every post, also with Turnstile. **Upgrade:** your own code that posts to a form without Turnstile sends `spam.elapsedMs`, or that form sets its minimum fill time to 0.
+
+### Fixed
+
+- **Publish no longer fails with "is required" for a block field that its condition hides.** Since 0.6.17 the inspector hides a block field whose simple `admin.condition` it can read, but the save hook, publish, the live editor, MCP and the assistant still counted the field as shown. A required field the editor could not see blocked Publish. The plugin now converts the conditions once, where it prepares the blocks, and every check reads the same list as the inspector.
+- **A form that redirects to a page goes to that page.** The form builder stores a redirect to a page as a reference, but the renderer read only the stored address, so the visitor saw the message or went to an old address. `loadLayoutData` now turns the reference into the page's address (`resolveLink`, else the collection's `url` option) before the form reaches the browser. A page that cannot be loaded gives no redirect, and the message shows. **Upgrade:** a site with its own no-JavaScript form route uses `resolveFormRedirect` from `payload-canvas/react/server`.
+- **The focal point picker saves the point you click.** The picker drew portrait and square pictures with empty bars beside them and counted the bars as part of the picture, so the saved point was off (a click at 25% across saved about 38%). The picker now draws the picture at its own shape and measures the click on the picture. It uses the smallest copy of the picture with the same shape, never a cropped thumbnail.
+- **`canvas:css` no longer stops on a collection with versions but no drafts.** It asked for the `latest` versions, a field that only drafts have. Without drafts it now reads no versions in `latest` mode: the newest version holds the same layout as the document.
+
+### Added
+
+- `safeRedirectUrl`, `formRedirectUrl`, `formRedirectReference` and `publicFormRedirect` in `payload-canvas/forms`; `resolveFormRedirect` in `payload-canvas/react/server`.
+
 ## [0.6.27] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.27`.

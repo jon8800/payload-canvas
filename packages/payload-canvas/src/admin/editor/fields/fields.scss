@@ -409,10 +409,12 @@
     gap: calc(var(--base) * 0.4);
   }
 
+  // The button takes the picture's own shape, so a click and the mark use the same box as the picture.
   .builder-field-focal__picture {
     position: relative;
     display: block;
-    width: 100%;
+    width: fit-content;
+    max-width: 100%;
     padding: 0;
     border: 1px solid var(--theme-elevation-150);
     border-radius: var(--style-radius-s, 4px);
@@ -422,9 +424,10 @@
 
     img {
       display: block;
-      width: 100%;
+      width: auto;
+      max-width: 100%;
+      height: auto;
       max-height: 180px;
-      object-fit: contain;
       user-select: none;
     }
 

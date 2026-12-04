@@ -23,6 +23,8 @@ const dir = path.join(here, '../../node_modules/.cache/payload-canvas-maintain-t
 
 const all = { read: () => true, create: () => true, update: () => true, delete: () => true }
 const pages: CollectionConfig = { slug: 'pages', versions: { drafts: true }, access: all, fields: [{ name: 'title', type: 'text' }] }
+/** Versions without drafts: its versions have no `latest` field. */
+const posts: CollectionConfig = { slug: 'posts', versions: true, access: all, fields: [{ name: 'title', type: 'text' }] }
 
 /** A button whose old `arrow: true` is now `icon: 'arrowRight'` with a gap between label and icon. */
 const button: BlockDefinition = {
@@ -57,8 +59,8 @@ before(async () => {
     typescript: { autoGenerate: false },
     db: db.adapter,
     bin: [{ key: 'app:seed', scriptPath: '/app/seed.ts' }],
-    collections: [{ slug: 'users', auth: true, fields: [] }, pages],
-    plugins: [websiteBuilder({ collections: { pages: {} }, blocks: [stack, button], css: { entry: path.join(dir, 'entry.css') }, theme: false })],
+    collections: [{ slug: 'users', auth: true, fields: [] }, pages, posts],
+    plugins: [websiteBuilder({ collections: { pages: {}, posts: {} }, blocks: [stack, button], css: { entry: path.join(dir, 'entry.css') }, theme: false })],
   })
   payload = await getPayload({ config })
 })
@@ -159,6 +161,23 @@ describe('upgradeStoredLayouts and recompileStoredCss', { concurrency: false, ti
 
   it('refuses a collection that is not a builder collection', async () => {
     await assert.rejects(upgradeStoredLayouts(payload, { collections: ['users'] }), /Not a builder collection: users/)
+  })
+
+  it('reads no latest versions of a collection without drafts (only drafts have the latest field)', async () => {
+    await payload.create({ collection: 'posts', data: { title: 'Post', layout: layoutWith(oldButton('p1')) } as never, overrideAccess: true })
+    const read: string[] = []
+    const findVersions = payload.db.findVersions
+    payload.db.findVersions = ((args: Parameters<typeof findVersions>[0]) => {
+      read.push(args.collection)
+      return findVersions.call(payload.db, args)
+    }) as typeof findVersions
+    try {
+      await recompileStoredCss(payload, { dryRun: true, versions: 'latest' })
+    } finally {
+      payload.db.findVersions = findVersions
+    }
+    assert.ok(!read.includes('posts'), 'no versions read for a collection without drafts')
+    assert.ok(read.includes('pages'), 'a collection with drafts still reads its latest versions')
   })
 
   it('adds the CLI commands to config.bin and keeps the app’s own commands', () => {

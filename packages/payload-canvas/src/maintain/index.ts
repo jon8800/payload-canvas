@@ -106,6 +106,8 @@ type StoredTarget = {
   list: boolean
   /** The collection has versions. */
   versions: boolean
+  /** The versions include drafts. Only then do versions have the `latest` field. */
+  drafts: boolean
 }
 
 const PAGE_SIZE = 100
@@ -135,6 +137,7 @@ function storedTargets(payload: Payload, only: readonly string[] | undefined): {
     const config = collectionConfig(payload, slug)
     if (!config) continue
     const versions = Boolean(config.versions)
+    const drafts = Boolean((config.versions as { drafts?: unknown } | undefined)?.drafts)
     if (collection.payloadBlocks) {
       skipped.push({
         ...emptyReport(slug, collection.field),
@@ -143,7 +146,7 @@ function storedTargets(payload: Payload, only: readonly string[] | undefined): {
       continue
     }
     if (slug === sections) {
-      targets.push({ slug, field: 'blocks', cssField: null, list: true, versions })
+      targets.push({ slug, field: 'blocks', cssField: null, list: true, versions, drafts })
       continue
     }
     const stored = (name: string) => config.flattenedFields.some((f) => f.name === name && f.type === 'json' && !f.virtual)
@@ -152,7 +155,7 @@ function storedTargets(payload: Payload, only: readonly string[] | undefined): {
       continue
     }
     const cssField = cssFieldName(collection.field)
-    targets.push({ slug, field: collection.field, cssField: stored(cssField) ? cssField : null, list: false, versions })
+    targets.push({ slug, field: collection.field, cssField: stored(cssField) ? cssField : null, list: false, versions, drafts })
   }
   return { targets, skipped }
 }
@@ -230,6 +233,8 @@ async function runOverStoredLayouts(
     }
 
     if (!target.versions || versionsMode === 'none') continue
+    // Without drafts the newest version holds the same layout as the document, which ran above.
+    if (versionsMode === 'latest' && !target.drafts) continue
     // A partial `version` write would replace the whole stored version on MongoDB.
     if (payload.db.name === 'mongoose') {
       part.skipped = 'versions: not supported on MongoDB yet'

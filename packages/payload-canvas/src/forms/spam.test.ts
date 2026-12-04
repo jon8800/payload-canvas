@@ -192,6 +192,8 @@ const proxied = { trustedIpHeader: 'x-forwarded-for' } as const
 
 const ok = { honeypot: '', elapsedMs: 8000 }
 
+const blocked = (error: unknown) => error instanceof APIError && error.message === SPAM_BLOCKED_MESSAGE
+
 describe('formSpamProtection', () => {
   it('accepts a normal submission and removes the spam values', async () => {
     const hook = formSpamProtection({ store: memoryStore() })
@@ -220,17 +222,38 @@ describe('formSpamProtection', () => {
     assert.equal(logged[0]!.form, 1)
   })
 
-  it('skips the fill time of a plain REST post without spam values, unless told to require them', async () => {
+  it('refuses a public post without a fill time when Turnstile does not check its form', async () => {
     const hook = formSpamProtection({ store: memoryStore() })
-    const { req } = fakeReq({ id: 1 })
-    assert.deepEqual(await run(hook, req, { form: 1, submissionData: [] }), { form: 1, submissionData: [] })
-    const strict = formSpamProtection({ store: memoryStore(), requireSpamValues: true })
-    await assert.rejects(run(strict, req, { form: 1, submissionData: [] }), (error: unknown) => error instanceof APIError && error.message === SPAM_BLOCKED_MESSAGE)
-    // Turnstile still needs its token without spam values.
+    const { req, logged } = fakeReq({ id: 1 })
+    // A plain REST post, and a token without a time, with Turnstile off.
+    await assert.rejects(run(hook, req, { form: 1, submissionData: [] }), blocked)
+    await assert.rejects(run(hook, req, { form: 1, submissionData: [], [FORM_SPAM_KEY]: { token: 'x' } }), blocked)
+    assert.deepEqual(logged.map((entry) => entry.reason), ['too-fast', 'too-fast'])
+    // Turnstile on for the form but no keys: Turnstile does not check it, so the time is still needed.
+    const noKeys = fakeReq({ id: 1, spamProtection: { turnstile: true } })
+    await assert.rejects(run(formSpamProtection({ store: memoryStore(), env: {} }), noKeys.req, { form: 1 }), blocked)
+    // A form without a minimum fill time takes posts without one.
+    const noMinimum = fakeReq({ id: 1, spamProtection: { minFillSeconds: 0 } })
+    assert.deepEqual(await run(hook, noMinimum.req, { form: 1, submissionData: [] }), { form: 1, submissionData: [] })
+  })
+
+  it('skips the fill time of a post without one when Turnstile checks its form, unless told to require it', async () => {
     const env = { TURNSTILE_SITE_KEY: 'site', TURNSTILE_SECRET_KEY: 'secret' }
-    const turnstile = fakeReq({ id: 1, spamProtection: { turnstile: true } })
-    const withKeys = formSpamProtection({ store: memoryStore(), env, fetch: (async () => Response.json({ success: true })) as typeof fetch })
-    await assert.rejects(run(withKeys, turnstile.req, { form: 1 }))
+    const passing = (async () => Response.json({ success: true })) as typeof fetch
+    const form = { id: 1, spamProtection: { turnstile: true } }
+    const hook = formSpamProtection({ store: memoryStore(), env, fetch: passing })
+    // The site's own code sends only a Turnstile token.
+    const tokenOnly = fakeReq(form)
+    assert.deepEqual(await run(hook, tokenOnly.req, { form: 1, [FORM_SPAM_KEY]: { token: 'x' } }), { form: 1 })
+    // Turnstile still needs its token.
+    await assert.rejects(run(hook, fakeReq(form).req, { form: 1 }))
+    // A sent time is still checked.
+    await assert.rejects(run(hook, fakeReq(form).req, { form: 1, [FORM_SPAM_KEY]: { token: 'x', elapsedMs: 500 } }))
+    // requireSpamValues checks the time on every submission.
+    const strict = formSpamProtection({ store: memoryStore(), env, fetch: passing, requireSpamValues: true })
+    const strictReq = fakeReq(form)
+    await assert.rejects(run(strict, strictReq.req, { form: 1, [FORM_SPAM_KEY]: { token: 'x' } }))
+    assert.equal(strictReq.logged.at(-1)!.reason, 'too-fast')
   })
 
   it('uses the site defaults for forms saved before the field existed', async () => {

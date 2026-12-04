@@ -5,8 +5,9 @@
 // uploads. Then a 303 back to the page with the result in the query; proxy.ts renders that through
 // app/(frontend)/form-result, which shows the confirmation or the problems.
 import configPromise from '@payload-config'
-import { getPayload, type PayloadRequest } from 'payload'
+import { getPayload, type Payload, type PayloadRequest } from 'payload'
 import { FORM_NO_SCRIPT_CONTEXT, removeStoredFormFiles, TURNSTILE_NEEDS_SCRIPT_MESSAGE, turnstileKeys } from 'payload-canvas'
+import { resolveFormRedirect } from 'payload-canvas/react/server'
 import {
   FORM_SPAM_KEY,
   formResultSearch,
@@ -17,12 +18,14 @@ import {
   safeReturnPath,
   type FormResult,
 } from 'payload-canvas/forms'
+import { resolveLink } from '@/lib/links'
 
 type FormDoc = {
   id: string | number
   fields?: Array<{ blockType?: string | null; name?: string | null }> | null
   confirmationType?: string | null
-  redirect?: { url?: string | null } | null
+  /** `{ type: 'reference', reference }` (a page) or `{ type: 'custom', url }`. */
+  redirect?: unknown
   spamProtection?: { turnstile?: boolean | null } | null
 }
 
@@ -44,12 +47,13 @@ function returnPath(request: Request, data: FormData | null): string {
 /** A 303 to a path or address. A relative Location keeps the host the visitor used (behind a proxy). */
 const seeOther = (location: string) => new Response(null, { status: 303, headers: { Location: location, 'Cache-Control': 'no-store' } })
 
-/** The form's own redirect after a sent form: a path on this site, or an http(s) address. */
-function confirmationRedirect(form: FormDoc): string | null {
-  const url = form.confirmationType === 'redirect' ? form.redirect?.url?.trim() : null
-  if (!url) return null
-  if (url.startsWith('/') && !url.startsWith('//')) return url
-  return /^https?:\/\//i.test(url) ? url : null
+/**
+ * The form's own redirect after a sent form, the same address the page's form follows: a page's
+ * address (loaded as the visitor, published only), or a path on this site or an http(s) address.
+ */
+async function confirmationRedirect(payload: Payload, form: FormDoc): Promise<string | null> {
+  if (form.confirmationType !== 'redirect') return null
+  return resolveFormRedirect(payload, form.redirect, { resolveLink })
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -84,5 +88,5 @@ export async function POST(request: Request): Promise<Response> {
     if (!refused.problems.length && !(error as { isPublic?: unknown }).isPublic) payload.logger.error({ err: error, msg: 'Form submission without JavaScript failed' })
     return result({ status: 'error', ...refused })
   }
-  return seeOther(confirmationRedirect(form) ?? `${back}${formResultSearch({ form: formId, status: 'sent' })}`)
+  return seeOther((await confirmationRedirect(payload, form)) ?? `${back}${formResultSearch({ form: formId, status: 'sent' })}`)
 }

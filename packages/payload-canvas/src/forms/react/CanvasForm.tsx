@@ -16,6 +16,7 @@ import { createContext, use, useEffect, useId, useRef, useState, useSyncExternal
 import { formFieldSlug } from '../blocks'
 import { describeConditions, hiddenFormFields } from '../conditions'
 import type { FormPartClasses } from '../pageForms'
+import { safeRedirectUrl } from '../redirect'
 import { HONEYPOT_NAME, type FormSpamValues } from '../spamSettings'
 import { formFieldClasses, type FormFieldClasses, type PartAttributes } from './formBlock'
 import {
@@ -206,8 +207,10 @@ export function useCanvasForm(options: UseCanvasFormOptions): CanvasFormState {
         return refuse(await formRefusal(response, messages.connection))
       }
       options.onSent?.(values)
-      if (settings.confirmationType === 'redirect' && settings.redirect?.url) {
-        window.location.assign(settings.redirect.url)
+      // Only a path on this site or an http(s) address: a `javascript:` address would run.
+      const redirect = settings.confirmationType === 'redirect' ? safeRedirectUrl(settings.redirect?.url) : null
+      if (redirect) {
+        window.location.assign(redirect)
         return
       }
       setStatus('sent')

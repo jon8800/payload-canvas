@@ -4,6 +4,7 @@ import { FieldLabel, useConfig } from '@payloadcms/ui'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 
 import { NumberField } from './CheckedInputs'
+import { focalPictureUrl } from './focalPicture'
 
 type Props = {
   readonly label: string
@@ -25,7 +26,7 @@ const percent = (value: unknown, key: 'x' | 'y'): number | undefined => {
 
 const clamp = (n: number) => Math.round(Math.min(100, Math.max(0, n)))
 
-/** The picture's URL: from a loaded document, or fetched by id (small size first). */
+/** The picture's URL (`focalPictureUrl`): from a loaded document, or fetched by id. */
 function usePictureUrl(picture: unknown, collection: string): string | null {
   const { config } = useConfig()
   const loaded = typeof picture === 'object' && picture !== null ? (picture as Record<string, unknown>) : null
@@ -36,21 +37,12 @@ function usePictureUrl(picture: unknown, collection: string): string | null {
     const controller = new AbortController()
     fetch(`${config.serverURL}${config.routes.api}/${collection}/${id}?depth=0`, { credentials: 'include', signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
-      .then((doc: Record<string, unknown> | null) => setUrl({ id, url: pictureUrl(doc) }))
+      .then((doc: Record<string, unknown> | null) => setUrl({ id, url: focalPictureUrl(doc) }))
       .catch(() => {})
     return () => controller.abort()
   }, [collection, config.routes.api, config.serverURL, id, loaded])
-  if (loaded) return pictureUrl(loaded)
+  if (loaded) return focalPictureUrl(loaded)
   return url.id === id ? url.url : null
-}
-
-/** A small copy when Payload made one with the picture's shape, else the original. */
-function pictureUrl(doc: Record<string, unknown> | null): string | null {
-  if (!doc) return null
-  const thumb = (doc.sizes as Record<string, { url?: unknown }> | undefined)?.thumbnail?.url
-  if (typeof doc.thumbnailURL === 'string') return doc.thumbnailURL
-  if (typeof thumb === 'string') return thumb
-  return typeof doc.url === 'string' ? doc.url : null
 }
 
 /**
@@ -63,8 +55,9 @@ export function FocalField({ label, description, path, value, picture, collectio
   const set = x !== undefined && y !== undefined
   const url = usePictureUrl(picture, collection)
 
+  // Measured on the picture itself: the button's border is not part of it.
   const pick = (event: MouseEvent<HTMLButtonElement>) => {
-    const box = event.currentTarget.getBoundingClientRect()
+    const box = (event.currentTarget.querySelector('img') ?? event.currentTarget).getBoundingClientRect()
     onChange({ x: clamp(((event.clientX - box.left) / box.width) * 100), y: clamp(((event.clientY - box.top) / box.height) * 100) })
   }
   const nudge = (event: KeyboardEvent<HTMLButtonElement>) => {

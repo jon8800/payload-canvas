@@ -13,6 +13,7 @@ import { isPlainObject } from '../core/tree'
 import type { Block, BlockDefinition, Layout } from '../core/types'
 import { formFieldSlug, formFieldType } from './blocks'
 import { FORM_FIELD_CLASS_KEY, FORM_FIELD_PARTS_KEY } from './fieldSettings'
+import { formRedirectReference, publicFormRedirect, type FormRedirectReference, type ResolveFormRedirect } from './redirect'
 import { FORM_BLOCK, FORM_SLOT, FORM_SUBMIT_BLOCK, formBlockFields, formBlockMode, formIdOf, formSettingNames, formSubmitBlocks } from './pageForms'
 
 /** Name of the hidden group on the forms collection that names the block a form was made from. */
@@ -296,15 +297,16 @@ const PRIVATE_FORM_SETTINGS = ['emails', 'spamProtection'] as const
  * A form document as the visitor's browser may see it: its id, title, fields, submit button label,
  * confirmation, redirect address and Turnstile site key (`FormRendererDoc`). Everything else stays
  * on the server: the emails (recipients, subjects, bodies), the spam settings and any other field.
+ *
+ * The redirect becomes `{ url }` (`publicFormRedirect`): a redirect to a document gets its address
+ * from `resolveRedirect`, and without one (or when the document has no address) no redirect, so
+ * the form shows its message. An address the browser must not follow (`javascript:`) is dropped.
  */
-export function publicFormDoc(doc: Record<string, unknown>): Record<string, unknown> {
+export function publicFormDoc(doc: Record<string, unknown>, resolveRedirect?: ResolveFormRedirect): Record<string, unknown> {
   const out: Record<string, unknown> = { id: doc.id }
   if (Array.isArray(doc.fields)) out.fields = doc.fields
   for (const key of PUBLIC_FORM_SETTINGS) if (doc[key] !== undefined) out[key] = doc[key]
-  if (doc.redirect !== undefined) {
-    const url = isPlainObject(doc.redirect) ? doc.redirect.url : null
-    out.redirect = typeof url === 'string' && url ? { url } : null
-  }
+  if (doc.redirect !== undefined) out.redirect = publicFormRedirect(doc.redirect, resolveRedirect)
   if (doc.spamProtection !== undefined) {
     const siteKey = isPlainObject(doc.spamProtection) ? doc.spamProtection.turnstileSiteKey : null
     out.spamProtection = { turnstileSiteKey: typeof siteKey === 'string' && siteKey ? siteKey : null }
@@ -319,8 +321,12 @@ export function publicFormDoc(doc: Record<string, unknown>): Record<string, unkn
  * forms collection's setting names, `formSettingNames`) except the title, the submit button label,
  * the confirmation and the redirect. `loadLayoutData` runs it last, so the site never sends a
  * form's emails in a page. Returns the same layout when nothing changes.
+ *
+ * Every redirect (the saved form's and the block's own) becomes `{ url }` or null, as in
+ * `publicFormDoc`. `resolveRedirect` gives a redirect to a document its address; collect the
+ * documents to load with `formRedirectReferences`.
  */
-export function withPublicForms(layout: Layout, settings: readonly string[] = []): Layout {
+export function withPublicForms(layout: Layout, settings: readonly string[] = [], resolveRedirect?: ResolveFormRedirect): Layout {
   const kept = new Set<string>([...PUBLIC_FORM_SETTINGS, 'redirect'])
   const hidden = new Set<string>([...PRIVATE_FORM_SETTINGS, ...settings.filter((name) => !kept.has(name))])
   let changed = false
@@ -336,8 +342,12 @@ export function withPublicForms(layout: Layout, settings: readonly string[] = []
             own = true
           }
         }
+        if (props.redirect !== undefined) {
+          props.redirect = publicFormRedirect(props.redirect, resolveRedirect)
+          own = true
+        }
         if (isPlainObject(props.form)) {
-          props.form = publicFormDoc(props.form)
+          props.form = publicFormDoc(props.form, resolveRedirect)
           own = true
         }
         if (own) {
@@ -351,6 +361,30 @@ export function withPublicForms(layout: Layout, settings: readonly string[] = []
     })
   const blocks = visit(layout.blocks)
   return changed ? { ...layout, blocks } : layout
+}
+
+/**
+ * The documents the Form blocks of a layout redirect to (type "reference"): the block's own
+ * redirect and its loaded form's. The server loads them, then gives `withPublicForms` their
+ * addresses.
+ */
+export function formRedirectReferences(layout: Layout): FormRedirectReference[] {
+  const out: FormRedirectReference[] = []
+  const add = (redirect: unknown) => {
+    const reference = formRedirectReference(redirect)
+    if (reference) out.push(reference)
+  }
+  const visit = (list: readonly Block[]) => {
+    for (const block of list) {
+      if (block.type === FORM_BLOCK) {
+        add(block.props?.redirect)
+        if (isPlainObject(block.props?.form)) add(block.props.form.redirect)
+      }
+      for (const children of Object.values(block.slots ?? {})) visit(children)
+    }
+  }
+  visit(layout.blocks)
+  return out
 }
 
 /** The ids of the forms the "Use a saved form" Form blocks of `layouts` show, without repeats. */

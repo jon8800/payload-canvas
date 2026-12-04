@@ -131,8 +131,9 @@ export function honeypotFilled(values: FormSpamValues | null | undefined): boole
  * heuristic only: the visitor's browser measures the time, so a bot can send any value. The real
  * checks are the honeypot, the rate limit and Turnstile.
  *
- * Without spam values at all (`values` null or undefined: a plain REST post, not the site's form)
- * the check passes, unless `required` is true. The site's form always sends them.
+ * Without spam values at all (`values` null or undefined) the check passes, unless `required` is
+ * true. `formSpamProtection` passes `required: true`: it decides itself when a missing time is
+ * allowed (see `checkSubmission`).
  */
 export function filledTooFast(values: FormSpamValues | null | undefined, settings: FormSpamSettings, required = false): boolean {
   if (settings.minFillSeconds <= 0) return false
@@ -140,6 +141,11 @@ export function filledTooFast(values: FormSpamValues | null | undefined, setting
   const elapsed = values?.elapsedMs
   if (typeof elapsed !== 'number' || !Number.isFinite(elapsed)) return true
   return elapsed < settings.minFillSeconds * 1000
+}
+
+/** True when the spam values hold a measured fill time. */
+function hasFillTime(values: FormSpamValues | null | undefined): boolean {
+  return typeof values?.elapsedMs === 'number' && Number.isFinite(values.elapsedMs)
 }
 
 /**
@@ -211,10 +217,14 @@ export type FormSpamProtectionOptions = {
    */
   defaults?: FormSpamDefaults
   /**
-   * Refuse a public submission without `spam` values when its form has a minimum fill time.
-   * Default false: a plain REST post without `spam` skips the fill time only. The honeypot,
-   * Turnstile and the rate limit still apply. The site's form always sends `spam`, so its fill
-   * time is always checked.
+   * Check the fill time of every public submission, also on forms that Turnstile checks.
+   *
+   * Default false. A submission without a fill time (`spam.elapsedMs`) skips the fill time only
+   * when Turnstile checks its form (Turnstile on for the form and both keys set). Examples: a
+   * Turnstile token that the site's own code sends, or a plain REST post. Without Turnstile, a
+   * missing fill time counts as too fast. Your own code that posts to a form without Turnstile
+   * sends `spam.elapsedMs`, or the form sets its minimum fill time to 0. The site's form always
+   * sends the fill time.
    */
   requireSpamValues?: boolean
 }
@@ -238,7 +248,7 @@ const idOf = (value: unknown): string | number | null => {
 type CheckArgs = {
   values: FormSpamValues | null | undefined
   settings: FormSpamSettings
-  /** Check the fill time also when no spam values were sent (`requireSpamValues`). */
+  /** Check the fill time also when Turnstile checks a submission without one (`requireSpamValues`). */
   requireSpamValues?: boolean
   ip: string | null
   formId: string | number | null
@@ -252,8 +262,10 @@ type CheckArgs = {
 export async function checkSubmission(args: CheckArgs): Promise<{ ok: true } | { ok: false; reason: SpamReason }> {
   const { settings, values } = args
   if (settings.honeypot && honeypotFilled(values)) return { ok: false, reason: 'honeypot' }
-  if (filledTooFast(values, settings, args.requireSpamValues)) return { ok: false, reason: 'too-fast' }
   const keys = settings.turnstile ? turnstileKeys(args.env) : null
+  // A submission without a fill time skips that check only when Turnstile checks the form.
+  const timeOptional = keys !== null && !args.requireSpamValues && !hasFillTime(values)
+  if (!timeOptional && filledTooFast(values, settings, true)) return { ok: false, reason: 'too-fast' }
   if (keys && !(await verifyTurnstile({ token: values?.token, secretKey: keys.secretKey, ip: args.ip, fetch: args.fetch }))) {
     return { ok: false, reason: 'turnstile' }
   }

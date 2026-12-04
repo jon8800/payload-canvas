@@ -156,7 +156,8 @@ test('loadLayoutData calls payload.find once per collection', async () => {
       { id: 'b', type: 'image', props: { image: 'm2' } },
     ],
   }
-  const out = await loadLayoutData(small, blocks, payload as never, { draft: true })
+  const user = { id: 7, collection: 'users' }
+  const out = await loadLayoutData(small, blocks, payload as never, { draft: true, user })
   assert.equal(calls.length, 1)
   assert.deepEqual(calls[0], {
     collection: 'media',
@@ -166,8 +167,105 @@ test('loadLayoutData calls payload.find once per collection', async () => {
     limit: 2,
     pagination: false,
     joins: false,
+    // The user's access, never full access: the whole document goes into the page.
+    overrideAccess: false,
+    user,
+    disableErrors: true,
   })
   assert.deepEqual(out.blocks[1]!.props, { image: { id: 'm2', collection: 'media' } })
+})
+
+test('loadLayoutData loads related documents as an anonymous visitor without a user', async () => {
+  const calls: Array<Record<string, unknown>> = []
+  const payload = {
+    find: async (args: Record<string, unknown>) => {
+      calls.push(args)
+      return { docs: [] }
+    },
+  }
+  const one: Layout = { version: 1, blocks: [{ id: 'a', type: 'image', props: { image: 'm1' } }] }
+  const out = await loadLayoutData(one, blocks, payload as never)
+  assert.equal(calls[0]!.overrideAccess, false)
+  assert.equal(calls[0]!.user, null)
+  // Not readable: the prop stays an ID.
+  assert.equal(out.blocks[0]!.props!.image, 'm1')
+})
+
+test('loadLayoutData keeps the page when a related read fails', async () => {
+  const errors: unknown[] = []
+  const payload = {
+    find: async () => {
+      throw new Error('denied')
+    },
+    logger: { error: (entry: unknown) => errors.push(entry) },
+  }
+  const one: Layout = { version: 1, blocks: [{ id: 'a', type: 'image', props: { image: 'm1' } }] }
+  const out = await loadLayoutData(one, blocks, payload as never)
+  assert.equal(out.blocks[0]!.props!.image, 'm1')
+  assert.equal(errors.length, 1)
+})
+
+test('loadLayoutData reads live saved sections with full access and their documents with the visitor access', async () => {
+  const calls: Array<Record<string, unknown>> = []
+  const payload = {
+    config: { custom: { websiteBuilderSavedSections: { slug: 'builder-sections' } } },
+    find: async (args: Record<string, unknown>) => {
+      calls.push(args)
+      if (args.collection === 'builder-sections') return { docs: [{ id: 3, blocks: [{ id: 'img', type: 'image', props: { image: 'm1' } }] }] }
+      return { docs: [{ id: 'm1', url: '/m1.jpg' }] }
+    },
+  }
+  const page: Layout = { version: 1, blocks: [{ id: 'ref', type: 'sectionRef', props: { section: 3 } }] }
+  const out = await loadLayoutData(page, blocks, payload as never)
+  const sections = calls.find((c) => c.collection === 'builder-sections')!
+  assert.equal(sections.overrideAccess, true)
+  assert.deepEqual(sections.select, { blocks: true })
+  const media = calls.find((c) => c.collection === 'media')!
+  assert.equal(media.overrideAccess, false)
+  assert.equal(media.user, null)
+  const inner = out.blocks[0]!.slots!.$section!
+  assert.deepEqual(inner[0]!.props!.image, { id: 'm1', url: '/m1.jpg' })
+})
+
+/** A link resolver: `/<slug>` of a loaded document. */
+const slugLink = (link: { reference?: { value: unknown } | null }) => {
+  const doc = link.reference?.value as { slug?: unknown } | undefined
+  return typeof doc?.slug === 'string' ? `/${doc.slug}` : null
+}
+
+test('loadLayoutData turns a form redirect to a page into the page\'s address', async () => {
+  const docs: Record<string, Array<Record<string, unknown>>> = {
+    forms: [{ id: 2, confirmationType: 'redirect', redirect: { type: 'reference', reference: { relationTo: 'pages', value: 4 }, url: '/old' } }],
+    pages: [{ id: 4, slug: 'thanks' }],
+  }
+  const calls: Array<Record<string, unknown>> = []
+  const payload = {
+    config: { custom: { websiteBuilder: { collections: { pages: { field: 'layout', url: (doc: Record<string, unknown>) => `/p/${String(doc.slug)}` } } } } },
+    find: async (args: Record<string, unknown>) => {
+      calls.push(args)
+      return { docs: docs[args.collection as string] ?? [] }
+    },
+  }
+  const defs = [...blocks, { type: 'form', label: 'Form', fields: [{ name: 'form', type: 'relationship', relationTo: 'forms' }], slots: { children: {} } }] as BlockDefinition[]
+  const page: Layout = {
+    version: 1,
+    blocks: [
+      { id: 'saved', type: 'form', props: { mode: 'saved', form: 2 } },
+      { id: 'built', type: 'form', props: { mode: 'build', confirmationType: 'redirect', redirect: { type: 'reference', reference: { relationTo: 'pages', value: 9 }, url: '/stale' } } },
+    ],
+  }
+  // The site's link resolver first.
+  const out = await loadLayoutData(page, defs, payload as never, { resolveLink: slugLink })
+  assert.deepEqual((out.blocks[0]!.props!.form as Record<string, unknown>).redirect, { url: '/thanks' })
+  // Page 9 did not load (deleted, unpublished, not readable): no redirect, never the stale url.
+  assert.equal(out.blocks[1]!.props!.redirect, null)
+  const pageReads = calls.filter((c) => c.collection === 'pages')
+  assert.equal(pageReads.length, 1)
+  assert.deepEqual(pageReads[0]!.where, { id: { in: [4, 9] } })
+  assert.equal(pageReads[0]!.overrideAccess, false)
+  // Without a link resolver: the builder collection's `url` option.
+  const plain = await loadLayoutData(page, defs, payload as never)
+  assert.deepEqual((plain.blocks[0]!.props!.form as Record<string, unknown>).redirect, { url: '/p/thanks' })
 })
 
 test('loadLayoutData never puts a form\'s emails in a Form block\'s props', async () => {

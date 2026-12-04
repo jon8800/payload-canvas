@@ -502,15 +502,25 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
     // Inline blocks (`inline: true`) may sit in a link: they join its `allow` list. With saved
     // sections on, the live saved section block (`sectionRef`) joins the list, pointed at their collection.
     const prepared = prepareBlocks(options.blocks ?? defaultBlocks(), listable, savedSections?.slug ?? null)
+    // Simple `admin.condition` functions of block fields become JSON rules, so the inspector shows
+    // and hides those fields (the functions do not survive toJsonSafe). Every server check uses the
+    // same list, so a field the inspector hides is not required there either. Others are listed at startup.
+    const unsupportedConditions = new Set<string>()
+    const noteCondition = (block: string, field: string) => unsupportedConditions.add(`${block}.${field}`)
+    // Converted before the page versions are made from them, so both share the same field objects.
+    const formFieldBlocks = forms ? blocksWithBuilderConditions(forms.blocks, noteCondition) : []
     // Forms on pages: the Form block gets the forms collection's settings, and its field blocks join the list.
-    const blocks = pageForms && forms ? withPageForms(prepared, { fields: forms.blocks, settings: forms.settingsFields, collection: forms.slug }) : prepared
+    const blocks = blocksWithBuilderConditions(
+      pageForms && forms ? withPageForms(prepared, { fields: formFieldBlocks, settings: forms.settingsFields, collection: forms.slug }) : prepared,
+      noteCondition,
+    )
     // Variants stay under their section (core/sections.ts): one library card, a switch on the canvas.
     const appSections = options.sections ?? []
     checkSectionVariants(appSections)
     // A section block without a className gets its type's default classes (JSON layouts only).
     const sections = sectionsWithDefaultClassNames(appSections, blocks)
     // With forms on pages the field blocks are in `blocks` already.
-    const allTypes = [...blocks, ...(forms && !pageForms ? forms.blocks : [])]
+    const allTypes = [...blocks, ...(forms && !pageForms ? formFieldBlocks : [])]
     const duplicate = allTypes.find((b, i) => allTypes.findIndex((other) => other.type === b.type) !== i)
     if (duplicate?.type === FORM_BLOCK && forms) {
       throw new Error(
@@ -552,7 +562,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         ...((found as { blockReferences?: Array<string | { slug: string }> }).blockReferences ?? []).map((b) => (typeof b === 'string' ? b : b.slug)),
       ]
       // The form's field blocks are its own (first: the page versions go only inside a Form block).
-      const definitions = slug === forms?.slug ? [...forms.blocks, ...blocks] : blocks
+      const definitions = slug === forms?.slug ? [...formFieldBlocks, ...blocks] : blocks
       blocksStorageOf[slug] = payloadBlocksStorage([...new Set(slugs)], definitions, `"${slug}.${field}"`)
     }
 
@@ -613,11 +623,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
       const own = [field, cssFieldName(field), richTextFieldName(field), DOCUMENT_TEMPLATE_FIELD, ...(references ? [references.field] : [])]
       regionsOf[slug] = resolveRegions(slug, source?.fields ?? [], o.regions, { fields: new Set(own), legacy: new Set(o.legacyFields ?? []) })
     }
-    // Simple `admin.condition` functions of block fields become JSON rules, so the inspector shows
-    // and hides those fields (the functions do not survive toJsonSafe). Others are listed at startup.
-    const unsupportedConditions = new Set<string>()
-    const noteCondition = (block: string, field: string) => unsupportedConditions.add(`${block}.${field}`)
-    const clientBlocks = toJsonSafe(blocksWithBuilderConditions(blocks, noteCondition))
+    // The block fields carry their conditions as JSON rules already (above).
+    const clientBlocks = toJsonSafe(blocks)
     // Relationship targets of every collection, so the canvas resolves `<path>.$url` bindings.
     const relations = bindingRelations(collections)
     // Editable classes: a collection, a hidden global with the compiled stylesheet, endpoints.
@@ -729,7 +736,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           // Its blocks have no style controls there: a Payload block stores no classes or animations,
           // also when the definition turns styles on for the builder's JSON layouts. Blocks with
           // class keys (form fields) keep their classes.
-          blocks: storage ? toJsonSafe(blocksWithBuilderConditions(storage.blocks.map(withoutStyles))) : clientBlocks,
+          blocks: storage ? toJsonSafe(storage.blocks.map(withoutStyles)) : clientBlocks,
           canvasPath,
           cssEndpoint: `${apiRoute}${CANVAS_CSS_PATH}`,
           tokensEndpoint: `${apiRoute}${STYLE_TOKENS_PATH}`,
@@ -851,7 +858,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
               savedSections,
               getTokens: (req) => (req ? themeStyleTokens(req.payload, css) : getStyleTokens(css)),
               templates: templates ? { slug: templatesSlug, sources: templates.sources } : null,
-              forms: forms ? { slug: forms.slug, blocks: forms.blocks } : null,
+              forms: forms ? { slug: forms.slug, blocks: formFieldBlocks } : null,
             })
           : []),
         {

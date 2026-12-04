@@ -103,6 +103,9 @@ export async function findTemplate(payload: Payload, args: LoadTemplateArgs & { 
   if (!(payload.collections as Record<string, unknown>)[slug]) return null
   // Localized sites: the template's localized props in the render's locale.
   const locale = localeArgs(args)
+  // Templates are read with full access (the Local API default): the templates collection is
+  // readable only by signed-in users, and a template's layout is part of every page it renders.
+  // `loadLayoutData` then loads the documents inside it with the visitor's access.
   const loadFull = async (id: unknown): Promise<LoadedTemplate | null> => {
     if (typeof id !== 'string' && typeof id !== 'number') return null
     try {

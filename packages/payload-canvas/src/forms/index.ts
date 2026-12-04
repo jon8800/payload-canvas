@@ -160,11 +160,20 @@ export {
   pageFormBlocks,
   withFormIds,
   publicFormDoc,
+  formRedirectReferences,
   withPublicForms,
   withSavedFormFields,
   type FormDataOptions,
   type FormSource,
 } from './pageSync'
+export {
+  formRedirectReference,
+  formRedirectUrl,
+  publicFormRedirect,
+  safeRedirectUrl,
+  type FormRedirectReference,
+  type ResolveFormRedirect,
+} from './redirect'
 export { FIELD_NAME_MARKER } from './blocks'
 export { FORM_FIELD_CLASS_KEY, FORM_FIELD_ERROR_MESSAGE_KEY, FORM_FIELD_PARTS_KEY } from './fieldSettings'
 export {
