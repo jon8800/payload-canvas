@@ -6,7 +6,7 @@ import type { Field } from 'payload'
 import { captureFieldSemantics } from '../core/fieldSemantics'
 import { findBlock } from '../core/tree'
 import type { BlockDefinition, Layout } from '../core/types'
-import { HOOK_CHANGES_CONTEXT, layoutAfterChange, layoutAfterRead, layoutBeforeChange, RAW_LAYOUT_CONTEXT } from '../plugin/hook'
+import { HOOK_CHANGES_CONTEXT, layoutAfterChange, layoutAfterRead, layoutBeforeChange, RAW_LAYOUT_CONTEXT, type FormSync } from '../plugin/hook'
 import { actorFromUser, type LiveDocStore } from './apply'
 import { documentEndpoints } from './document'
 import { propAccessCheck, validateBlockProps } from './fieldChecks'
@@ -131,9 +131,9 @@ describe('hookChangeOps', () => {
  * A fake Local API whose `update` runs the real save hook and the after-change hook, with the
  * caller's `context` object as the request context (what Payload does without `req`).
  */
-function hookedPayload(initial: Layout, options: { timers?: SessionTimers; hold?: () => Promise<void> } = {}) {
+function hookedPayload(initial: Layout, options: { timers?: SessionTimers; hold?: () => Promise<void>; formSync?: FormSync } = {}) {
   const sessions = createSessionManager({ persistDebounceMs: 5, logger: { error() {} }, ...(options.timers ? { timers: options.timers } : {}) })
-  const before = layoutBeforeChange({ collection: 'pages', field: 'layout', cssField: 'layoutCss', blocks, css, sessions, fieldRegistry: registry })
+  const before = layoutBeforeChange({ collection: 'pages', field: 'layout', cssField: 'layoutCss', blocks, css, sessions, fieldRegistry: registry, ...(options.formSync ? { formSync: options.formSync } : {}) })
   const after = layoutAfterChange({ collection: 'pages', sessions, props: { field: 'layout', blocks, registry } })
   let latest: Doc = { id: 'p1', layout: structuredClone(initial), _status: 'published', updatedAt: 't0' }
   let main: Doc = structuredClone(latest)
@@ -148,7 +148,8 @@ function hookedPayload(initial: Layout, options: { timers?: SessionTimers; hold?
     async update(args: Doc) {
       if (options.hold) await options.hold()
       const context = (args.context as Doc) ?? {}
-      const req = { user: args.user ?? null, payload: { logger }, t: (s: string) => s }
+      // As in Payload, the hooks get `req.context`; a Local API call with this `req` replaces it with a copy.
+      const req: { user: unknown; payload: unknown; t: (s: string) => string; context: Doc } = { user: args.user ?? null, payload: { logger }, t: (s: string) => s, context }
       const collection = { slug: 'pages', fields: [], versions: { drafts: true } }
       const data = await (before as unknown as (a: unknown) => Promise<Doc>)({
         collection,
@@ -163,7 +164,7 @@ function hookedPayload(initial: Layout, options: { timers?: SessionTimers; hold?
       const publishing = args.draft === false
       latest = { ...latest, ...data, _status: publishing ? (data._status ?? latest._status) : 'draft', updatedAt: `t${++stamp}` }
       if (publishing) main = structuredClone(latest)
-      return (after as unknown as (a: unknown) => Promise<Doc>)({ collection, context, data, doc: structuredClone(latest), operation: 'update', previousDoc, req })
+      return (after as unknown as (a: unknown) => Promise<Doc>)({ collection, context: req.context, data, doc: structuredClone(latest), operation: 'update', previousDoc, req })
     },
   }
   const connect = async (clientId: string, user: unknown) => {
@@ -183,6 +184,16 @@ function hookedPayload(initial: Layout, options: { timers?: SessionTimers; hold?
       return latest
     },
   }
+}
+
+/** A layout with a block that the publish removes (as it clears the copy of a saved form). */
+const withCopy: Layout = { version: 1, blocks: [{ id: 'p', type: 'product', props: { title: 'Shoe' } }, { id: 'c1', type: 'product', props: { title: 'Copy' } }] }
+const stripCopy: FormSync = async (layout) => ({ ...layout, blocks: layout.blocks.filter((block) => block.id !== 'c1') })
+/** The same, after a nested `payload.update({ req, context })`: Payload sets `req.context` to a new merged object. */
+const stripCopyWithLocalApi: FormSync = async (layout, input) => {
+  const request = input.req as unknown as { context: Doc }
+  request.context = { ...request.context, builderFormSync: true }
+  return stripCopy(layout, input)
 }
 
 describe('hook changes reach every editor', () => {
@@ -246,6 +257,30 @@ describe('hook changes reach every editor', () => {
     assert.deepEqual(fromHooks?.ops, [{ type: 'update', id: 'p', props: { slug: 'a-b' } }])
     assert.equal(propsOf(db.sessions.peek('pages', 'p1')?.layout).slug, 'a-b')
     assert.equal(db.writes.length, 1, 'the published state is not saved again as a draft')
+  })
+
+  it('a publish that removes blocks (the copy of a saved form) removes them in the open session too', async () => {
+    const clock = manualTimers()
+    const db = hookedPayload(withCopy, { timers: clock.timers, formSync: stripCopy })
+    const events = await db.connect('tab-a', admin)
+    await db.store.update({ collection: 'pages', id: 'p1', data: { _status: 'published' }, draft: false, context: {}, user: admin })
+    await settle()
+    await clock.advance(10_000)
+    assert.deepEqual((db.latest.layout as Layout).blocks.map((block) => block.id), ['p'])
+    const fromHooks = events.find((e): e is LiveCommitEvent => e.type === 'commit' && e.actor.id === FIELD_HOOKS_ACTOR.id)
+    assert.deepEqual(fromHooks?.ops, [{ type: 'remove', id: 'c1' }])
+    assert.deepEqual(db.sessions.peek('pages', 'p1')?.layout.blocks.map((block) => block.id), ['p'])
+  })
+
+  it('also when the form sync calls the Local API with the request (Payload replaces req.context)', async () => {
+    const clock = manualTimers()
+    const db = hookedPayload(withCopy, { timers: clock.timers, formSync: stripCopyWithLocalApi })
+    await db.connect('tab-a', admin)
+    await db.store.update({ collection: 'pages', id: 'p1', data: { _status: 'published' }, draft: false, context: {}, user: admin })
+    await settle()
+    await clock.advance(10_000)
+    assert.deepEqual((db.latest.layout as Layout).blocks.map((block) => block.id), ['p'])
+    assert.deepEqual(db.sessions.peek('pages', 'p1')?.layout.blocks.map((block) => block.id), ['p'])
   })
 
   it('the save hook records what the hooks changed in the context', async () => {

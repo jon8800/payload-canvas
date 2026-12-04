@@ -512,6 +512,11 @@ export function layoutBeforeChange(options: HookOptions): CollectionBeforeChange
     if (beforeHooks && docId !== undefined) {
       const changes = sameJson(beforeHooks, layout) ? undefined : ({ input: beforeHooks, output: structuredClone(layout) } satisfies HookChanges)
       setDocEntry(context, HOOK_CHANGES_CONTEXT, slug, docId, changes)
+      // A Local API call with this `req` in the form sync (the forms it reads and writes) gave the
+      // request a new context object (Payload spreads `req.context` into a copy). The after-change
+      // hook reads that one, so the changes go there too, else open editors never get them.
+      const current = (req as { context?: Record<string, unknown> }).context
+      if (current && current !== context) setDocEntry(current, HOOK_CHANGES_CONTEXT, slug, docId, changes)
     }
     const logged = warnings.filter(isLayoutWarning)
     if (logged.length > 0) {

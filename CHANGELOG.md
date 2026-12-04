@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.31] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.31`.
+
+### Fixed
+
+- **Open editors now get the layout changes of a publish that writes forms.** The form sync calls the Local API with the save's `req` (it reads and writes the forms). Payload then gives the request a new `context` object, a copy of the old one. The save hook recorded the layout changes in the old object, and the after-change hook read the new one, so open editors never got them: after a publish that saved an edited saved form ("Edit fields here"), the editor kept the copy, and its next save stored it in the draft again. A form built on the page had the same problem with its new form id. The save hook now records the changes in both objects. 0.6.30 fixed only half of it (removed blocks).
+
 ## [0.6.30] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.30`.
