@@ -91,6 +91,11 @@ const logger = { info() {}, warn() {}, error() {} }
 const css = { entry: 'does-not-exist.css' }
 const target: SessionTarget = { collection: 'pages', id: 'p1', field: 'layout', drafts: true, autosave: true }
 
+/** A field block with a child, for the removal test below. */
+const field = (id: string, label: string) => ({ id, type: 'formText', props: { label }, slots: { children: [{ id: `${id}-in`, type: 'text' }] } })
+/** A saved Form block holding a copy of its form, whose first field has the label `a`. */
+const withChildren = (a: string): Layout => ({ version: 1, blocks: [{ id: 'f', type: 'form', props: { mode: 'saved', form: 2, formEdit: { form: 2, hash: 'h' } }, slots: { children: [field('a', a), field('b', 'B')] } }] })
+
 describe('hookChangeOps', () => {
   it('turns the values the hooks changed into update operations', () => {
     const input = page({ slug: 'Hello World', title: 'T', gone: 'x' })
@@ -104,6 +109,21 @@ describe('hookChangeOps', () => {
     assert.deepEqual(hookChangeOps(input, output, page({ slug: 'Hello World again', title: 'T' })), [])
     assert.deepEqual(hookChangeOps(input, output, page({ slug: 'Hello World', title: 'New' })), [{ type: 'update', id: 'p', props: { slug: 'hello-world' } }])
     assert.deepEqual(hookChangeOps(input, output, { version: 1, blocks: [] }), [])
+  })
+
+  it('removes the blocks the save removed (the outermost only), unless someone changed them since', () => {
+    const input = withChildren('A')
+    const output: Layout = { version: 1, blocks: [{ id: 'f', type: 'form', props: { mode: 'saved', form: 2 } }] }
+    assert.deepEqual(hookChangeOps(input, output, input), [
+      { type: 'remove', id: 'a' },
+      { type: 'remove', id: 'b' },
+      { type: 'update', id: 'f', unsetProps: ['formEdit'] },
+    ])
+    // Someone changed field `a` after the save: it stays.
+    assert.deepEqual(
+      hookChangeOps(input, output, withChildren('A again')).filter((op) => op.type === 'remove'),
+      [{ type: 'remove', id: 'b' }],
+    )
   })
 })
 

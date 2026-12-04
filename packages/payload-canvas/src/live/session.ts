@@ -491,8 +491,18 @@ function statusOf(error: unknown): number {
 export function hookChangeOps(input: Layout, output: Layout, current: Layout): Operation[] {
   const before = indexLayout(input)
   const now = indexLayout(current)
+  const after = indexLayout(output)
   const ops: Operation[] = []
-  for (const [id, entry] of indexLayout(output)) {
+  // Blocks the save removed (the publish clears a saved form's copy, "Edit fields here"): removed
+  // here too, when nobody changed them since. Only the outermost: its children go with it.
+  for (const [id, entry] of before) {
+    if (after.has(id)) continue
+    const parentId = entry.parentId
+    if (parentId !== null && !after.has(parentId) && before.has(parentId)) continue
+    const cur = now.get(id)?.block
+    if (cur && sameJson(cur, entry.block)) ops.push({ type: 'remove', id })
+  }
+  for (const [id, entry] of after) {
     const was = before.get(id)?.block
     const cur = now.get(id)?.block
     if (!was || !cur) continue

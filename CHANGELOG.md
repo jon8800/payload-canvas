@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.30] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.30`.
+
+### Fixed
+
+- **After a publish that saves an edited saved form ("Edit fields here"), open editors drop the copy too.** The publish cleared the copy in the stored page, but the live session took over only the changed props of a save's hooks, not removed blocks. The editor kept showing the copied fields, and its next save would have stored them in the draft again. `hookChangeOps` now also removes the blocks a save removed (the outermost ones), unless someone changed them since the save.
+
 ## [0.6.29] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.29`.
