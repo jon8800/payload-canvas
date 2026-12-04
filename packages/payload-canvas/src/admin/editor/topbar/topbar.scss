@@ -369,12 +369,6 @@
   // ---- Center: the screen size the canvas shows ----------------------------------------------
 
   // As wide as the longest name ("Large phone"), so the device buttons never move when it changes.
-  // Two classes: wins over editor.scss's badge.
-  .builder-bar .builder-bar__screen {
-    min-width: 7em;
-    white-space: nowrap;
-  }
-
   // ---- Right: save state, buttons, publish ---------------------------------------------------
 
   .builder-bar__save-wrap {

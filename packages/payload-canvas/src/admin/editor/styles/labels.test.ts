@@ -6,7 +6,6 @@ import {
   alignAxes,
   alignmentHint,
   alignmentName,
-  breakpointTooltip,
   fractionPercent,
   overrideHint,
   pixelText,
@@ -15,7 +14,6 @@ import {
   variantName,
 } from './labels'
 
-const widths = { base: 0, sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 }
 
 const value = (over: Partial<StyleValue>): StyleValue => ({
   value: '4',
@@ -30,8 +28,6 @@ const value = (over: Partial<StyleValue>): StyleValue => ({
 test('screen sizes read as device names, with the Tailwind prefix last', () => {
   assert.equal(variantName({ breakpoint: 'md', state: 'default' }), 'Tablet')
   assert.equal(variantName({ breakpoint: 'base', state: 'hover' }), 'All screens, on hover')
-  assert.equal(breakpointTooltip('md', widths), 'Tablet: 768 px and up (md:)')
-  assert.match(breakpointTooltip('base', widths), /^All screens/)
 })
 
 test('a label says where its value comes from', () => {

@@ -9,7 +9,7 @@ import { Link, useConfig } from '@payloadcms/ui'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { Icon, type IconName } from '../icons'
+import { Icon } from '../icons'
 import { Presence } from '../live/PresenceUI'
 import { CommentsButton } from '../comments/CommentsPanel'
 import { useRuntime } from '../runtime'
@@ -17,15 +17,16 @@ import { ShortcutList } from '../ShortcutList'
 import { useEditor } from '../store'
 import { TemplateControl } from '../templates/SamplePicker'
 import { useCollectionLabel } from '../templates/useTemplate'
-import { BREAKPOINT_NAMES, breakpointWidths, MOBILE_WIDTH, TABLET_WIDTH, useStyleTokens, withFallback } from '../styles/tokens'
-import { DESKTOP_WIDTH, DEVICE_WIDTHS, deviceForWidth, MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH, type Device } from '../styles/viewport'
+import { breakpointWidths, useStyleTokens, withFallback } from '../styles/tokens'
+import { MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH } from '../styles/viewport'
+import { activeChoice, chooseScreen, choiceTooltip, resizeCanvas, SCREEN_CHOICES } from '../screens'
+import type { Breakpoint } from '../../../core'
 import { useValue } from '../valueStore'
 import { LocaleSwitcher } from '../locale/LocaleSwitcher'
 import { DocumentStatus, DocumentTitle, documentTitle, SectionNote } from './DocumentTitle'
 import { PageSettings, PreviewButton, PublishButton } from './DocumentActions'
 import { ContentModeLabel, PreviewAsClientToggle } from './ContentModeToggle'
 import { ScreenDrawer } from './screens/ScreenDrawer'
-import { FILL_HINT, screenSizeAt } from './screenSize'
 import { tabTitle } from './tabTitle'
 import { useDismiss } from './useDismiss'
 import { editViewPath, listViewPath } from '../../../plugin/links'
@@ -41,14 +42,6 @@ export function backPath(from: string | null, admin: string): string | null {
   if (admin && from !== admin && !from.startsWith(`${admin}/`) && !from.startsWith(`${admin}?`)) return null
   return from
 }
-
-// Named like the Styles panel's screen sizes (BREAKPOINT_NAMES). A 390 px phone shows the styles for all screens.
-const devices: { id: Device; label: string; tooltip?: string; icon: IconName }[] = [
-  { id: 'fluid', label: 'Fill the free space', tooltip: FILL_HINT, icon: 'width' },
-  { id: 'desktop', label: `${BREAKPOINT_NAMES.xl} · ${DESKTOP_WIDTH} px`, icon: 'desktop' },
-  { id: 'tablet', label: `${BREAKPOINT_NAMES.md} · ${TABLET_WIDTH} px`, icon: 'tablet' },
-  { id: 'mobile', label: `Phone · ${MOBILE_WIDTH} px`, icon: 'mobile' },
-]
 
 /** `icon` is the admin's icon graphic (Payload's, or the app's `admin.components.graphics.Icon`). */
 export function TopBar({ icon }: { icon: ReactNode }) {
@@ -159,37 +152,40 @@ function HistoryButtons() {
   )
 }
 
-/** Device sizes, a custom width and the screen size the canvas shows at that width. */
-function CanvasWidth({ widths }: { widths: Parameters<typeof screenSizeAt>[0] }) {
+/**
+ * The screen sizes, as in Webflow: a choice sizes the canvas and picks the screen size the Styles
+ * panel edits (`screens.ts`). A custom width styles the screen size that starts at that width.
+ */
+function CanvasWidth({ widths }: { widths: Record<Breakpoint, number> }) {
   const runtime = useRuntime()
   const { store } = runtime
   const width = useEditor(store, (s) => s.canvasWidth)
+  const variant = useEditor(store, (s) => s.variant)
   const frame = useValue(runtime.frame)
-  const device = deviceForWidth(width)
-  // The frame's width: also when Fluid shows the desktop width on a narrow stage.
+  const active = activeChoice(variant.breakpoint, width)
+  // The frame's width: also when All screens shows the desktop width on a narrow stage.
   const shownWidth = Math.round(width ?? frame.width)
-  const screen = screenSizeAt(widths, shownWidth)
   return (
     <div className="builder-bar__group">
-      <fieldset className="builder-editor__segmented" aria-label="Canvas width">
-        {devices.map(({ id, label, tooltip, icon }) => (
-          <button
-            key={id}
-            type="button"
-            className="builder-editor__segment"
-            aria-pressed={device === id}
-            aria-label={label}
-            data-tooltip={tooltip ?? label}
-            onClick={() => store.setCanvasWidth(DEVICE_WIDTHS[id])}
-          >
-            <Icon name={icon} />
-          </button>
-        ))}
+      <fieldset className="builder-editor__segmented" aria-label="Screen size">
+        {SCREEN_CHOICES.map((choice) => {
+          const tooltip = choiceTooltip(choice, widths, frame.width)
+          return (
+            <button
+              key={choice.id}
+              type="button"
+              className="builder-editor__segment"
+              aria-pressed={active === choice.id}
+              aria-label={tooltip}
+              data-tooltip={tooltip}
+              onClick={() => chooseScreen(store, variant, widths, choice.id)}
+            >
+              <Icon name={choice.icon} />
+            </button>
+          )
+        })}
       </fieldset>
-      <WidthInput key={shownWidth} value={shownWidth} onCommit={(px) => store.setCanvasWidth(px)} onRefuse={runtime.warn} />
-      <output className="builder-editor__bp-badge builder-bar__screen" data-tooltip={screen?.hint} aria-label={screen ? `Screen size: ${screen.name}` : undefined}>
-        {screen?.name ?? ''}
-      </output>
+      <WidthInput key={shownWidth} value={shownWidth} onCommit={(px) => resizeCanvas(store, variant, widths, px)} onRefuse={runtime.warn} />
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { useId, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent,
 import type { Breakpoint, StylePropertyDef, StyleTokens, StyleValue } from '../../../core'
 import { Icon } from '../icons'
 import { useRuntime } from '../runtime'
+import { chooseScreen, choiceForBreakpoint } from '../screens'
 import { Select } from '../ui/Select'
 import { Slider } from '../ui/Slider'
 import { ColorField } from './ColorPicker'
@@ -16,7 +17,7 @@ import { ChevronIcon, ResetIcon } from './icons'
 import { fractionPercent, overrideHint, pixelText, PROP_HINTS, SIZE_HINTS, sourceHint, spacingPixels } from './labels'
 import { displayValue, parseTyped } from './model'
 import { filterSuggestions, Popover, SuggestList, usePopover, type Suggestion } from './popover'
-import { BREAKPOINT_NAMES } from './tokens'
+import { BREAKPOINT_NAMES, breakpointWidths } from './tokens'
 import { useProp } from './useProp'
 
 /** "1.02": a decimal number that is not a listed scale value is arbitrary when it replaces one. */
@@ -40,11 +41,12 @@ export function useUndoKeys(): (e: KeyboardEvent<HTMLElement>) => boolean {
   }
 }
 
-/** Switches the panel to another breakpoint (same state). */
+/** Switches to another screen size (same state), and sizes the canvas for it, as the top bar does. */
 function useEditBreakpoint(): (breakpoint: Breakpoint) => void {
   const { store } = useRuntime()
-  const { variant } = useStyles()
-  return (breakpoint) => store.setVariant({ ...variant, breakpoint })
+  const { variant, tokens } = useStyles()
+  const widths = useMemo(() => breakpointWidths(tokens), [tokens])
+  return (breakpoint) => chooseScreen(store, variant, widths, choiceForBreakpoint(breakpoint))
 }
 
 /**

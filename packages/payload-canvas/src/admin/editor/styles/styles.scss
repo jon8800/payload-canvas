@@ -97,47 +97,6 @@
     container-type: inline-size;
   }
 
-  // Six screen sizes in one row of device icons. The tooltip and the line under them give the name.
-  .builder-styles__breakpoints {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 3px;
-  }
-
-  .builder-styles__chip {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-width: 0;
-    height: var(--bs-h);
-    padding: 0 4px;
-    border: 1px solid var(--bs-border);
-    border-radius: var(--style-radius-s, 4px);
-    background: var(--theme-elevation-0);
-    color: var(--theme-text);
-    font: inherit;
-    font-size: var(--be-text-m);
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--theme-elevation-300);
-    }
-
-    &[aria-pressed='true'] {
-      border-color: var(--bs-accent);
-      background: color-mix(in srgb, var(--bs-accent) 10%, var(--theme-elevation-0));
-      color: var(--bs-accent-text);
-    }
-
-    .builder-styles__dot {
-      position: absolute;
-      top: 3px;
-      right: 3px;
-    }
-  }
-
   .builder-styles__state-row {
     display: flex;
     align-items: center;
@@ -177,41 +136,30 @@
     }
   }
 
-  // The canvas is narrower than the chosen breakpoint: these styles are not visible right now.
-  .builder-styles__width-hint {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+  // Wider screen sizes where the block already has styles; a click shows and edits that size.
+  .builder-styles__other-sizes {
     margin: 0;
-    padding: 6px 6px 6px 10px;
-    border: 1px solid color-mix(in srgb, var(--theme-warning-650, #b07a00) 40%, transparent);
-    border-radius: var(--style-radius-s, 4px);
-    background: color-mix(in srgb, var(--theme-warning-650, #b07a00) 10%, transparent);
-    color: var(--theme-text);
+    color: var(--bs-muted);
     font-size: var(--be-text-s);
-    line-height: 1.4;
   }
 
-  .builder-styles__width-action {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 4px;
-    height: 24px;
-    padding: 0 8px;
-    border: 1px solid var(--bs-border);
-    border-radius: var(--style-radius-s, 4px);
-    background: var(--theme-elevation-0);
-    color: var(--theme-text);
+  .builder-styles__size-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--bs-accent-text);
     font: inherit;
-    font-size: var(--be-text-s);
-    font-weight: var(--be-weight-medium);
+    text-decoration: underline;
+    text-underline-offset: 2px;
     cursor: pointer;
 
     &:hover {
-      border-color: var(--bs-accent);
-      color: var(--bs-accent-text);
+      text-decoration-thickness: 2px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--bs-accent);
+      outline-offset: 2px;
     }
   }
 

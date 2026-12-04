@@ -308,17 +308,6 @@
     }
   }
 
-  .builder-editor__bp-badge {
-    min-width: 28px;
-    padding: 3px 7px;
-    border-radius: var(--be-radius);
-    background: var(--be-accent-soft);
-    color: var(--be-accent-text);
-    font-size: var(--be-text-s);
-    font-weight: var(--be-weight-strong);
-    text-align: center;
-  }
-
   .builder-editor__error,
   .builder-editor__canvas-error {
     display: inline-flex;

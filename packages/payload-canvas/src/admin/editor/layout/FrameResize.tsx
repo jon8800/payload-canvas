@@ -14,6 +14,7 @@ import { BREAKPOINT_NAMES, breakpointAt, breakpointWidths, useStyleTokens, withF
 import { DEVICE_WIDTHS, deviceForWidth, MAX_CANVAS_WIDTH, MIN_CANVAS_WIDTH } from '../styles/viewport'
 import { KEY_STEP, KEY_STEP_LARGE } from './panels'
 import { resizedWidth, type ResizeStart } from './frameWidth'
+import { chooseScreen, resizeCanvas } from '../screens'
 
 type Drag = ResizeStart & {
   pointerId: number
@@ -54,7 +55,9 @@ export function FrameResize({ wrapRef, frameRef, frameWidth, zoom, space }: Fram
   const reset = () => {
     const next = deviceForWidth(width) === null ? origin.current : null
     origin.current = null
-    store.setCanvasWidth(next)
+    // A custom width styles its own screen size; fluid is All screens.
+    if (next === null) chooseScreen(store, store.getState().variant, widths, 'all')
+    else resizeCanvas(store, store.getState().variant, widths, next)
   }
 
   const show = (current: Drag) => {
@@ -114,7 +117,7 @@ export function FrameResize({ wrapRef, frameRef, frameWidth, zoom, space }: Fram
     if (labelRef.current) labelRef.current.hidden = true
     delete e.currentTarget.closest<HTMLElement>('.builder-editor')?.dataset.resizing
     runtime.pointerLock.set(false)
-    if (current.next !== current.width) store.setCanvasWidth(current.next)
+    if (current.next !== current.width) resizeCanvas(store, store.getState().variant, widths, current.next)
   }
 
   const onKeyDown = (side: -1 | 1) => (e: KeyboardEvent<HTMLHRElement>) => {
@@ -133,7 +136,7 @@ export function FrameResize({ wrapRef, frameRef, frameWidth, zoom, space }: Fram
     if (deviceForWidth(width) !== null) origin.current = width
     const step = (e.shiftKey ? KEY_STEP_LARGE : KEY_STEP) * (e.key === away ? 1 : -1)
     const max = Math.min(MAX_CANVAS_WIDTH, Math.floor(space / (zoom || 1)))
-    store.setCanvasWidth(Math.round(Math.min(Math.max(MIN_CANVAS_WIDTH, frameWidth + step), Math.max(MIN_CANVAS_WIDTH, max))))
+    resizeCanvas(store, store.getState().variant, widths, Math.round(Math.min(Math.max(MIN_CANVAS_WIDTH, frameWidth + step), Math.max(MIN_CANVAS_WIDTH, max))))
   }
 
   const handle = (side: -1 | 1) => (

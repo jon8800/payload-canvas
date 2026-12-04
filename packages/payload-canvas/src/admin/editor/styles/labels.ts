@@ -2,8 +2,8 @@
 // for the controls, and pixel sizes for scale steps. Words only: nothing here changes which
 // classes the panel writes. Pure.
 
-import type { Breakpoint, StyleState, StyleValue, Variant } from '../../../core'
-import { BREAKPOINT_NAMES, breakpointRange, toPx } from './tokens'
+import type { StyleState, StyleValue, Variant } from '../../../core'
+import { BREAKPOINT_NAMES, toPx } from './tokens'
 
 export const STATE_LABELS: Record<StyleState, string> = {
   default: 'Default',
@@ -16,12 +16,6 @@ export const STATE_LABELS: Record<StyleState, string> = {
 export function variantName(variant: Variant): string {
   const name = BREAKPOINT_NAMES[variant.breakpoint]
   return variant.state === 'default' ? name : `${name}, ${STATE_LABELS[variant.state].toLowerCase()}`
-}
-
-/** Tooltip of a screen size button. The Tailwind prefix comes last, as a hint for developers. */
-export function breakpointTooltip(bp: Breakpoint, widths: Record<Breakpoint, number>): string {
-  if (bp === 'base') return 'All screens: every size, unless a wider size changes it'
-  return `${BREAKPOINT_NAMES[bp]}: ${breakpointRange(widths, bp)} (${bp}:)`
 }
 
 /** Tooltip of a property label: where its value comes from, with the class for developers. */
