@@ -132,7 +132,8 @@ export type FormBlocksOptions = {
 const FORM_AI = [
   'A form visitors fill in and send; answers are stored as form submissions.',
   'Two modes (`mode`): "build" (default for a new form): the form\'s own fields are its children, in slot "children";',
-  '"saved": shows the form in `form` (an id of the forms collection) as it is, and children are not used.',
+  '"saved": shows the form in `form` (an id of the forms collection) as it is, and children are not used',
+  '(except while an editor edits that form on the page with "Edit fields here": then `formEdit` is set; never set `formEdit` yourself).',
   'In "build" mode put form field blocks (formText, formEmail, formTextarea, formSelect, formRadio, formCheckbox, …), one formSubmit block,',
   'and layout blocks (stack, grid, heading, text, richText, divider, image) in "children"; fields may sit inside a stack or grid of the form.',
   'Every field needs a `name` (letters, digits, "_"), unique in this form, and usually a `label`.',
@@ -232,7 +233,35 @@ function formModeFields(collection: string): Field[] {
       },
     },
     { name: 'formActions', type: 'ui', admin: { custom: { [FORM_ACTIONS_MARKER]: true } } } as unknown as Field,
+    // "Edit fields here" on a saved form: which form the block's fields and settings are a copy of,
+    // and the hash of that form when the copy was made. Only in drafts: the publish clears it.
+    { name: FORM_EDIT_PROP, type: 'json', admin: { hidden: true } },
   ] as Field[]
+}
+
+/** The prop of a "Use a saved form" Form block that holds an edit of the saved form (see `FormEdit`). */
+export const FORM_EDIT_PROP = 'formEdit'
+
+/**
+ * An edit of a saved form on a page ("Edit fields here"): the block holds a copy of the form's
+ * fields (its children) and settings (its props) until the page is published. `form`: the form
+ * the copy was made from. `hash`: `formDataHash` of that form's data then, so the publish can tell
+ * an edit made here from a change made somewhere else since.
+ */
+export type FormEdit = { form: string | number; hash: string }
+
+/** The block's edit of its saved form, or null when it holds none. */
+export function formEditOf(props: Record<string, unknown> | undefined): FormEdit | null {
+  const value = props?.[FORM_EDIT_PROP]
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const { form, hash } = value as Record<string, unknown>
+  if ((typeof form !== 'string' && typeof form !== 'number') || typeof hash !== 'string' || !hash) return null
+  return { form, hash }
+}
+
+/** True for a "Use a saved form" Form block that holds an edit of its form ("Edit fields here"). */
+export function isSavedFormEdit(block: Pick<Block, 'type' | 'props' | 'slots'>): boolean {
+  return block.type === FORM_BLOCK && formBlockMode(block.props, block.slots) === 'saved' && formEditOf(block.props) !== null
 }
 
 /** The settings sections of a form (the form builder's panel and the Form block), with the forms collection's own setting fields. */
@@ -271,7 +300,8 @@ function asBlockSetting(field: Field): Field {
  */
 export function formSettingsFields(fields: readonly Field[]): Field[] {
   const byName = new Map(fields.flatMap((f) => ('name' in f && typeof f.name === 'string' ? [[f.name, f] as const] : [])))
-  const shown = { builderCondition: { field: 'mode', notEquals: 'saved' }, [PANEL_SECTION_MARKER]: true }
+  // Built here, or a saved form edited here ("Edit fields here"): a read-only saved form shows none.
+  const shown = { builderCondition: { any: [{ field: 'mode', notEquals: 'saved' }, { field: FORM_EDIT_PROP, truthy: true }] }, [PANEL_SECTION_MARKER]: true }
   const sections: Field[] = FORM_SETTINGS_SECTIONS.flatMap((section, index) => {
     const list = section.fields.flatMap((name) => (byName.has(name) ? [asBlockSetting(byName.get(name)!)] : []))
     if (list.length === 0) return []

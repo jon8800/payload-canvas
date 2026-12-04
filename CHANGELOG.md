@@ -4,6 +4,26 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.29] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.29`.
+
+### Added
+
+- **Edit a saved form on the page that shows it.** A Form block in "Use a saved form" mode is marked **Shared form**, with the form's name and how many documents show it. **Edit fields here** puts a copy of the form's fields (hidden fields too) and settings in the block: select, edit, add, remove and reorder the fields on the canvas and in Layers, and edit the settings in the right panel. The page's **Publish** writes the copy to the form and clears it, so the published page stores only `mode: 'saved'` and `form: <id>`, and the form stays the one source for every page and anything else that reads it. Until the publish the copy lives only in the page's draft, so a draft never changes the live form. **Discard changes** drops the copy. A publish that would overwrite a change made to the form somewhere else since the copy was made stops with a message. Only users who may update the forms collection get **Edit fields here**, and the publish writes the form with the publishing user's access. A selected field's name tag says **Shared form**. See the README, "Edit a saved form on the page".
+- The Form block's hidden `formEdit` prop (`FORM_EDIT_PROP`, `formEditOf`, `isSavedFormEdit`, the `FormEdit` type) and the helpers `savedFormEditContent`, `planSavedFormEdit`, `savedFormEdits`, `withoutSavedFormEdit(s)`, all in `payload-canvas/forms`.
+- The claim endpoint (`POST {api}/builder/live/:collection/:id/form-claim`) takes `intent: 'info'` (the form's title, usage and whether the user may edit it) and `intent: 'edit'` (the copy).
+- `builderCondition` takes `{ any: [...] }`: the field shows when one of the conditions holds. New core export: `conditionFields`.
+
+### Changed
+
+- `formBlockView` shows the edited settings of a saved form edited on the page over the stored ones.
+- The Form block's settings sections show for a saved form that holds a copy (they stay hidden for a read-only saved form).
+
+### Notes
+
+- A report said that field blocks in the form builder could not be selected on the canvas, only in Layers. On 0.6.26 and later a click selects every field type, in the form builder and in a Form block on a page (checked in a browser). The reload loop that 0.6.25 fixed matches the report: while nothing was selected, the right panel showed the form's settings with their rich text fields, and the editor reloaded about twice a second, so a click on the canvas was lost. A click in Layers selected a field, the panel showed the field instead, and the loop stopped.
+
 ## [0.6.28] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.28`.

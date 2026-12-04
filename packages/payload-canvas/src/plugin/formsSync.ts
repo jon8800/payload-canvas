@@ -33,6 +33,7 @@ import {
   withFormIds,
   type FormSource,
 } from '../forms/pageSync'
+import { planSavedFormEdit, savedFormEditContent, savedFormEdits, withoutSavedFormEdits, type SavedFormEditContent } from '../forms/savedEdit'
 import { HOOK_CHANGES_CONTEXT, KEEP_LAYOUT_CONTEXT, docEntry, setDocEntry, storedLayout, type FormSync } from './hook'
 import type { Block, Layout } from '../core/types'
 import { findReferrers, referencesConfigOf } from './references'
@@ -134,7 +135,10 @@ function formWrites(block: Block, options: { settings: readonly string[]; fallba
  */
 export function pageFormSync(options: FormSyncOptions): FormSync {
   const usage = options.usage ?? formUsage(options.forms)
-  return async (layout, { req, id, data, originalDoc, create }) => {
+  return async (input, { req, id, data, originalDoc, create }) => {
+    // Saved forms edited on this page ("Edit fields here") first: they go to their forms, and the
+    // page keeps only the reference.
+    const layout = await writeSavedFormEdits(input, req, options)
     const blocks = pageFormBlocks(layout)
     if (blocks.length === 0) return layout
     const document = String(id)
@@ -179,6 +183,59 @@ export function pageFormSync(options: FormSyncOptions): FormSync {
     }
     return withFormIds(layout, ids)
   }
+}
+
+/** The message of a publish that would overwrite a change made to a saved form somewhere else. */
+export const savedFormConflictMessage = (title: string) =>
+  `The form "${title}" changed somewhere else after you started to edit it on this page. ` +
+  'Select its Form block and click Discard changes, then edit it again. Nothing was published.'
+
+/**
+ * The publish step for saved forms edited on the page ("Edit fields here"). Each edited Form block
+ * writes its copy to its form when the page changed it and the form did not change elsewhere since
+ * the copy was made (`planSavedFormEdit`). The write runs with the publishing user's access, so
+ * only a user who may update the forms collection changes a shared form. Then every edit is
+ * cleared: the page stores only `mode` and `form`. A conflict or a refused write stops the publish.
+ */
+async function writeSavedFormEdits(layout: Layout, req: PayloadRequest, options: FormSyncOptions): Promise<Layout> {
+  const edits = savedFormEdits(layout)
+  if (edits.length === 0) return layout
+  const fields = collectionOf(req, options.forms)?.config.fields ?? []
+  const localization = localeSettingsOf((req.payload.config as { localization?: unknown }).localization)
+  const locale = localization ? { locale: localization.defaultLocale } : {}
+  for (const block of edits) {
+    const formId = formIdOf(block.props?.form)
+    // Read as the copy was made: with the user's access, so a field the user may not read (and so
+    // never had in the copy) is neither compared nor cleared.
+    const access = req.user ? { overrideAccess: false, user: req.user } : { overrideAccess: true }
+    const stored = formId === null ? null : await api(req).findByID({ collection: options.forms, id: formId, depth: 0, ...access, req, ...locale }).catch(() => null)
+    const current = stored ? savedFormEditContent(stored, fields, options.settings) : null
+    const plan = planSavedFormEdit(block, current, options.settings)
+    const title = typeof current?.props.title === 'string' ? current.props.title : String(formId)
+    if (plan.action === 'conflict') {
+      throw new ValidationError({ collection: options.collection, errors: [{ path: options.layoutField, message: savedFormConflictMessage(title) }], req }, req.t)
+    }
+    if (plan.action !== 'write' || !stored) continue
+    try {
+      await api(req).update({
+        collection: options.forms,
+        id: formId,
+        depth: 0,
+        // The publishing user's access: who may not update forms may not change a shared one. A
+        // publish without a user (the system) writes as the system.
+        overrideAccess: !req.user,
+        ...(req.user ? { user: req.user } : {}),
+        req,
+        ...locale,
+        context: { [FORM_SYNC_CONTEXT]: true },
+        data: { ...clearedSettings(stored, plan.data, options.settings), ...plan.data },
+      })
+    } catch (error) {
+      const message = `Form "${title}" could not be saved: ${writeProblems(error)}`
+      throw new ValidationError({ collection: options.collection, errors: [{ path: options.layoutField, message }], req }, req.t)
+    }
+  }
+  return withoutSavedFormEdits(layout, new Set(edits.map((block) => block.id)))
 }
 
 /**
@@ -276,6 +333,7 @@ export function formClaimEndpoint(args: { forms: string; settings: readonly stri
       if (!block || form === null) return json({ ok: false, error: 'Send the Form block id as `block` and the form id as `form`.' }, 400)
       const layout = await currentLayout(req, args.runtime, target)
       if (findBlock(layout ?? { version: 1, blocks: [] }, block)?.type !== FORM_BLOCK) return json({ ok: false, error: 'This Form block is not on the page. Reload the editor and try again.' }, 400)
+      if (body.intent === 'info' || body.intent === 'edit') return savedFormAnswer(req, { ...args, formId: form, intent: body.intent })
       const result = await claimForm(req, { forms: args.forms, formId: form, source: { collection: target.collection, document: String(target.id), block }, usage: formUsage(args.forms) })
       if (!result.ok) return json({ ok: false, error: result.error }, result.status)
       const fields = collectionOf(req, args.forms)?.config.fields ?? []
@@ -284,6 +342,50 @@ export function formClaimEndpoint(args: { forms: string; settings: readonly stri
       return json({ ok: true, kept: result.kept, props, children })
     },
   }
+}
+
+/** The answer of the claim endpoint's `info` and `edit` intents (a saved form edited on the page). */
+export type SavedFormAnswer =
+  | {
+      ok: true
+      /** The form's title. */
+      title: string
+      /** How many documents show the form (the references index), or null when that is unknown. */
+      usage: number | null
+      /** The user may update the form, so the page may edit it ("Edit fields here"). */
+      canEdit: boolean
+      /** `edit` only: the Form block's new content. */
+      content?: SavedFormEditContent
+    }
+  | { ok: false; error: string }
+
+const savedJson = (body: SavedFormAnswer, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
+
+/**
+ * `info`: the saved form's title, where it is used, and whether the user may edit it. `edit`: the
+ * same and the copy "Edit fields here" puts in the Form block (`savedFormEditContent`), refused
+ * when the user may not update the form. The form is read with the user's access, so a user who
+ * may not read its emails gets none.
+ */
+async function savedFormAnswer(
+  req: PayloadRequest,
+  args: { forms: string; settings: readonly string[]; runtime: LiveRuntime; formId: string | number; intent: 'info' | 'edit' },
+): Promise<Response> {
+  let doc: Record<string, unknown>
+  try {
+    doc = await api(req).findByID({ collection: args.forms, id: args.formId, depth: 0, overrideAccess: false, user: req.user, req })
+  } catch {
+    return savedJson({ ok: false, error: 'This form no longer exists, or you may not read it.' }, 404)
+  }
+  const title = typeof doc.title === 'string' && doc.title ? doc.title : `Form ${String(args.formId)}`
+  const users = await formUsage(args.forms)(req, args.formId).catch(() => null)
+  const canEdit = await args.runtime.canUpdate(req, args.forms, args.formId)
+  const answer = { ok: true as const, title, usage: users ? users.length : null, canEdit }
+  if (args.intent === 'info') return savedJson(answer)
+  if (!canEdit) return savedJson({ ok: false, error: `You may not change the form "${title}". Ask someone who may edit forms.` }, 403)
+  const content = savedFormEditContent(doc, collectionOf(req, args.forms)?.config.fields ?? [], args.settings)
+  if (!content) return savedJson({ ok: false, error: 'This form has no id.' }, 400)
+  return savedJson({ ...answer, content })
 }
 
 /** The documents whose layouts use a form (published or latest draft): the references index ("Used in"). Null without it. */

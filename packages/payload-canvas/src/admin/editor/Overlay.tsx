@@ -19,6 +19,7 @@ import { PeerCursors, PeerSelections } from './live/PresenceUI'
 import { RegionOverlay } from './regions/RegionOverlay'
 import { FramePartOverlay } from './parts/FramePartOverlay'
 import { SectionVariantSwitch } from './sections/variants'
+import { inSharedForm } from './sharedForm'
 import { shortName } from './live/presence'
 import { useContentMode } from './contentMode'
 import { blockRect } from './measured'
@@ -226,6 +227,11 @@ export function Overlay() {
                   </span>
                 )}
                 {selected.hidden && <Icon name="eyeOff" size={12} />}
+                {inSharedForm(layout, selected.id) && (
+                  <span className="builder-editor__tag-shared" data-tooltip="Part of a shared form. Publishing saves it to the form, on every page that shows it.">
+                    Shared form
+                  </span>
+                )}
               </span>
             )}
           </div>

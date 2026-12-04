@@ -1903,7 +1903,7 @@ Build a form right on a page, like in Webflow: the fields are blocks inside a **
 
 | On the Form block | |
 |---|---|
-| **Form fields** | **Build here**: the blocks inside are the form. **Use a saved form**: shows a form of the Forms collection, read only, with **Edit form** (the form builder) and **Move into this page** (its fields become blocks here). Layouts from before keep showing their saved form. |
+| **Form fields** | **Build here**: the blocks inside are the form. **Use a saved form**: shows a form of the Forms collection, marked **Shared form** with its name and where it is used, with **Edit fields here** (edit the shared form on this page, see [Edit a saved form on the page](#edit-a-saved-form-on-the-page)), **Edit form** (the form builder) and **Move into this page** (its fields become this page's own). Layouts from before keep showing their saved form. |
 | **General, After submit, Mail, Spam protection** | The same settings as in the form builder, folding. |
 | **Styles** | The Form block is the `<form>` element. Its parts **Labels**, **Inputs**, **Help texts**, **Error messages** and **Submit button** style every field inside. |
 
@@ -1921,6 +1921,23 @@ Build a form right on a page, like in Webflow: the fields are blocks inside a **
 - **AI:** MCP tools and the assistant use the same blocks. `listBlocks` explains the Form block, its modes and that fields go inside it.
 
 The `source` group is a new set of columns on the forms table: production needs a migration (`pnpm payload migrate:create`).
+
+### Edit a saved form on the page
+
+A form of the Forms collection can show on many pages, and a site may use it elsewhere too (for example in a chat). **Edit fields here** edits that one form from a page that shows it, so the form stays the one source for every place (0.6.29).
+
+1. Select the Form block (a click on the form selects it). The inspector shows **Shared form**, the form's name and how many documents show it ("Used in 3 places", from the references index).
+2. Click **Edit fields here**. The form's fields, its hidden fields too, become field blocks inside the Form block, followed by a Submit button. Its settings show in the right panel (General, After submit, Mail, and the collection's other groups). Select, edit, add, remove and reorder fields as on a form built on the page; undo works. The name tag of a selected field says **Shared form**, and its settings say that it belongs to a shared form.
+3. **Publish** the page. The publish writes the fields and the settings to the form, then clears the copy: the published page stores only `mode: 'saved'` and `form: <id>`. Every page that shows the form, and anything else that reads it, shows the change. **Discard changes** shows the form as it is stored again.
+
+When the changes save, and why:
+
+- **With the page's publish** (or its save, in a collection without drafts). The form-builder plugin's forms have no drafts, so a write to the form is live at once, on every page. Until the publish, the copy lives only in the page's draft: other pages, the live page and the page's draft preview show the form as stored. A draft never changes the live form, and **Revert to published** drops the copy. This is the same rule as for forms built on a page.
+- **A change made elsewhere is not overwritten.** The copy remembers a hash of the form when it was made (the hidden `formEdit` prop: the form's id and the hash). When the page changed the form and the form changed somewhere else since (the form builder, another page), the publish stops with a message: discard the changes and edit again. When the page changed nothing, the publish writes nothing and only clears the copy.
+- **Only users who may update the forms collection edit it here.** The endpoint that makes the copy checks update access to the form (and the page). The publish writes the form with the publishing user's access, so a user who may not update forms cannot change one, also through REST or MCP. Other users see the form read only, as before. The form is read with the user's access: a field the user may not read is never in the copy, and the publish neither compares nor clears it.
+- **Emails stay on the server.** The copy holds the form's emails in the page's draft, for the editor's Mail section. `loadLayoutData` keeps only the public part of every Form block (`withPublicForms`), and the publish clears the copy, so a page never sends a form's emails to the browser.
+
+Limits: one Form block per page can edit a form at a time (the field blocks keep the form's row ids). Changing the **Saved form** while the block holds a copy drops the copy at the next publish. With Payload's localization the publish writes the default locale.
 
 ### Forms without JavaScript
 

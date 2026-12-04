@@ -186,6 +186,39 @@
     }
   }
 
+  // Which shared form a saved Form block shows: a tag, its name, and where it is used.
+  .builder-shared-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: calc(var(--base) * 0.4);
+    row-gap: 2px;
+    width: 100%;
+    padding: calc(var(--base) * 0.4) calc(var(--base) * 0.5);
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: var(--style-radius-m);
+    font-size: var(--be-text-m);
+  }
+
+  .builder-shared-form__label {
+    padding: 1px 6px;
+    border-radius: var(--style-radius-s);
+    background: var(--theme-elevation-100);
+    color: var(--theme-elevation-800);
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+  .builder-shared-form__title {
+    color: var(--theme-elevation-1000);
+    font-weight: 600;
+  }
+
+  .builder-shared-form__usage {
+    flex-basis: 100%;
+    color: var(--theme-elevation-600);
+  }
+
   .builder-form-actions--source {
     margin-bottom: calc(var(--base) * 0.75);
   }

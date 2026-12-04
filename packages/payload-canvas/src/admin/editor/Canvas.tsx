@@ -35,6 +35,7 @@ import { EDGE_BAND, INSERT_BUTTON, insertSpotAt, sameSpot } from './insert/spots
 import { Overlay } from './Overlay'
 import { CommentLayer } from './comments/CommentLayer'
 import { useRuntime, type Runtime } from './runtime'
+import { editedFormIds } from './sharedForm'
 import { bindShortcuts } from './shortcuts'
 import { useEditor } from './store'
 import { postContext, templateContext } from './templates/state'
@@ -376,8 +377,17 @@ export function Canvas() {
   useEffect(() => {
     let last = runtime.store.getState()
     let reveal: number[] = []
+    const formsCollection = runtime.config.forms?.collection ?? null
+    let edited = formsCollection ? editedFormIds(last.layout) : new Set<string>()
     const unsubscribe = runtime.store.subscribe(() => {
       const next = runtime.store.getState()
+      // A saved form's edit ended (the publish wrote it, or Discard changes): the canvas loads the
+      // form again, so it shows the form as stored now.
+      if (formsCollection && next.layout !== last.layout) {
+        const now = editedFormIds(next.layout)
+        for (const id of edited) if (!now.has(id)) runtime.postToCanvas({ type: 'docChanged', collection: formsCollection, id })
+        edited = now
+      }
       // Another language: the canvas loads related documents and server blocks in it again.
       if (next.locale !== last.locale) runtime.postToCanvas({ type: 'locale', locale: next.locale })
       if (next.view !== last.view) {

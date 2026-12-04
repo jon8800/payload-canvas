@@ -64,7 +64,7 @@ export {
 export { checkSectionOrigin } from './sectionOrigin'
 export { FORMATS, formatProblem, isPlayableVideoUrl, parseVideoUrl, videoUrlProblem, type FormatCheck, type VideoEmbed, type VideoOptions } from './formats'
 export { describeLayoutErrors, summarizeProblems, type LayoutIssue } from './issues'
-export { conditionFromFunction, conditionMet, readCondition, type BuilderCondition } from './conditions'
+export { conditionFields, conditionFromFunction, conditionMet, readCondition, type BuilderCondition } from './conditions'
 export {
   convertPayloadBlocksLayout,
   definitionForBlockType,

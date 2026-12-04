@@ -2,8 +2,10 @@
 
 // Forms on pages, in the inspector:
 // - `FormBlockActions` (`admin.custom.builderFormActions` on the Form block): for a saved form,
-//   "Edit form" (the form builder) and "Move into this page" (its fields become blocks inside this
-//   Form block); for a form built here, where its answers go.
+//   which shared form it is and where it is used, "Edit fields here" (a copy of its fields and
+//   settings to edit on the page, written to the form when the page is published), "Edit form"
+//   (the form builder) and "Move into this page" (its fields become this page's own); for a form
+//   built here, where its answers go.
 // - `FieldNameNote` (`admin.custom.builderFieldName` on a form field's `name`): renaming a field of
 //   a form that has submissions warns that the old submissions keep the old name.
 
@@ -12,7 +14,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { findBlock } from '../../../core/tree'
 import type { Block, Operation } from '../../../core/types'
-import { FORM_SLOT, formBlockMode, formIdOf } from '../../../forms/pageForms'
+import { FORM_EDIT_PROP, FORM_SLOT, FORM_SUBMIT_BLOCK, formBlockMode, formEditOf, formIdOf, isSavedFormEdit } from '../../../forms/pageForms'
+import type { SavedFormEditContent } from '../../../forms/savedEdit'
 import { formSourceOf, movedFormLook } from '../../../forms/pageSync'
 import { getBlockDefinition } from '../../../core/blocks'
 import { builderViewPath } from '../../../plugin/links'
@@ -28,6 +31,86 @@ export { FIELD_NAME_MARKER } from '../../../forms/blocks'
 const FORM_CLAIM_PATH = 'form-claim'
 
 type ClaimResponse = { ok: true; kept: boolean; props: Record<string, unknown>; children: Block[] } | { ok: false; error: string }
+
+/** A saved form as the editor shows it (the claim endpoint's `info` and `edit` intents, plugin/formsSync.ts). */
+type SavedInfo = { title: string; usage: number | null; canEdit: boolean }
+type SavedResponse = ({ ok: true; content?: SavedFormEditContent } & SavedInfo) | { ok: false; error: string }
+
+/** Posts to the claim endpoint of the open document. Null when the request fails. */
+async function claimEndpoint<T>(runtime: Runtime, body: Record<string, unknown>): Promise<T | null> {
+  const { collection, id } = runtime.doc.meta.get()
+  try {
+    const response = await fetch(`${runtime.config.liveEndpoint}/${collection}/${encodeURIComponent(id)}/${FORM_CLAIM_PATH}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    return (await response.json()) as T
+  } catch {
+    return null
+  }
+}
+
+/** The saved form's title, where it is used, and whether the user may edit it. Null while it loads. */
+function useSavedFormInfo(runtime: Runtime, blockId: string, formId: string | number | null): SavedInfo | null {
+  const [info, setInfo] = useState<{ id: string | number; value: SavedInfo } | null>(null)
+  useEffect(() => {
+    if (formId === null || !blockId) return
+    let cancelled = false
+    void claimEndpoint<SavedResponse>(runtime, { block: blockId, form: formId, intent: 'info' }).then((body) => {
+      if (!cancelled && body?.ok) setInfo({ id: formId, value: { title: body.title, usage: body.usage, canEdit: body.canEdit } })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [runtime, blockId, formId])
+  return info && formId !== null && info.id === formId ? info.value : null
+}
+
+/** "Used in 3 places", or null when unknown. */
+const usageText = (usage: number | null) => (usage === null ? null : usage <= 1 ? 'Used in 1 place' : `Used in ${usage} places`)
+
+/**
+ * "Edit fields here": the saved form's fields and settings become this Form block's children and
+ * props, with the edit (which form, and its hash). The block stays a saved form. One undo step.
+ */
+async function editHere(runtime: Runtime, blockId: string, formId: string | number): Promise<void> {
+  const body = await claimEndpoint<SavedResponse>(runtime, { block: blockId, form: formId, intent: 'edit' })
+  if (!body) {
+    runtime.warn('The form could not be loaded. Check your connection and try again.')
+    return
+  }
+  if (!body.ok || !body.content) {
+    runtime.warn(body.ok ? 'The form could not be loaded.' : body.error)
+    return
+  }
+  const form = findBlock(runtime.store.getState().layout, blockId)
+  if (!form || formIdOf(form.props?.form) === null) return
+  const { props, children, edit } = body.content
+  const ops: Operation[] = [
+    ...(form.slots?.[FORM_SLOT] ?? []).map((child): Operation => ({ type: 'remove', id: child.id })),
+    { type: 'update', id: blockId, props: { ...props, [FORM_EDIT_PROP]: edit } },
+    ...children.map(withNewSubmitId).map((block, i): Operation => ({ type: 'insert', block, to: { parentId: blockId, slot: FORM_SLOT, index: i } })),
+  ]
+  if (!runtime.store.apply(ops, { select: children[0]?.id ?? blockId })) return
+  runtime.notify(`You can edit “${body.title}” here. Publish the page to save it to the form.`)
+}
+
+/** The Submit button gets a new id: two blocks may edit the same form. Field ids stay (they are the form's row ids). */
+const withNewSubmitId = (block: Block): Block => (block.type === FORM_SUBMIT_BLOCK ? withNewIds(block) : block)
+
+/** "Discard changes": the Form block shows the saved form as it is stored again. One undo step. */
+function discardEdit(runtime: Runtime, blockId: string): void {
+  const form = findBlock(runtime.store.getState().layout, blockId)
+  if (!form) return
+  const settings = Object.keys(form.props ?? {}).filter((key) => key !== 'mode' && key !== 'form')
+  const ops: Operation[] = [
+    ...(form.slots?.[FORM_SLOT] ?? []).map((child): Operation => ({ type: 'remove', id: child.id })),
+    ...(settings.length > 0 ? [{ type: 'update', id: blockId, props: {}, unsetProps: settings } as Operation] : []),
+  ]
+  if (ops.length > 0) runtime.store.apply(ops, { select: blockId })
+}
 
 /** The number of submissions of a form, or null while it loads or when it cannot be read. */
 function useSubmissionCount(runtime: Runtime, formId: string | number | null): number | null {
@@ -50,17 +133,8 @@ function useSubmissionCount(runtime: Runtime, formId: string | number | null): n
 
 /** "Move into this page": the saved form's fields and settings become this Form block's own. One undo step. */
 async function moveIntoPage(runtime: Runtime, blockId: string, formId: string | number): Promise<void> {
-  const { collection, id } = runtime.doc.meta.get()
-  let body: ClaimResponse
-  try {
-    const response = await fetch(`${runtime.config.liveEndpoint}/${collection}/${encodeURIComponent(id)}/${FORM_CLAIM_PATH}`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ block: blockId, form: formId }),
-    })
-    body = (await response.json()) as ClaimResponse
-  } catch {
+  const body = await claimEndpoint<ClaimResponse>(runtime, { block: blockId, form: formId })
+  if (!body) {
     runtime.warn('The form could not be moved. Check your connection and try again.')
     return
   }
@@ -103,6 +177,8 @@ export function FormBlockActions({ path }: { path: string }) {
   const mode = formBlockMode(block?.props, block?.slots)
   const formId = formIdOf(block?.props?.form)
   const count = useSubmissionCount(runtime, formId)
+  const info = useSavedFormInfo(runtime, mode === 'saved' ? blockId : '', formId)
+  const editing = mode === 'saved' && formEditOf(block?.props) !== null
   const [busy, setBusy] = useState(false)
   const forms = runtime.config.forms
   if (!block || !forms) return null
@@ -129,27 +205,68 @@ export function FormBlockActions({ path }: { path: string }) {
     )
   }
   if (formId === null) return null
+  const usage = info ? usageText(info.usage) : null
   return (
     <div className="builder-form-actions">
+      <SharedFormMark title={info?.title ?? null} usage={usage} />
+      {editing ? (
+        <Note>Publishing this page saves your changes to this form, on every page that shows it. Until then, they show the form as it is now.</Note>
+      ) : info && !info.canEdit ? (
+        <Note>You may not change this form. Its fields show here as they are.</Note>
+      ) : (
+        <Note>Its fields belong to the form, not to this page. Edit them here or in the form builder.</Note>
+      )}
       {answers ? <Note>{answers}</Note> : null}
       <div className="builder-form-actions__row">
+        {editing ? (
+          <Button buttonStyle="secondary" size="small" margin={false} tooltip="Show the form as it is saved, without your changes" onClick={() => discardEdit(runtime, blockId)}>
+            Discard changes
+          </Button>
+        ) : info?.canEdit ? (
+          <Button
+            buttonStyle="primary"
+            size="small"
+            margin={false}
+            disabled={busy}
+            tooltip="Edit its fields and settings on this page. Publishing saves them to the form."
+            onClick={() => {
+              setBusy(true)
+              void editHere(runtime, blockId, formId).finally(() => setBusy(false))
+            }}
+          >
+            Edit fields here
+          </Button>
+        ) : null}
         <Button el="link" url={builderViewPath(config.routes.admin, forms.collection, formId)} newTab buttonStyle="secondary" size="small" margin={false}>
           Edit form
         </Button>
-        <Button
-          buttonStyle="secondary"
-          size="small"
-          margin={false}
-          disabled={busy}
-          tooltip="Its fields become blocks in this form, so you edit them here"
-          onClick={() => {
-            setBusy(true)
-            void moveIntoPage(runtime, blockId, formId).finally(() => setBusy(false))
-          }}
-        >
-          Move into this page
-        </Button>
+        {editing ? null : (
+          <Button
+            buttonStyle="secondary"
+            size="small"
+            margin={false}
+            disabled={busy}
+            tooltip="Its fields become blocks in this form, so you edit them here"
+            onClick={() => {
+              setBusy(true)
+              void moveIntoPage(runtime, blockId, formId).finally(() => setBusy(false))
+            }}
+          >
+            Move into this page
+          </Button>
+        )}
       </div>
+    </div>
+  )
+}
+
+/** Which shared form a saved Form block shows: its name, and where it is used. */
+function SharedFormMark({ title, usage }: { title: string | null; usage: string | null }) {
+  return (
+    <div className="builder-shared-form">
+      <span className="builder-shared-form__label">Shared form</span>
+      <span className="builder-shared-form__title">{title ?? 'Loading…'}</span>
+      {usage ? <span className="builder-shared-form__usage">{usage}</span> : null}
     </div>
   )
 }
@@ -173,6 +290,9 @@ export function FieldNameNote({ path, value, children }: { path: string; value: 
   return (
     <>
       {children}
+      {form && isSavedFormEdit(form) ? (
+        <p className="builder-field-note">This field belongs to a shared form. Publishing this page saves it to the form, on every page that shows it.</p>
+      ) : null}
       {renamed && count ? (
         <p className="builder-field-note builder-field-note--warning">
           This form has {count} {count === 1 ? 'submission' : 'submissions'}. They keep the old name “{String(first)}”; new ones use the new name.

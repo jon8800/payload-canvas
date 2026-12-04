@@ -625,6 +625,16 @@
     background: rgb(255 255 255 / 0.22);
   }
 
+  // A selected block of a saved form edited on the page ("Edit fields here"): the name tag says so.
+  .builder-editor__tag-shared {
+    margin-left: 4px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.22);
+    font-size: 11px;
+    line-height: 15px;
+  }
+
   // ---------------------------------------------------------------------------
   // Visibility conditions (Visibility.tsx); the rows use the where builder's styles
   // ---------------------------------------------------------------------------

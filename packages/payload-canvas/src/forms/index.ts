@@ -120,6 +120,10 @@ export {
 export {
   FORM_ACTIONS_MARKER,
   FORM_BLOCK,
+  FORM_EDIT_PROP,
+  formEditOf,
+  isSavedFormEdit,
+  type FormEdit,
   FORM_FIELD_PARTS,
   FORM_LAYOUT_TYPES,
   FORM_PARTS,
@@ -166,6 +170,15 @@ export {
   type FormDataOptions,
   type FormSource,
 } from './pageSync'
+export {
+  planSavedFormEdit,
+  savedFormEditContent,
+  savedFormEdits,
+  withoutSavedFormEdit,
+  withoutSavedFormEdits,
+  type SavedFormEditContent,
+  type SavedFormEditPlan,
+} from './savedEdit'
 export {
   formRedirectReference,
   formRedirectUrl,

@@ -7,6 +7,8 @@ import { formFieldType } from '../forms/blocks'
 import { FORM_BLOCK, FORM_SLOT, FORM_SUBMIT_BLOCK } from '../forms/pageForms'
 import type { Block, Layout } from '../core/types'
 import { withoutVirtualFields } from '../forms/pageSync'
+import { FORM_EDIT_PROP } from '../forms/pageForms'
+import { savedFormEditContent } from '../forms/savedEdit'
 import { claimForm, FORM_GONE_MESSAGE, formLiveCheck, formSourceLive, hasLocalizedField, pageFormSync, type FormUsage } from './formsSync'
 
 type Doc = Record<string, unknown> & { id: number }
@@ -238,5 +240,69 @@ describe('withoutVirtualFields', () => {
       { name: 'spamProtection', type: 'group', fields: [{ name: 'honeypot', type: 'checkbox' }, { name: 'turnstileSiteKey', type: 'text', virtual: true }] },
     ] as never
     assert.deepEqual(withoutVirtualFields({ title: 'A', spamProtection: { honeypot: true, turnstileSiteKey: 'x' } }, fields), { title: 'A', spamProtection: { honeypot: true } })
+  })
+})
+
+/** A form of the Forms collection that a page shows ("Use a saved form"). */
+const stored = (): Doc => ({
+  id: 2,
+  title: 'Website enquiry',
+  submitButtonLabel: 'Send it',
+  emails: [{ emailTo: 'team@example.com', subject: 'New enquiry' }],
+  fields: [{ id: 'r1', blockType: 'text', name: 'name', label: 'Your name' }],
+})
+
+/** The Form block after "Edit fields here", with the first field's label changed to `label` (none: unchanged). */
+function editedBlock(label?: string): Block {
+  const content = savedFormEditContent(stored(), [], settings)!
+  const children = content.children.map((child) => (label && child.id === 'r1' ? { ...child, props: { ...child.props, label } } : child))
+  return { id: 'f', type: FORM_BLOCK, props: { mode: 'saved', form: 2, ...content.props, [FORM_EDIT_PROP]: content.edit }, slots: { [FORM_SLOT]: children } }
+}
+
+describe('pageFormSync: a saved form edited on the page ("Edit fields here")', () => {
+  const user = { id: 7, collection: 'users' }
+
+  it('writes the change to the form with the user\'s access, and the page keeps only the reference', async () => {
+    const { req, docs, calls, args } = fakeRequest([stored()])
+    Object.assign(req, { user })
+    const out = await sync({ version: 1, blocks: [editedBlock('Full name')] }, { req, id: 12, data: {}, originalDoc: undefined })
+    assert.deepEqual(calls, ['update 2'])
+    const update = args.find((a) => a.id === 2 && 'data' in a)!
+    assert.equal(update.overrideAccess, false)
+    assert.equal(update.user, user)
+    assert.deepEqual((docs.get(2)!.fields as Array<{ label: string }>).map((f) => f.label), ['Full name'])
+    // The source of the form is not touched: it stays a form of the Forms collection.
+    assert.equal(docs.get(2)!.source, undefined)
+    assert.deepEqual(out.blocks, [{ id: 'f', type: FORM_BLOCK, props: { mode: 'saved', form: 2 } }])
+    assert.equal(JSON.stringify(out).includes('team@example.com'), false)
+  })
+
+  it('writes nothing when nothing changed, and still clears the copy', async () => {
+    const { req, calls } = fakeRequest([stored()])
+    const out = await sync({ version: 1, blocks: [editedBlock()] }, { req, id: 12, data: {}, originalDoc: undefined })
+    assert.deepEqual(calls, [])
+    assert.deepEqual(out.blocks[0], { id: 'f', type: FORM_BLOCK, props: { mode: 'saved', form: 2 } })
+  })
+
+  it('refuses the publish when the form changed elsewhere since the copy was made', async () => {
+    const { req, calls } = fakeRequest([{ ...stored(), title: 'Renamed in the form builder' }])
+    await assert.rejects(
+      sync({ version: 1, blocks: [editedBlock('Full name')] }, { req, id: 12, data: {}, originalDoc: undefined }),
+      (error: Error & { data?: { errors?: Array<{ message: string }> } }) => /changed somewhere else/.test(JSON.stringify(error.data ?? error.message)),
+    )
+    assert.deepEqual(calls, [])
+  })
+
+  it('stops the publish when the user may not change the form', async () => {
+    const { req } = fakeRequest([stored()])
+    Object.assign(req, { user })
+    const payload = req.payload as unknown as { update: (input: Record<string, unknown>) => Promise<unknown> }
+    payload.update = async () => {
+      throw new Error('You are not allowed to perform this action.')
+    }
+    await assert.rejects(
+      sync({ version: 1, blocks: [editedBlock('Full name')] }, { req, id: 12, data: {}, originalDoc: undefined }),
+      (error: Error & { data?: unknown }) => /not allowed/.test(JSON.stringify(error.data ?? error.message)),
+    )
   })
 })

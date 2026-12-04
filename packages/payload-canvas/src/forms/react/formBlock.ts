@@ -4,7 +4,7 @@
 
 import type { Block } from '../../core/types'
 import { formFieldSlug } from '../blocks'
-import { FORM_PARTS, FORM_SLOT, formBlockMode, formFieldsIn, formIdOf, formSubmitBlocks, type FormMode, type FormPartClasses, type FormPartName } from '../pageForms'
+import { FORM_EDIT_PROP, FORM_PARTS, FORM_SLOT, formBlockMode, formEditOf, formFieldsIn, formIdOf, formSubmitBlocks, type FormMode, type FormPartClasses, type FormPartName } from '../pageForms'
 import { fieldBlockOf } from '../pageSync'
 import type { FormRendererDoc, FormRendererField, FormRendererSettings } from './values'
 
@@ -76,6 +76,12 @@ export type FormBlockView = {
   hasSubmit: boolean
 }
 
+/** The settings an edited saved Form block holds in its props: every prop but `mode`, `form` and the edit. */
+function editedSettings(props: Record<string, unknown>): FormRendererSettings {
+  const { mode: _mode, form: _form, [FORM_EDIT_PROP]: _edit, ...settings } = props
+  return settings as FormRendererSettings
+}
+
 /** Everything a site's Form block component needs from its props. */
 export function formBlockView({ block, props, partAttributes, defaultParts }: FormBlockViewInput): FormBlockView {
   const mode = formBlockMode(props, block.slots)
@@ -95,8 +101,14 @@ export function formBlockView({ block, props, partAttributes, defaultParts }: Fo
     formId: formIdOf(props.form),
     fields: fieldBlocks.map(formFieldOf),
     savedFieldBlocks,
-    // Turnstile follows the published form, which the server checks.
-    settings: mode === 'build' ? { ...(props as FormRendererSettings), spamProtection: doc?.spamProtection ?? null } : (doc ?? {}),
+    // Turnstile follows the published form, which the server checks. A saved form edited on the
+    // page ("Edit fields here") shows the edited settings over the stored ones.
+    settings:
+      mode === 'build'
+        ? { ...(props as FormRendererSettings), spamProtection: doc?.spamProtection ?? null }
+        : formEditOf(props)
+          ? { ...doc, ...editedSettings(props), spamProtection: doc?.spamProtection ?? null }
+          : (doc ?? {}),
     parts: formPartClasses(partAttributes, defaultParts),
     hasSubmit: savedFieldBlocks !== null || formSubmitBlocks({ id: '', type: '', slots: block.slots }).length > 0,
   }

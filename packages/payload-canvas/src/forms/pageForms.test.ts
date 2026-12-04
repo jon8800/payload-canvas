@@ -78,7 +78,7 @@ const names = (fields: readonly Field[]): string[] => fields.flatMap((f) => ('na
 describe('forms on pages: definitions', () => {
   it('completes the Form block with the forms settings and the slot types, and adds the fields', () => {
     const def = blocks.find((b) => b.type === FORM_BLOCK)!
-    assert.deepEqual(names(def.fields), ['mode', 'form', 'formActions', 'title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage', 'emails', 'spamProtection'])
+    assert.deepEqual(names(def.fields), ['mode', 'form', 'formActions', 'formEdit', 'title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage', 'emails', 'spamProtection'])
     // No setting is required on the block (the sync fills the title), and no virtual value comes along.
     assert.ok(!JSON.stringify(def.fields).includes('"required":true'))
     assert.ok(!JSON.stringify(def.fields).includes('turnstileSiteKey'))

@@ -12,15 +12,27 @@ import { isPlainObject } from './tree'
  * - `truthy`: the sibling is truthy (`true`) or falsy (`false`).
  * A sibling that is not there (`undefined`) counts as its field's `defaultValue`. A cleared sibling
  * (`null` or `''`) is tested as it is, as in Payload.
+ *
+ * `{ any: [...] }` holds when one of its conditions holds.
  */
-export type BuilderCondition = {
-  field: string
-  equals?: unknown
-  notEquals?: unknown
-  truthy?: boolean
-}
+export type BuilderCondition =
+  | {
+      field: string
+      equals?: unknown
+      notEquals?: unknown
+      truthy?: boolean
+    }
+  | { any: BuilderCondition[] }
 
 type SiblingField = { name?: string; defaultValue?: unknown }
+
+const isCondition = (value: unknown): value is BuilderCondition =>
+  isPlainObject(value) && (typeof value.field === 'string' || (Array.isArray(value.any) && value.any.every(isCondition)))
+
+/** The sibling fields a condition reads. */
+export function conditionFields(condition: BuilderCondition): string[] {
+  return 'any' in condition ? condition.any.flatMap(conditionFields) : [condition.field]
+}
 
 /** The field's `admin.custom.builderCondition`, or null. */
 export function readCondition(field: unknown): BuilderCondition | null {
@@ -28,8 +40,7 @@ export function readCondition(field: unknown): BuilderCondition | null {
   const admin = field.admin
   const custom = isPlainObject(admin) ? admin.custom : undefined
   const condition = isPlainObject(custom) ? custom.builderCondition : undefined
-  if (!isPlainObject(condition) || typeof condition.field !== 'string') return null
-  return condition as BuilderCondition
+  return isCondition(condition) ? condition : null
 }
 
 const matches = (value: unknown, expected: unknown) => (Array.isArray(expected) ? expected.includes(value) : value === expected)
@@ -40,6 +51,7 @@ export function conditionMet(
   siblings: Record<string, unknown>,
   siblingFields: readonly SiblingField[] = [],
 ): boolean {
+  if ('any' in condition) return condition.any.some((one) => conditionMet(one, siblings, siblingFields))
   let value = siblings[condition.field]
   if (value === undefined) {
     const fallback = siblingFields.find((f) => f.name === condition.field)?.defaultValue

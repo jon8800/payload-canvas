@@ -5,7 +5,7 @@
 import { checkAttrs } from './attrs'
 import { blockParts } from './classes'
 import { getBlockDefinition, slotLabel, slotLimitText, withInlineBlocks } from './blocks'
-import { conditionMet, readCondition } from './conditions'
+import { conditionFields, conditionMet, readCondition } from './conditions'
 import { formatProblem } from './formats'
 import { dataFields, fieldBlocks, hasStaticDefault, optionValues, type DataField, type LooseField } from './fields'
 import { isPlainObject } from './tree'
@@ -417,8 +417,8 @@ function checkFormat(
   if (field.type !== 'text' || field.hasMany || typeof value !== 'string' || !custom) return
   // Skipped only when the sibling has a value that hides the prop; with no value it is checked.
   const condition = readCondition(field)
-  const sibling = condition ? siblings[condition.field] : undefined
-  if (condition && sibling !== undefined && sibling !== null && !conditionMet(condition, siblings, siblingFields)) return
+  const valued = condition ? conditionFields(condition).some((name) => siblings[name] !== undefined && siblings[name] !== null) : false
+  if (condition && valued && !conditionMet(condition, siblings, siblingFields)) return
   const problem = formatProblem(custom.builderFormat, value)
   if (problem) report(path, problem, 'format')
 }
