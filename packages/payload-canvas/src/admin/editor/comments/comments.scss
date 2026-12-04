@@ -142,8 +142,11 @@
       color: var(--be-accent-fg);
     }
 
-    &:hover {
-      scale: 1.08;
+    // A mouse only: a tap on a touch screen would leave the pin enlarged.
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        scale: 1.08;
+      }
     }
 
     &:focus-visible {

@@ -198,9 +198,10 @@
     cursor: ew-resize;
     touch-action: none;
     transform: translateY(-50%);
+    // The grip grows with `scale` (on the compositor), not `height` (layout on every frame).
     transition:
       background-color 120ms ease,
-      height 120ms var(--be-ease);
+      scale 120ms var(--be-ease);
 
     // A larger hit area than the bar.
     &::before {
@@ -212,7 +213,7 @@
     &:hover,
     &:focus-visible,
     &:active {
-      height: 64px;
+      scale: 1 1.45;
       background: var(--be-accent);
     }
 

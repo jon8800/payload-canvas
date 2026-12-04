@@ -620,7 +620,8 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
       let delta = 0
       if (rect.top < SCROLL_MARGIN || rect.height > view - 2 * SCROLL_MARGIN) delta = rect.top - SCROLL_MARGIN
       else if (rect.bottom > view - SCROLL_MARGIN) delta = rect.bottom - (view - SCROLL_MARGIN)
-      if (delta !== 0) window.scrollBy({ top: delta, behavior: 'smooth' })
+      // Smooth, so a jump keeps its place on the page; instant with Reduce Motion.
+      if (delta !== 0) window.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
     }
     // Brings a selected block out of a closed item, another slide or tab first (see
     // `revealInCanvas`), then scrolls to it once the reveal has rendered (two frames: React's

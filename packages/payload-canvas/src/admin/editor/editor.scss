@@ -9,6 +9,15 @@
     }
   }
 
+  // Reduce Motion: the same fade, without the movement.
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes builder-fade-in {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+
   @keyframes builder-tip-in {
     from {
       opacity: 0;
@@ -1470,7 +1479,8 @@
       0 12px 40px rgb(0 0 0 / 0.14),
       0 2px 6px rgb(0 0 0 / 0.08);
     transform-origin: 0 0;
-    transition: transform 280ms var(--be-ease);
+    // No transition: zoom (Ctrl + and −, the zoom buttons, a screen size) is frequent and often from
+    // the keyboard, so it is instant, and the selection outline never lags behind the frame.
   }
 
   .builder-editor__iframe {
@@ -2323,10 +2333,17 @@
       transform 160ms var(--be-ease),
       box-shadow 160ms var(--be-ease);
 
-    &:hover,
     &:focus-visible {
       z-index: 2;
       transform: translateY(-1px);
+    }
+
+    // A mouse only: a tap on a touch screen would leave the avatar lifted.
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        z-index: 2;
+        transform: translateY(-1px);
+      }
     }
 
     &[aria-pressed='true'] {
@@ -2567,7 +2584,7 @@
     cursor: pointer;
     pointer-events: auto;
     transform: translate(-50%, -50%) scale(var(--be-inv, 1));
-    animation: builder-plus-in 120ms var(--be-ease) both;
+    // No entrance animation: the "+" shows each time the pointer nears an edge, many times a minute.
     transition: background-color 120ms ease, box-shadow 120ms ease;
 
     &:hover,
@@ -2583,13 +2600,6 @@
 
     svg {
       stroke-width: 2.25;
-    }
-  }
-
-  @keyframes builder-plus-in {
-    from {
-      opacity: 0;
-      transform: translate(-50%, -50%) scale(calc(var(--be-inv, 1) * 0.6));
     }
   }
 
