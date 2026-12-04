@@ -329,7 +329,7 @@
   .builder-bind__popover.builder-styles__popover,
   .builder-template__popover.builder-styles__popover {
     width: 340px;
-    max-height: min(460px, calc(100vh - 16px));
+    max-height: min(460px, calc(100dvh - 16px));
     overflow: hidden;
     border-color: var(--theme-elevation-150);
   }

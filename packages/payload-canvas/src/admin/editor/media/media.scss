@@ -93,7 +93,7 @@
     --bs-border: var(--be-border, var(--theme-elevation-150));
 
     width: 300px;
-    max-height: min(560px, calc(100vh - 16px));
+    max-height: min(560px, calc(100dvh - 16px));
     pointer-events: auto;
   }
 

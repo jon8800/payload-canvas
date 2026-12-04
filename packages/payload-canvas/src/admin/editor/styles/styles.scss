@@ -939,7 +939,7 @@
     margin: 0;
     padding: 0;
     overflow: auto;
-    max-height: min(480px, calc(100vh - 16px));
+    max-height: min(480px, calc(100dvh - 16px));
     border: 1px solid var(--bs-border);
     border-radius: var(--style-radius-m, 6px);
     background: var(--theme-bg);

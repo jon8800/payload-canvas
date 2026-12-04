@@ -68,6 +68,9 @@
     font-family: var(--font-body);
     font-size: var(--be-text-m);
     background: var(--be-panel);
+    // Touch screens (tablets, touch laptops): no grey flash over a tapped control; every control
+    // has its own pressed and hover look.
+    -webkit-tap-highlight-color: transparent;
 
     button {
       font-family: inherit;
@@ -2611,7 +2614,7 @@
   // It renders into the editor root (not the overlay), so it takes the pointer and the wheel.
   .builder-editor__menu.builder-editor__picker {
     width: 280px;
-    max-height: min(420px, calc(100vh - 16px));
+    max-height: min(420px, calc(100dvh - 16px));
     padding: 0;
     overflow: hidden;
     overscroll-behavior: contain;
@@ -2753,5 +2756,94 @@
   .builder-section-dialog__intro {
     margin: 0;
     color: var(--theme-elevation-600);
+  }
+}
+
+// Touch screens. `:where()` keeps these rules at no specificity, so a component's own value wins
+// (the library tiles and Layers rows set `touch-action: none` for dragging).
+@layer payload-default {
+  // The editor is an app, not a document: no pull-to-refresh or page bounce while it is open.
+  html:has(.builder-editor) {
+    overscroll-behavior: none;
+  }
+
+  :where(.builder-editor) :where(button, a, [role='button'], [role='tab'], [role='menuitem']) {
+    // No wait for a double tap: a tap acts at once.
+    touch-action: manipulation;
+  }
+
+  :where(.builder-editor) :where(button, [role='tab'], [role='menuitem']) {
+    // A long press on a control does not select its label or open the callout. Content and inputs
+    // stay selectable.
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  // Phones: the builder needs room for its panels and the canvas, so it says so and offers the
+  // document's fields instead of a squeezed editor.
+  .builder-editor__narrow {
+    display: none;
+  }
+
+  @media (max-width: 767px) {
+    .builder-editor > :not(.builder-editor__narrow) {
+      display: none;
+    }
+
+    .builder-editor__narrow {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+      text-align: center;
+
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: var(--be-weight-strong);
+        text-wrap: balance;
+      }
+
+      p {
+        max-width: 32ch;
+        margin: 0;
+        color: var(--be-muted);
+        font-size: var(--be-text-m);
+        line-height: 1.5;
+      }
+    }
+
+    .builder-editor__narrow-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 8px;
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: var(--be-radius-m);
+        font-size: 16px;
+        font-weight: var(--be-weight-medium);
+        text-decoration: none;
+      }
+    }
+
+    .builder-editor__narrow-primary {
+      background: var(--theme-text);
+      color: var(--theme-bg);
+    }
+
+    .builder-editor__narrow-secondary {
+      border: 1px solid var(--be-border);
+      color: var(--theme-text);
+    }
   }
 }

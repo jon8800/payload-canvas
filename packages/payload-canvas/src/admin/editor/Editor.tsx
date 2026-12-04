@@ -15,7 +15,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 
 import type { BuilderClientConfig } from '../../core/types'
 import type { BuilderDocMeta } from '../../live/types'
+import { editViewPath, listViewPath } from '../../plugin/links'
 import { insertBlocks } from './actions'
+import { Icon } from './icons'
 import { Canvas } from './Canvas'
 import { DragLayer } from './DragLayer'
 import { dropAt, endSmoothDrag, isSmoothDrag, MAKE_ROOM_EASING, SETTLE_EASING, startSmoothDrag } from './dnd/smooth'
@@ -82,6 +84,31 @@ function EditorLoading({ hidden }: { hidden: EditorLayout['hidden'] }) {
         <ShimmerEffect height="34px" />
         <ShimmerEffect height="240px" />
       </aside>
+    </div>
+  )
+}
+
+/**
+ * Phones: the builder needs room for its panels and the canvas. Below 768 px (editor.scss) this
+ * shows instead of the editor, with the document's fields in the admin as the way forward.
+ */
+function NarrowScreen({ collection, id }: { collection: string; id: string | number }) {
+  const {
+    config: { routes },
+  } = useConfig()
+  return (
+    <div className="builder-editor__narrow">
+      <Icon name="desktop" size={28} />
+      <h1>The page builder needs a wider screen</h1>
+      <p>Open it on a computer or a tablet. On a phone you can still edit the fields in the admin.</p>
+      <div className="builder-editor__narrow-actions">
+        <a className="builder-editor__narrow-primary" href={editViewPath(routes.admin, collection, id, { form: true })}>
+          Edit the fields
+        </a>
+        <a className="builder-editor__narrow-secondary" href={listViewPath(routes.admin, collection)}>
+          Back to the list
+        </a>
+      </div>
     </div>
   )
 }
@@ -268,6 +295,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
         onDragCancel={onDragCancel}
       >
         <div ref={rootRef} className="builder-editor" style={layoutStyle(layout)}>
+          <NarrowScreen collection={meta.collection} id={meta.id} />
           <TopBar icon={icon} />
           {ready ? (
             <EditorBody fallback={<EditorLoading hidden={layout.hidden} />}>

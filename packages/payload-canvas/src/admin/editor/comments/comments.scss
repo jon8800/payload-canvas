@@ -192,7 +192,7 @@
     border: 0;
     display: flex;
     flex-direction: column;
-    max-height: min(480px, calc(100vh - 24px));
+    max-height: min(480px, calc(100dvh - 24px));
     overflow: hidden;
     border-radius: var(--be-radius-m);
     background: var(--be-panel);
