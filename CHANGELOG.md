@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.26] - 2026-12-04
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.26`.
+
+### Security
+
+- **A page no longer sends a form's emails to the browser.** `loadLayoutData` loads the form a Form block names with the Local API, so it got the whole document. Form blocks are client components, so their props go into the page's HTML. A "Use a saved form" block sent the form's emails (recipients, CC, BCC, subjects and bodies) and its spam settings to every visitor. A "Build here" block sent its own stored emails the same way. `loadLayoutData` now runs `withPublicForms` last. It keeps a saved form's id, title, fields, submit button label, confirmation, redirect address and Turnstile site key (`publicFormDoc`). A "Build here" block keeps its title, submit button label, confirmation and redirect, and loses every other setting of the forms collection. Nothing changes for a site's renderer: `formBlockView` and `CanvasForm` read only these keys. The canvas, MCP tools and collection lists were not affected: the first two need a signed-in user, and lists load with the visitor's access, which hides `emails`.
+
+### Added
+
+- `publicFormDoc(doc)` and `withPublicForms(layout, settings)` in `payload-canvas/forms`, for code of your own that sends a form to the browser.
+
 ## [0.6.25] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.25`.

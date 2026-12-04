@@ -286,6 +286,73 @@ export function withSavedFormFields(layout: Layout): Layout {
   return changed ? { ...layout, blocks } : layout
 }
 
+/** The settings of a form that its renderer uses in the browser, as they are stored. */
+const PUBLIC_FORM_SETTINGS = ['title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage'] as const
+
+/** Settings a Form block never sends to the browser, whatever the forms collection holds. */
+const PRIVATE_FORM_SETTINGS = ['emails', 'spamProtection'] as const
+
+/**
+ * A form document as the visitor's browser may see it: its id, title, fields, submit button label,
+ * confirmation, redirect address and Turnstile site key (`FormRendererDoc`). Everything else stays
+ * on the server: the emails (recipients, subjects, bodies), the spam settings and any other field.
+ */
+export function publicFormDoc(doc: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: doc.id }
+  if (Array.isArray(doc.fields)) out.fields = doc.fields
+  for (const key of PUBLIC_FORM_SETTINGS) if (doc[key] !== undefined) out[key] = doc[key]
+  if (doc.redirect !== undefined) {
+    const url = isPlainObject(doc.redirect) ? doc.redirect.url : null
+    out.redirect = typeof url === 'string' && url ? { url } : null
+  }
+  if (doc.spamProtection !== undefined) {
+    const siteKey = isPlainObject(doc.spamProtection) ? doc.spamProtection.turnstileSiteKey : null
+    out.spamProtection = { turnstileSiteKey: typeof siteKey === 'string' && siteKey ? siteKey : null }
+  }
+  return out
+}
+
+/**
+ * The layout as the visitor's browser may see it: each Form block's loaded form becomes its
+ * public part (`publicFormDoc`), and a "Build here" Form block loses the settings its renderer
+ * does not use: the emails, the stored spam settings, and each other setting in `settings` (the
+ * forms collection's setting names, `formSettingNames`) except the title, the submit button label,
+ * the confirmation and the redirect. `loadLayoutData` runs it last, so the site never sends a
+ * form's emails in a page. Returns the same layout when nothing changes.
+ */
+export function withPublicForms(layout: Layout, settings: readonly string[] = []): Layout {
+  const kept = new Set<string>([...PUBLIC_FORM_SETTINGS, 'redirect'])
+  const hidden = new Set<string>([...PRIVATE_FORM_SETTINGS, ...settings.filter((name) => !kept.has(name))])
+  let changed = false
+  const visit = (list: Block[]): Block[] =>
+    list.map((block) => {
+      let next = block
+      if (block.type === FORM_BLOCK && block.props) {
+        const props = { ...block.props }
+        let own = false
+        for (const name of hidden) {
+          if (name in props) {
+            delete props[name]
+            own = true
+          }
+        }
+        if (isPlainObject(props.form)) {
+          props.form = publicFormDoc(props.form)
+          own = true
+        }
+        if (own) {
+          changed = true
+          next = { ...block, props }
+        }
+      }
+      if (!next.slots) return next
+      const slots = Object.fromEntries(Object.entries(next.slots).map(([name, children]) => [name, visit(children)]))
+      return Object.entries(slots).some(([name, children]) => children !== next.slots?.[name]) ? { ...next, slots } : next
+    })
+  const blocks = visit(layout.blocks)
+  return changed ? { ...layout, blocks } : layout
+}
+
 /** The ids of the forms the "Use a saved form" Form blocks of `layouts` show, without repeats. */
 export function savedFormIds(layouts: readonly Layout[]): Array<string | number> {
   const out = new Map<string, string | number>()

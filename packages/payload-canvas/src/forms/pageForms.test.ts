@@ -28,9 +28,11 @@ import {
   isFormOf,
   movedFormLook,
   pageFormBlocks,
+  publicFormDoc,
   savedFormIds,
   savedFormsClasses,
   withFormIds,
+  withPublicForms,
   withSavedFormFields,
 } from './pageSync'
 
@@ -302,6 +304,14 @@ describe('forms on pages: sync with the forms collection', () => {
     assert.deepEqual(children.map((c) => [c.id, c.type]), [['saved-r1', formFieldType('text')], ['saved-submit', FORM_SUBMIT_BLOCK]])
     assert.deepEqual(savedFormIds([page]), [15])
     assert.deepEqual(savedFormsClasses([doc]), ['p-1', 'border-2', 'rounded'])
+  })
+
+  it('keeps only the public part of a form for the browser', () => {
+    const doc = { id: 3, title: 'T', fields: [], emails: [{ emailTo: 'a@example.com' }], spamProtection: { honeypot: true }, redirect: { url: '/thanks' } }
+    assert.deepEqual(publicFormDoc(doc), { id: 3, title: 'T', fields: [], redirect: { url: '/thanks' }, spamProtection: { turnstileSiteKey: null } })
+    // A layout without Form blocks, or whose Form blocks hold nothing private, stays the same object.
+    const plain: Layout = { version: 1, blocks: [form('f', [], { mode: 'build', title: 'T' })] }
+    assert.equal(withPublicForms(plain, settings), plain)
   })
 })
 

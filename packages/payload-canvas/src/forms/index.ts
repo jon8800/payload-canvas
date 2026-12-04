@@ -159,6 +159,8 @@ export {
   movedFormLook,
   pageFormBlocks,
   withFormIds,
+  publicFormDoc,
+  withPublicForms,
   withSavedFormFields,
   type FormDataOptions,
   type FormSource,

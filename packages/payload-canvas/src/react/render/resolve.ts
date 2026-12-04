@@ -1,6 +1,7 @@
 // Replaces upload/relationship IDs in block props with documents.
 
-import { withSavedFormFields } from '../../forms/pageSync'
+import { withPublicForms, withSavedFormFields } from '../../forms/pageSync'
+import type { BuilderServerConfig } from '../../live/document'
 import type { Payload, Where } from 'payload'
 import { resolveBindings, type Block, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
 import { isRecord, mapFieldValues, type FieldLike, type VisitField } from './fields'
@@ -188,6 +189,8 @@ export type LoadLayoutOptions = RenderLocale & {
  *    access of `options.user` (anonymous without it).
  * 3. Replaces upload/relationship IDs in block props with documents (one batched `find` per collection).
  * 4. Gives each Form block that shows a saved form that form's fields as its children (`withSavedFormFields`).
+ * 5. Keeps only the public part of each Form block's form and settings (`withPublicForms`): a form's
+ *    emails never reach the browser.
  */
 export async function loadLayoutData(
   layout: Layout,
@@ -244,7 +247,18 @@ export async function loadLayoutData(
   // List items and repeat rows resolve their bindings in `RenderLayout`: they take the relations along.
   const loaded = await resolveLayoutData(withRelations(withItems, relations), blocks, fetchDocs)
   // A Form block that shows a saved form renders that form's fields as its own blocks.
-  return withSavedFormFields(loaded)
+  const withFields = withSavedFormFields(loaded)
+  // Form blocks are client components, so their props go into the page: only the public part goes.
+  return withPublicForms(withFields, formSettingsOf(payload.config))
+}
+
+/**
+ * The forms collection's setting names, from the plugin's server config (`BUILDER_CONFIG_KEY`,
+ * read here by its value: this module must not import the live editing code). Empty without forms.
+ */
+function formSettingsOf(config: { custom?: Record<string, unknown> } | undefined): string[] {
+  const server = config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined
+  return server?.pageForms?.settings ?? []
 }
 
 /**

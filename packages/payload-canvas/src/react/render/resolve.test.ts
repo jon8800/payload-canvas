@@ -170,6 +170,67 @@ test('loadLayoutData calls payload.find once per collection', async () => {
   assert.deepEqual(out.blocks[1]!.props, { image: { id: 'm2', collection: 'media' } })
 })
 
+test('loadLayoutData never puts a form\'s emails in a Form block\'s props', async () => {
+  const stored = {
+    id: 2,
+    title: 'Enquiry',
+    fields: [{ id: 'r1', blockType: 'email', name: 'email', label: 'Email' }],
+    submitButtonLabel: 'Send',
+    confirmationType: 'message',
+    confirmationMessage: 'Thanks.',
+    redirect: { type: 'custom', url: '', reference: 9 },
+    emails: [{ emailTo: 'owner@example.com', cc: 'team@example.com', subject: 'New enquiry', message: 'Body' }],
+    spamProtection: { honeypot: true, rateLimit: { max: 5 }, turnstileSiteKey: 'site-key' },
+    notes: 'internal',
+    source: { collection: 'pages', document: '1', block: 'b' },
+  }
+  const payload = {
+    config: { custom: { websiteBuilder: { pageForms: { collection: 'forms', settings: ['title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage', 'redirect', 'emails', 'spamProtection', 'crm'] } } } },
+    find: async () => ({ docs: [stored] }),
+  }
+  const defs = [
+    ...blocks,
+    { type: 'form', label: 'Form', fields: [{ name: 'form', type: 'relationship', relationTo: 'forms' }], slots: { children: {} } },
+  ] as BlockDefinition[]
+  const page: Layout = {
+    version: 1,
+    blocks: [
+      { id: 'saved', type: 'form', props: { mode: 'saved', form: 2 } },
+      {
+        id: 's',
+        type: 'stack',
+        slots: {
+          children: [
+            {
+              id: 'built',
+              type: 'form',
+              props: { mode: 'build', form: 2, title: 'Built', emails: [{ emailTo: 'owner@example.com' }], spamProtection: { honeypot: true }, crm: { apiKey: 'secret' } },
+            },
+          ],
+        },
+      },
+    ],
+  }
+  const out = await loadLayoutData(page, defs, payload as never)
+  const text = JSON.stringify(out)
+  for (const secret of ['owner@example.com', 'team@example.com', 'New enquiry', 'internal', 'secret', 'rateLimit', 'honeypot'])
+    assert.equal(text.includes(secret), false, secret)
+  const publicDoc = {
+    id: 2,
+    fields: stored.fields,
+    title: 'Enquiry',
+    submitButtonLabel: 'Send',
+    confirmationType: 'message',
+    confirmationMessage: 'Thanks.',
+    redirect: null,
+    spamProtection: { turnstileSiteKey: 'site-key' },
+  }
+  assert.deepEqual(out.blocks[0]!.props, { mode: 'saved', form: publicDoc })
+  // The saved form's fields still become its children.
+  assert.deepEqual(out.blocks[0]!.slots!.children!.map((b) => b.id), ['saved-r1', 'saved-submit'])
+  assert.deepEqual(out.blocks[1]!.slots!.children![0]!.props, { mode: 'build', form: publicDoc, title: 'Built' })
+})
+
 test('resolveLayoutData walks link groups, arrays, blocks fields and rich text', async () => {
   const defs = [
     {
