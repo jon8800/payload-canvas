@@ -24,7 +24,7 @@ import { stopEditorKeys } from './popover'
 import { quietClasses } from './RawClasses'
 import { StyleSections } from './sections'
 import { BREAKPOINTS, breakpointAt, breakpointWidths, reloadStyleTokens, useStyleTokens, withFallback } from './tokens'
-import { StyleLegend, VariantBar } from './VariantBar'
+import { VariantBar } from './VariantBar'
 import './styles.scss'
 
 const NO_CLASSES = createValueStore<BuilderClass[]>([])
@@ -116,7 +116,6 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
       <div className="builder-styles" onKeyDown={stopEditorKeys}>
         {editing && classes && <ClassBanner item={editing} />}
         <VariantBar />
-        <StyleLegend />
         {message && (
           <p className="builder-styles__hint builder-styles__hint--error" role="alert">
             {message}{' '}

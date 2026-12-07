@@ -49,6 +49,12 @@ export type MotionOptions = {
   root?: Document
   /** Reduced motion. Default: the visitor's `prefers-reduced-motion` setting. */
   reduced?: boolean
+  /**
+   * Runs each time an animation that moves a block ends: an entrance (once per element), a hover
+   * or a press effect. A transform resizes nothing, so the editor canvas measures its blocks again
+   * here; otherwise its outlines stay where the block was when the animation started.
+   */
+  onSettle?: () => void
 }
 
 /** Inline style properties an entrance sets. They get their old values back when it ends. */
@@ -223,6 +229,8 @@ class MotionController {
   readonly entries = new Map<HTMLElement, Entry>()
   /** Elements whose entrance holds their `transform`: hover and press wait. */
   readonly entering = new WeakSet<HTMLElement>()
+  /** The `onSettle` callbacks of everyone who started this runtime. */
+  readonly settleListeners = new Set<() => void>()
   private observer: MutationObserver | null = null
   private scheduled = false
   private progressLoop: ProgressLoop | null = null
@@ -253,6 +261,11 @@ class MotionController {
     this.progressLoop?.stop()
     this.progressLoop = null
     for (const el of this.doc.querySelectorAll(`[${MOTION_READY_ATTR}]`)) el.removeAttribute(MOTION_READY_ATTR)
+  }
+
+  /** A block is at rest again (see `MotionOptions.onSettle`). */
+  private settled(): void {
+    for (const listener of this.settleListeners) listener()
   }
 
   private schedule(): void {
@@ -350,7 +363,10 @@ class MotionController {
     const running = cssAnimations(el, (name) => name.startsWith(ENTER_ANIMATION_PREFIX)).filter((a) => a.playState !== 'finished')
     if (running.length > 0) {
       this.entering.add(el)
-      const done = () => this.entering.delete(el)
+      const done = () => {
+        this.entering.delete(el)
+        this.settled()
+      }
       void Promise.all(running.map((a) => a.finished)).then(done, done)
     }
     return true
@@ -362,6 +378,7 @@ class MotionController {
     void playTargets(entry.targets, enterTiming(enter, this.reduced), (target) => {
       releaseTarget(target)
       this.entering.delete(target.el)
+      this.settled()
     })
   }
 
@@ -403,13 +420,15 @@ class MotionController {
             : { type: spring, visualDuration: 0.3, bounce: mode === 'in' ? 0.15 : 0.2 }
       const mine = ++generation
       const anim = animate(el, { transform: target }, options)
-      if (extra !== 'none') return
       void anim.finished.then(() => {
         if (mine !== generation) return
-        // Back at rest: the classes own `transform` again.
-        if (saved) el.style.transform = saved
-        else el.style.removeProperty('transform')
-        natural = null
+        if (extra === 'none') {
+          // Back at rest: the classes own `transform` again.
+          if (saved) el.style.transform = saved
+          else el.style.removeProperty('transform')
+          natural = null
+        }
+        this.settled()
       })
     }
 
@@ -573,10 +592,14 @@ export function startMotion(options: MotionOptions = {}): () => void {
     controller.start()
   }
   current.users++
+  const { onSettle } = options
+  const { controller } = current
+  if (onSettle) controller.settleListeners.add(onSettle)
   let stopped = false
   return () => {
     if (stopped) return
     stopped = true
+    if (onSettle) controller.settleListeners.delete(onSettle)
     const entry = running.get(doc)
     if (!entry) return
     entry.users--

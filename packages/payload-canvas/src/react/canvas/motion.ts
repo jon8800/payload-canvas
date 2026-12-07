@@ -26,7 +26,8 @@ export function progressNameOf(el: Element): string {
 /**
  * `motionOf` gives a block's motion in the newest layout from the admin. A preview waits until
  * the block renders with exactly those settings (the edit that asked for it may not be on screen
- * yet), for up to a second. `onSettled` runs when a preview ends and when playing stops: blocks are
+ * yet), for up to a second. `onSettled` runs when a preview ends, when playing stops and, while
+ * playing, when an entrance, hover or press ends: blocks are
  * back in place, so the editor measures them again (a transform does not resize anything, so no
  * observer notices it).
  */
@@ -44,7 +45,8 @@ export function createCanvasMotion(motionOf: (id: string) => BlockMotion | undef
 
   return {
     play(on) {
-      if (on && !stop) stop = startMotion()
+      // Each entrance, hover and press that ends leaves its block in a new place: measure again.
+      if (on && !stop) stop = startMotion({ onSettle: onSettled })
       if (!on && stop) {
         stop()
         stop = null

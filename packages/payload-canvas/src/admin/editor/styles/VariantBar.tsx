@@ -1,19 +1,23 @@
 'use client'
 
-// What the Styles panel edits: the screen size (picked in the top bar, where it also sizes the
-// canvas, as in Webflow: see screens.ts), the state select, and the legend for the label colours.
-// Other screen sizes where the block already has styles are one click away. Edits for "All
-// screens" reach every size; a control whose value a wider size overrides on the canvas says so
-// and offers to edit that size (see OverrideMark).
+// The top of the Styles panel, in one row: the screen size the controls edit (picked in the top
+// bar, where it also sizes the canvas, as in Webflow: see screens.ts), the state select, and a "?"
+// that explains the label colours. Other screen sizes where the block already has styles are one
+// click away, on a second row only when there are any. Edits for "All screens" reach every size;
+// a control whose value a wider size overrides on the canvas says so and offers to edit that size
+// (see OverrideMark). What the controls edit (the block, a part, an editable class) shows above
+// this bar: the Style target select and the class banner.
 
 import { Fragment, useMemo } from 'react'
 
 import { STATES, variantPrefix, variantsInUse, type StyleState, type StyleTokens, type Variant } from '../../../core'
-import { chooseScreen, choiceForBreakpoint } from '../screens'
+import { Icon } from '../icons'
+import { chooseScreen, choiceForBreakpoint, SCREEN_CHOICES } from '../screens'
 import { useRuntime } from '../runtime'
 import { Select, type SelectOption } from '../ui/Select'
 import { useStyles } from './context'
 import { STATE_LABELS } from './labels'
+import { Popover, usePopover } from './popover'
 import { BREAKPOINT_NAMES, breakpointRange, BREAKPOINTS, breakpointWidths } from './tokens'
 
 function safeVariantsInUse(className: string, tokens: StyleTokens): Variant[] {
@@ -27,11 +31,14 @@ function safeVariantsInUse(className: string, tokens: StyleTokens): Variant[] {
 export function VariantBar() {
   const runtime = useRuntime()
   const { store } = runtime
-  const { className, variant, tokens, editingClass, part } = useStyles()
+  const { className, variant, tokens } = useStyles()
   const widths = useMemo(() => breakpointWidths(tokens), [tokens])
   const inUse = useMemo(() => safeVariantsInUse(className, tokens), [className, tokens])
   const prefix = variantPrefix(variant)
   const name = BREAKPOINT_NAMES[variant.breakpoint]
+  const range = variant.breakpoint === 'base' ? null : breakpointRange(widths, variant.breakpoint)
+  // The same icon as the screen size in the top bar.
+  const icon = SCREEN_CHOICES.find((choice) => choice.id === choiceForBreakpoint(variant.breakpoint))?.icon ?? 'screensAll'
   // Wider screen sizes where this block already has styles: one click shows and edits them.
   const otherSizes = BREAKPOINTS.filter((bp) => bp !== 'base' && bp !== variant.breakpoint && inUse.some((v) => v.breakpoint === bp))
   // A dot marks a state that already has styles at this screen size.
@@ -47,23 +54,13 @@ export function VariantBar() {
   return (
     <div className="builder-styles__variants">
       <div className="builder-styles__state-row">
-        <p className="builder-styles__variant-hint">
-          {/* Always says what the controls change: the block (or part), or an editable class. */}
-          Editing{' '}
-          {editingClass ? (
-            <code className="builder-styles__variant-class">.{editingClass.name}</code>
-          ) : (
-            <strong>{part ? 'this part' : 'this block'}</strong>
-          )}{' '}
-          for <strong data-tooltip="Pick the screen size in the top bar">{name}</strong>
-          {variant.breakpoint !== 'base' && <>, {breakpointRange(widths, variant.breakpoint)}</>}
+        <p className="builder-styles__screen" data-tooltip={`Your changes apply to ${range ? `${name}, ${range}` : 'every screen size'}. Pick the screen size in the top bar.`}>
+          <Icon name={icon} size={14} />
+          <span className="builder-styles__visually-hidden">Styles for </span>
+          <strong>{name}</strong>
+          {range && <span className="builder-styles__screen-range">{range}</span>}
           {/* The Tailwind prefix, for developers. */}
-          {prefix && (
-            <>
-              {' '}
-              <code data-tooltip="The class prefix for this screen size and state">{prefix}</code>
-            </>
-          )}
+          {prefix && <code>{prefix}</code>}
         </p>
         <div className="builder-styles__state-field">
           <span aria-hidden="true">State</span>
@@ -75,6 +72,7 @@ export function VariantBar() {
             onValueChange={(state) => state && store.setVariant({ ...variant, state: state as StyleState })}
           />
         </div>
+        <LabelHelp />
       </div>
       {otherSizes.length > 0 && (
         <p className="builder-styles__other-sizes">
@@ -93,28 +91,34 @@ export function VariantBar() {
   )
 }
 
-/** One line under the screen sizes: what the label colours and the dot after a label mean. */
-export function StyleLegend() {
+/** The "?" at the end of the row: a popover with sample labels in each colour and what they mean. */
+function LabelHelp() {
+  const pop = usePopover('auto')
   return (
-    <p className="builder-styles__legend">
-      <span className="builder-styles__legend-title">Labels:</span>
-      <span className="builder-styles__legend-item" data-source="set" data-tooltip="A blue label has a value set for the screen size and state you are editing.">
-        Set here
-      </span>
-      <span
-        className="builder-styles__legend-item"
-        data-source="inherited"
-        data-tooltip="An amber label has a value inherited from a smaller screen size, the default state or an “All” field."
+    <>
+      <button
+        type="button"
+        className="builder-editor__icon-button builder-editor__icon-button--small"
+        aria-label="What the label colours mean"
+        aria-expanded={pop.open}
+        data-tooltip="What the label colours mean"
+        onClick={(e) => pop.toggle(e.currentTarget)}
       >
-        Inherited
-      </span>
-      <span
-        className="builder-styles__legend-item"
-        data-kind="override"
-        data-tooltip="A dot after a label: a wider screen size sets its own value, and the canvas shows that one. Click the dot to edit or remove it."
-      >
-        Changed at a wider size
-      </span>
-    </p>
+        <Icon name="help" size={14} />
+      </button>
+      <Popover {...pop.props} label="Label colours" className="builder-styles__popover--legend">
+        <p className="builder-styles__legend-title">Label colours</p>
+        <dl className="builder-styles__legend">
+          <dt data-source="set">Width</dt>
+          <dd>Set for this screen size and state.</dd>
+          <dt data-source="inherited">Width</dt>
+          <dd>Inherited from a smaller screen size, the default state or an “All” field.</dd>
+          <dt data-source="none">Width</dt>
+          <dd>Not set.</dd>
+          <dt data-kind="override">Width</dt>
+          <dd>A wider screen size sets its own value, and the canvas shows that one. Click the dot to edit or remove it.</dd>
+        </dl>
+      </Popover>
+    </>
   )
 }
