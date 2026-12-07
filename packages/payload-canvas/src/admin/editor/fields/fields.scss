@@ -38,13 +38,83 @@
     text-transform: uppercase;
   }
 
-  // A collapsible with `initCollapsed`: the heading opens and closes it.
-  .builder-field-group--fold > .builder-field-group__label {
-    cursor: pointer;
+  // A collapsible with `initCollapsed` (FieldSection): the heading button, with a chevron, opens
+  // and closes it. The space under the heading is padding inside the fold, so it folds away too.
+  .builder-field-group--fold {
+    gap: 0;
+
+    .builder-fold__inner > .builder-field-group__description,
+    .builder-fold__inner > .builder-field-group__fields {
+      padding-top: calc(var(--base) * 0.5);
+    }
   }
 
-  .builder-field-group--fold:not([open]) {
-    padding-bottom: 0;
+  .builder-field-group__toggle {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 4px;
+    margin: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      color: var(--theme-text);
+    }
+
+    &:focus-visible {
+      border-radius: 2px;
+      outline: 2px solid var(--be-accent, var(--theme-success-500));
+      outline-offset: 2px;
+    }
+  }
+
+  .builder-field-group__chevron {
+    flex: none;
+    transform: rotate(-90deg);
+    transition: transform 120ms var(--be-ease, ease-out);
+  }
+
+  [data-open] > .builder-field-group__toggle .builder-field-group__chevron {
+    transform: none;
+  }
+
+  // The content of a fold (Fold in GroupField.tsx): its height animates both ways, from a grid row
+  // of 0fr to 1fr, and it fades. Closed, it is inert.
+  .builder-fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 200ms var(--be-ease, ease-out),
+      opacity 200ms var(--be-ease, ease-out);
+  }
+
+  [data-open] > .builder-fold {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .builder-fold__inner {
+    min-height: 0;
+    overflow: clip;
+  }
+
+  // Open: the focus rings of the inputs at its edges stay visible.
+  [data-open] > .builder-fold > .builder-fold__inner {
+    overflow-clip-margin: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .builder-fold,
+    .builder-field-group__chevron {
+      transition: none;
+    }
   }
 
   .builder-field-group__description {
@@ -777,7 +847,8 @@
     }
   }
 
-  // A section of a settings panel (PanelSection): a full-width heading row that folds its fields.
+  // A section of a settings panel (PanelSection): a full-width heading row that folds its fields
+  // (a Fold, like the collapsibles above).
   .builder-panel-section {
     margin: 0 -12px;
     border-top: 1px solid var(--be-border);
@@ -792,17 +863,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    width: 100%;
     padding: 10px 12px;
+    border: 0;
+    background: none;
     color: var(--theme-text);
+    font-family: inherit;
     font-size: var(--be-text-m);
     font-weight: var(--be-weight-strong);
-    list-style: none;
+    text-align: left;
     cursor: pointer;
     user-select: none;
-
-    &::-webkit-details-marker {
-      display: none;
-    }
 
     &:hover {
       background: var(--be-hover);
@@ -821,7 +892,7 @@
     transition: transform 120ms var(--be-ease);
   }
 
-  .builder-panel-section[open] > .builder-panel-section__head .builder-panel-section__chevron {
+  .builder-panel-section[data-open] > .builder-panel-section__head .builder-panel-section__chevron {
     transform: none;
   }
 

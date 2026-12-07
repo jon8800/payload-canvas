@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { Field } from 'payload'
 
 import { Icon } from '../icons'
@@ -20,9 +20,42 @@ type Props = {
 }
 
 /**
+ * A heading button that opens and closes the content under it. The height animates both ways
+ * (`grid-template-rows` from `0fr` to `1fr`, see `.builder-fold`); a `<details>` element closes
+ * at once in most browsers. Closed content stays mounted but inert, as in a closed `<details>`.
+ * `open`: open at first.
+ */
+function Fold({
+  open: initial,
+  className,
+  headClassName,
+  head,
+  children,
+}: {
+  readonly open: boolean
+  readonly className: string
+  readonly headClassName: string
+  readonly head: ReactNode
+  readonly children: ReactNode
+}) {
+  const [open, setOpen] = useState(initial)
+  const id = useId()
+  return (
+    <div className={className} data-open={open || undefined}>
+      <button type="button" className={headClassName} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        {head}
+      </button>
+      <div id={id} className="builder-fold" inert={!open}>
+        <div className="builder-fold__inner">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Fields that share the parent's data, under a small heading: a collapsible, or one of several
  * unnamed tabs. Looks like a group, but stores nothing of its own. `collapsed`: a collapsible with
- * `admin.initCollapsed` starts folded, and its heading opens it.
+ * `admin.initCollapsed` starts folded, and its heading (with a chevron) opens it.
  */
 export function FieldSection({
   label,
@@ -37,11 +70,20 @@ export function FieldSection({
 }) {
   if (collapsed !== undefined) {
     return (
-      <details className="builder-field-group builder-field-group--fold" open={!collapsed}>
-        <summary className="builder-field-group__label">{label}</summary>
+      <Fold
+        open={!collapsed}
+        className="builder-field-group builder-field-group--fold"
+        headClassName="builder-field-group__label builder-field-group__toggle"
+        head={
+          <>
+            <Icon name="chevronDown" size={12} className="builder-field-group__chevron" />
+            {label}
+          </>
+        }
+      >
         {description && <p className="builder-field-group__description">{description}</p>}
         <div className="builder-field-group__fields">{children}</div>
-      </details>
+      </Fold>
     )
   }
   return (
@@ -112,12 +154,18 @@ export function FieldTabs({ labels, path, render }: { readonly labels: string[];
  */
 export function PanelSection({ label, open = false, children }: { readonly label: string; readonly open?: boolean; readonly children: ReactNode }) {
   return (
-    <details className="builder-panel-section" open={open}>
-      <summary className="builder-panel-section__head">
-        <span>{label}</span>
-        <Icon name="chevronDown" size={14} className="builder-panel-section__chevron" />
-      </summary>
+    <Fold
+      open={open}
+      className="builder-panel-section"
+      headClassName="builder-panel-section__head"
+      head={
+        <>
+          <span>{label}</span>
+          <Icon name="chevronDown" size={14} className="builder-panel-section__chevron" />
+        </>
+      }
+    >
       <div className="builder-panel-section__fields">{children}</div>
-    </details>
+    </Fold>
   )
 }

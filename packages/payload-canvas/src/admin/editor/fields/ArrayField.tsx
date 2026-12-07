@@ -1,7 +1,7 @@
 'use client'
 
 import { Collapsible, DraggableSortable, FieldLabel, useDraggableSortable } from '@payloadcms/ui'
-import { memo, use, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Field } from 'payload'
 
 import { createId } from '../../../core/ids'
@@ -144,6 +144,29 @@ type RowProps = {
   readonly stateKey: string
 }
 
+/** How long Payload's `Collapsible` animates its height (the default of its `AnimateHeight`). */
+const COLLAPSE_MS = 300
+
+/**
+ * True while a row's fields render: when it is open, and for the length of the close animation
+ * after it closes. Without them the height has nothing to shrink, so the row snapped shut while it
+ * opened smoothly.
+ */
+function useFieldsWhileClosing(open: boolean): boolean {
+  const [wasOpen, setWasOpen] = useState(open)
+  const [closing, setClosing] = useState(false)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    setClosing(!open)
+  }
+  useEffect(() => {
+    if (!closing) return
+    const timer = window.setTimeout(() => setClosing(false), COLLAPSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [closing])
+  return open || closing
+}
+
 /** One row. Memoized: typing in one row does not re-render the others. */
 const ArrayFieldRow = memo(function ArrayFieldRow({
   actions,
@@ -162,6 +185,7 @@ const ArrayFieldRow = memo(function ArrayFieldRow({
   const rowKey = `${stateKey}.${row.id}`
   const context = useMemo(() => ({ rowPath, rowKey }), [rowPath, rowKey])
   const title = rowLabel(row, fields, index, itemLabel)
+  const showFields = useFieldsWhileClosing(!collapsed)
 
   return (
     <div
@@ -179,7 +203,7 @@ const ArrayFieldRow = memo(function ArrayFieldRow({
         onToggle={(next) => actions.setCollapsed(row.id, next)}
       >
         {/* Collapsed rows render no inputs: fewer components, and no uploads or relationships to load. */}
-        {!collapsed && (
+        {showFields && (
           <ArrayRowContext value={context}>
             <div className="builder-field-array__fields">
               <RenderBlockFields fields={fields} data={row} path={rowPath} onChange={(next) => actions.change(row.id, next)} />
