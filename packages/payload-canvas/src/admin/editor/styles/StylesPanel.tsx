@@ -1,9 +1,9 @@
 'use client'
 
-// The Styles tab: while an editable class is edited, its banner; the screen size bar and the legend
-// for the label colours; the visual controls per style group; and last, for developers, the Code
-// section: the classes field (a click on an editable class makes the controls edit it) and, while a
-// class is edited, its other classes and custom CSS.
+// The Styles tab: while an editable class is edited, its banner; the screen size and state row
+// (with the "?" for the label colours); the visual controls per style group; and last, for
+// developers, the Code section: the classes field (a click on an editable class makes the controls
+// edit it) and, while a class is edited, its other classes and custom CSS.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 
@@ -14,10 +14,10 @@ import { ClassManager } from '../classes/ClassManager'
 import { useRuntime } from '../runtime'
 import { useEditor } from '../store'
 import { createValueStore, useValue } from '../valueStore'
-import { ClassBanner, ClassBar, ClassExtras } from './ClassBar'
+import { ClassBanner, ClassBar, ClassExtras, ClassMenu } from './ClassBar'
 import { ClassCss } from './ClassCss'
 import { ClassDialog } from './ClassDialog'
-import { CodeSection } from './CodeSection'
+import { CodeSection, openCodeSection } from './CodeSection'
 import { StylesContext, updateClassName, updateClassStyles, writeClassStyle, writeStyle, type StylesContextValue } from './context'
 import { createReader, variantKey } from './model'
 import { stopEditorKeys } from './popover'
@@ -68,6 +68,8 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
   const editing = targetId === null ? null : (own.find((c) => String(c.id) === String(targetId)) ?? null)
   const className = editing ? (editing.styles ?? '') : blockClassName
   const blockId = block.id
+  // The classes field as one text box instead of chips (the Code section's "Edit as text").
+  const [classesAsText, setClassesAsText] = useState(false)
   const [error] = useState(() => createValueStore<string | null>(null))
   const message = useValue(error)
   // Another block without the class: back to "This block". (The same block may miss the class for
@@ -137,8 +139,19 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
         ) : (
           <p className="builder-styles__hint">Visual style controls are not available yet. Edit the classes in Code below.</p>
         )}
-        <CodeSection count={chipCount}>
-          <ClassBar className={blockClassName} own={own} />
+        <CodeSection
+          count={chipCount}
+          actions={
+            <ClassMenu
+              asText={classesAsText}
+              onAsText={(on) => {
+                setClassesAsText(on)
+                if (on) openCodeSection()
+              }}
+            />
+          }
+        >
+          <ClassBar className={blockClassName} own={own} asText={classesAsText} />
           {editing && <ClassExtras item={editing} />}
           {editing && <ClassCss item={editing} />}
         </CodeSection>

@@ -294,10 +294,17 @@
     text-transform: none;
   }
 
-  // The developer section comes last, a little apart from the visual controls.
-  .builder-styles__section--code {
-    margin-top: 8px;
-    border-top: 1px solid var(--theme-elevation-100);
+  // The Code section's heading row: the toggle, then the classes' "⋯" menu. The section above
+  // draws the only divider (a top border here made a second line 8 px under it).
+  .builder-styles__section-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    > .builder-styles__section-head {
+      flex: 1;
+      min-width: 0;
+    }
   }
 
   .builder-styles__sub-head {

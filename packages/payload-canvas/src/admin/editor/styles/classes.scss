@@ -13,18 +13,12 @@
     }
   }
 
-  .builder-classes__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 20px;
-  }
-
   .builder-classes__menu {
     display: grid;
     place-items: center;
     width: 22px;
-    height: 20px;
+    flex: none;
+    height: 22px;
     margin-right: -3px;
     padding: 0;
     border: 0;

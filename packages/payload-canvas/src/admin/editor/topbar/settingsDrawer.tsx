@@ -56,6 +56,28 @@ ${at} .doc-drawer__header .id-label a { color: inherit; }
   )
 }
 
+/**
+ * Payload puts sidebar fields (`admin.position: 'sidebar'`) in a column of their own, at least
+ * 325 px wide, and stacks them under the main fields only when the window is narrower than
+ * 1024 px. The settings drawer is at most 720 px wide on any window, so two columns leave both
+ * cramped. In the drawer the sidebar fields always go under the main fields, as Payload lays
+ * them out on a small screen (its `mid-break` rules for `.document-fields`).
+ */
+export function SettingsDrawerOneColumn({ slug }: { slug: string }) {
+  const at = drawerSelector(slug)
+  return (
+    <style>{`
+${at} .document-fields { display: block; --main-gutter-h-left: var(--gutter-h); --main-gutter-h-right: var(--gutter-h); --sidebar-gutter-h-left: var(--gutter-h); --sidebar-gutter-h-right: var(--gutter-h); }
+${at} .document-fields__main { width: 100%; min-height: initial; }
+${at} .document-fields__edit { border-right: 0; border-left: 0; }
+${at} .document-fields__fields > .tabs-field, ${at} .document-fields__fields > .group-field { margin-right: calc(var(--gutter-h) * -1); }
+${at} .document-fields__sidebar-wrap { position: static; width: 100%; min-width: 0; height: auto; border-left: 0; }
+${at} .document-fields__sidebar { padding-bottom: calc(var(--base) * 3.5); overflow: visible; }
+${at} .document-fields__sidebar-fields { gap: var(--base); padding-top: 0; padding-bottom: 0; }
+`}</style>
+  )
+}
+
 /** Slug of the builder's settings drawer. Null outside the builder view. */
 export const SettingsDrawerSlug = createContext<string | null>(null)
 

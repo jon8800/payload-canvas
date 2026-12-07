@@ -26,7 +26,7 @@ import type { PublishProblem } from './problems'
 import { formatSaveTime } from './saveTime'
 import { RouterIntercept } from './screens/DrawerRouter'
 import { DrawerWidth } from './screens/DrawerWidth'
-import { SettingsDrawerIdAtEnd, SettingsDrawerReload, SettingsDrawerSlug } from './settingsDrawer'
+import { SettingsDrawerIdAtEnd, SettingsDrawerOneColumn, SettingsDrawerReload, SettingsDrawerSlug } from './settingsDrawer'
 import { useDrawerLabels } from './drawerLabels'
 import { focusDrawerField } from './settingsFocus'
 
@@ -219,6 +219,7 @@ export function PageSettings() {
       {/* The settings drawer holds a few document fields, not a whole page: narrow, on the right. */}
       <DrawerWidth slug={drawerSlug} width="min(720px, calc(100% - var(--gutter-h)))" />
       <SettingsDrawerIdAtEnd slug={drawerSlug} />
+      <SettingsDrawerOneColumn slug={drawerSlug} />
       <SettingsDrawerSlug value={drawerSlug}>
         <SettingsDrawerReload value={reload}>
           <RouterIntercept intercept={intercept}>

@@ -1,11 +1,11 @@
 'use client'
 
-// The classes field of the block (or part) with its "⋯" menu, in the Styles panel's Code section;
+// The classes field of the block (or part) and its "⋯" menu (in the heading), in the Styles panel's Code section;
 // and while the controls edit an editable class, the banner at the top of the panel with how far a
 // change reaches and Publish, Rename and Delete. `ClassChips` (RawClasses.tsx) draws the field.
 
 import { useModal } from '@payloadcms/ui'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 import { plural, usageText, type BuilderClass } from '../../../classes/shared'
 import { CLASS_MANAGER_SLUG } from '../classes/ClassManager'
@@ -20,16 +20,15 @@ import './classes.scss'
 
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
 
-/** `className`: the block's (or part's) own classes. `own`: the editable classes among them. */
-export function ClassBar({ className, own }: { className: string; own: BuilderClass[] }) {
+/**
+ * The "⋯" in the Code section's heading: a new class from the styles, the class manager, the
+ * import of the site's code classes, and the classes as one text box (`asText`).
+ */
+export function ClassMenu({ asText, onAsText }: { asText: boolean; onAsText: (on: boolean) => void }) {
   const runtime = useRuntime()
   const classes = runtime.classes
-  const { blockId, part, editingClass: editing, tokens } = useStyles()
-  const [asText, setAsText] = useState(false)
+  const { blockId, part, tokens } = useStyles()
   const { openModal } = useModal()
-  const owner = part ? 'this part' : 'this block'
-  const label = part ? 'Classes of this part' : 'Classes of this block'
-  const write = (next: string, mergeKey?: string) => writeClassName(runtime, { blockId, part }, next, mergeKey)
   // Code classes (`@utility` in the site's CSS) that are not editable classes yet.
   const codeOnly = classes ? (tokens.siteClasses ?? []).filter((c) => !classes.byName(c.name)).length : 0
 
@@ -56,19 +55,30 @@ export function ClassBar({ className, own }: { className: string; own: BuilderCl
           'separator',
         ] satisfies MenuEntry[])
       : []),
-    { label: 'Edit as text', icon: 'compose', checked: asText, run: () => setAsText(!asText) },
+    { label: 'Edit as text', icon: 'compose', checked: asText, run: () => onAsText(!asText) },
   ]
 
   return (
+    <MenuButton className="builder-classes__menu" triggerLabel="Class actions" tooltip="New class, manage classes, import, edit as text" label="Classes" items={menu}>
+      <Icon name="more" size={14} />
+    </MenuButton>
+  )
+}
+
+/**
+ * `className`: the block's (or part's) own classes. `own`: the editable classes among them.
+ * `asText`: the classes as one text box instead of chips (`ClassMenu`'s "Edit as text").
+ */
+export function ClassBar({ className, own, asText }: { className: string; own: BuilderClass[]; asText: boolean }) {
+  const runtime = useRuntime()
+  const classes = runtime.classes
+  const { blockId, part, editingClass: editing } = useStyles()
+  const owner = part ? 'this part' : 'this block'
+  const label = part ? 'Classes of this part' : 'Classes of this block'
+  const write = (next: string, mergeKey?: string) => writeClassName(runtime, { blockId, part }, next, mergeKey)
+
+  return (
     <div className="builder-classes" data-editing={editing ? '' : undefined}>
-      <div className="builder-classes__head">
-        <span className="builder-styles__raw-label" aria-hidden="true" data-tooltip="Tailwind classes and your site’s own classes" data-tooltip-side="top">
-          Classes
-        </span>
-        <MenuButton className="builder-classes__menu" triggerLabel="Class actions" tooltip="New class, manage classes, import, edit as text" label="Classes" items={menu}>
-          <Icon name="more" size={14} />
-        </MenuButton>
-      </div>
       {asText ? (
         <ClassText value={className} onChange={write} label={label} />
       ) : (
