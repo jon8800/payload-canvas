@@ -42,16 +42,17 @@ function asField(value: unknown): LooseField | null {
 /**
  * Fields that hold data, in order. Rows, collapsibles, unnamed groups and unnamed tabs are
  * flattened into their parent. Named tabs come back as `group` fields. UI, join and virtual
- * fields are skipped because they store nothing.
+ * fields are skipped because they store nothing. `withVirtual` keeps virtual fields: they store
+ * nothing, but a read gives them a value (an `afterRead` hook), so a template can show them.
  */
-export function dataFields(fields: readonly unknown[] | undefined): DataField[] {
+export function dataFields(fields: readonly unknown[] | undefined, options: { withVirtual?: boolean } = {}): DataField[] {
   const out: DataField[] = []
   for (const raw of fields ?? []) {
     const field = asField(raw)
     if (!field) continue
-    if (field.type === 'ui' || field.type === 'join' || field.virtual) continue
+    if (field.type === 'ui' || field.type === 'join' || (field.virtual && !options.withVirtual)) continue
     if (field.type === 'row' || field.type === 'collapsible' || (field.type === 'group' && !field.name)) {
-      out.push(...dataFields(field.fields))
+      out.push(...dataFields(field.fields, options))
       continue
     }
     if (field.type === 'tabs') {
@@ -61,7 +62,7 @@ export function dataFields(fields: readonly unknown[] | undefined): DataField[] 
         if (typeof tab.name === 'string' && tab.name) {
           out.push({ ...(tab as Omit<LooseField, 'type'>), type: 'group', name: tab.name, fields: tabFields })
         } else {
-          out.push(...dataFields(tabFields))
+          out.push(...dataFields(tabFields, options))
         }
       }
       continue

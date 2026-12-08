@@ -669,7 +669,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
               skip: Object.fromEntries(
                 Object.entries(builderOptions).map(([slug, o]) => {
                   const field = o.field ?? 'layout'
-                  const plugin = [field, cssFieldName(field), richTextFieldName(field), DOCUMENT_TEMPLATE_FIELD]
+                  // Hidden fields count as bindable, so the plugin's own hidden ones are named here.
+                  const plugin = [field, cssFieldName(field), richTextFieldName(field), builderConfigFieldName(field), DOCUMENT_TEMPLATE_FIELD]
                   return [slug, new Set(references ? [...plugin, references.field] : plugin)]
                 }),
               ),

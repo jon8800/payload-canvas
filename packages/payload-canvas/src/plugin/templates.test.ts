@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { CollectionConfig, Config, Field } from 'payload'
 
+import { findBindingField, itemSources, scopeSources } from '../core/bindings'
 import type { BindingField, BuilderClientConfig } from '../core/types'
 import { websiteBuilder } from './index'
 import { bindingSources, templatesCollection, TEMPLATES_CONFIG_KEY, validateConditions } from './templates'
@@ -17,11 +18,21 @@ const posts: CollectionConfig = {
     { name: 'featuredImage', type: 'upload', relationTo: 'media' },
     { name: 'author', type: 'relationship', relationTo: 'users' },
     { name: 'categories', type: 'relationship', relationTo: 'categories', hasMany: true },
-    { name: 'secret', type: 'text', admin: { hidden: true } },
+    { name: 'secret', type: 'text', hidden: true },
+    // Hidden in the admin and virtual: an afterRead hook fills it, so templates can show it.
+    { name: 'readingTime', type: 'text', virtual: true, admin: { hidden: true, readOnly: true } },
+    { name: 'internalNote', type: 'text', admin: { hidden: true } },
     { name: 'note', type: 'ui', admin: { components: { Field: 'x' } } } as Field,
     { type: 'row', fields: [{ name: 'excerpt', type: 'textarea', label: 'Summary' }] },
     { name: 'seo', type: 'group', fields: [{ name: 'description', type: 'text' }] },
-    { name: 'faqs', type: 'array', fields: [{ name: 'question', type: 'text' }] },
+    {
+      name: 'faqs',
+      type: 'array',
+      fields: [
+        { name: 'question', type: 'text' },
+        { name: 'anchor', type: 'text', virtual: true, admin: { hidden: true, readOnly: true } },
+      ],
+    },
     { type: 'tabs', tabs: [{ name: 'extra', fields: [{ name: 'color', type: 'text' }] }] },
     { name: 'layout', type: 'json' },
   ],
@@ -49,10 +60,29 @@ describe('bindingSources', () => {
   it('gives array rows their id, which Payload adds', () => {
     assert.deepEqual(find(list, 'faqs')?.children?.map((f) => [f.path, f.type]), [
       ['faqs.question', 'text'],
+      ['faqs.anchor', 'text'],
       ['faqs.id', 'text'],
     ])
   })
-  it('skips hidden, ui and plugin fields and adds id and timestamps', () => {
+  it('keeps fields hidden only in the admin and virtual fields: a read gives them a value', () => {
+    for (const path of ['readingTime', 'internalNote', 'faqs.anchor']) assert.ok(findBindingField(list, path), path)
+    // A repeat over the array offers the row's hidden virtual field, so a bound chip finds it.
+    const row = itemSources({ id: 'r', type: 'repeat', props: { path: 'faqs' } }, list, sources)
+    assert.ok(findBindingField(row ?? [], 'anchor'))
+    assert.ok(findBindingField(row ?? [], 'question'))
+  })
+  it('a block in a repeat item binds to the row, not to the collection root', () => {
+    const layout = {
+      version: 1 as const,
+      blocks: [{ id: 'r', type: 'repeat', props: { path: 'faqs' }, slots: { item: [{ id: 'h', type: 'heading', bindings: { text: 'anchor' } }] } }],
+    }
+    const scope = scopeSources(layout, 'h', sources, 'posts') ?? []
+    assert.ok(findBindingField(scope, 'anchor'))
+    // `title` is a field of the post, not of the row: inside the row it is `$parent.title`.
+    assert.equal(findBindingField(scope, 'title'), undefined)
+    assert.ok(findBindingField(scope, '$parent.title'))
+  })
+  it('skips fields Payload never sends (hidden: true), ui and plugin fields, and adds id and timestamps', () => {
     for (const path of ['secret', 'note', 'layout']) assert.equal(find(list, path), undefined)
     for (const path of ['id', 'createdAt', 'updatedAt']) assert.ok(find(list, path), path)
   })
@@ -118,6 +148,11 @@ describe('websiteBuilder with templates', () => {
     }
     const postFields = builderConfig('posts').templates!.sources.posts
     assert.ok(!postFields.some((f) => ['layout', 'layoutCss', 'template'].includes(f.path)))
+    // None of the fields the plugin adds, hidden or not, is offered for binding.
+    const own = new Set(posts.fields.flatMap((f) => ('name' in f ? [f.name] : [])))
+    const added = bySlug('posts').fields.flatMap((f) => ('name' in f && !own.has(f.name) ? [f.name] : []))
+    assert.ok(added.length > 2, added.join())
+    assert.deepEqual(postFields.filter((f) => added.includes(f.path)).map((f) => f.path), [])
     assert.ok((config.custom as Record<string, unknown>)[TEMPLATES_CONFIG_KEY])
   })
   it('limits the collection list to collections with a url', () => {

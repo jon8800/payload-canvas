@@ -53,14 +53,22 @@ function humanize(name: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase()
 }
 
+/**
+ * A field Payload never sends (`hidden: true`): there is no value to bind. A field hidden only in
+ * the admin (`admin.hidden`, `admin.disabled`) still has its value in every read, so it stays
+ * bindable: a hidden virtual field with an `afterRead` hook is the usual way to give a template a
+ * computed value.
+ */
 function isHidden(field: DataField): boolean {
-  const f = field as DataField & { hidden?: unknown; admin?: { hidden?: unknown; disabled?: unknown } }
-  return f.hidden === true || f.admin?.hidden === true || f.admin?.disabled === true
+  return (field as DataField & { hidden?: unknown }).hidden === true
 }
+
+/** Data fields and virtual fields: a read gives both a value. */
+const readFields = (fields: unknown[] | undefined) => dataFields(fields, { withVirtual: true })
 
 /** The fields of a collection that store data, plus the ones Payload adds (id, timestamps, upload data). */
 function ownFields(collection: LooseCollection, skip: ReadonlySet<string>): DataField[] {
-  const fields = dataFields(collection.fields as unknown[]).filter(
+  const fields = readFields(collection.fields as unknown[]).filter(
     (f) => !skip.has(f.name) && !isHidden(f) && !f.name.startsWith('_'),
   )
   const names = new Set(fields.map((f) => f.name))
@@ -91,7 +99,7 @@ function walk(
     if (field.hasMany) out.hasMany = true
     if ((field.type === 'select' || field.type === 'radio') && field.options) out.options = optionList(field)
     if (field.type === 'group' || field.type === 'array') {
-      const children = walk(dataFields(field.fields).filter((f) => !isHidden(f)), path, byslug, hops, skipFor)
+      const children = walk(readFields(field.fields).filter((f) => !isHidden(f)), path, byslug, hops, skipFor)
       // Payload gives every array row an `id` that the config does not list.
       if (field.type === 'array' && !children.some((child) => child.path === `${path}.id`)) children.push({ path: `${path}.id`, label: 'Row ID', type: 'text' })
       if (children.length > 0) out.children = children

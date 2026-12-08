@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.34] - 2026-12-08
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.34`.
+
+### Fixed
+
+- **A bound chip no longer says a field is missing when the field exists.** The binding sources dropped virtual fields and fields with `admin.hidden` or `admin.disabled`, at the top level and in array rows. So a block in a repeat bound to a hidden virtual row field (filled by an `afterRead` hook) showed "<Collection> has no field …", while the site rendered the value. These fields are bindable now, and the picker lists them. `hidden: true` fields (Payload never sends them) and the plugin's own fields (including its hidden builder config field) stay out. `dataFields` takes `{ withVirtual: true }`.
+
 ## [0.6.33] - 2026-12-08
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.33`.
