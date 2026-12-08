@@ -1,7 +1,8 @@
-import { createElement, Fragment, type ReactNode } from 'react'
+import { createElement } from 'react'
 import { LIST_EMPTY_SLOT, LIST_ITEM_SLOT } from '../../core'
 import { LIST_PAGES_PROP, type ListPages } from '../render/lists'
 import type { BlockComponentProps } from '../render/types'
+import { Pager } from './Pager'
 import { asText } from './placeholder'
 import { CONTENTS_ATTRIBUTE } from '../render/listChildren'
 
@@ -21,12 +22,23 @@ const tagOf = (as: unknown): 'div' | 'ul' | 'ol' => (as === 'ul' || as === 'ol' 
  * With page links, a plain wrapper (the block element, no classes) holds two elements: the items
  * with the block's classes, and the pager. So a grid of items never makes the pager a grid cell.
  */
-export function CollectionList({ props, className, attributes, slots, partAttributes, mode }: BlockComponentProps) {
+export function CollectionList({ block, props, className, attributes, slots, partAttributes, mode, clientLinks }: BlockComponentProps) {
   const items = slots[LIST_ITEM_SLOT]
   const empty = slots[LIST_EMPTY_SLOT]
   if (!items && !empty && mode !== 'canvas') return null
   const pages = props[LIST_PAGES_PROP] as ListPages | undefined
-  const pager = pages && pages.links.length > 1 ? pagerOf(pages, props.pagerLabel, partAttributes) : null
+  const pager =
+    pages && pages.links.length > 1 ? (
+      <Pager
+        pages={pages}
+        label={asText(props.pagerLabel).trim() || 'Pages'}
+        className={partAttributes.pager?.className}
+        linkClassName={partAttributes.pageLink?.className}
+        listId={block.id}
+        // The site's link component: client-side navigation (never on the canvas).
+        clientLinks={clientLinks === true && mode === 'site'}
+      />
+    ) : null
   // The empty slot takes its own classes (`partClassName.empty`) through its slot attributes.
   const emptyBox = empty ? <div {...partAttributes[LIST_EMPTY_SLOT]}>{empty}</div> : null
   if (props.as === 'none') {
@@ -48,21 +60,5 @@ export function CollectionList({ props, className, attributes, slots, partAttrib
       {list}
       {pager}
     </div>
-  )
-}
-
-/** The page links under a paginated collection list. */
-function pagerOf(pages: ListPages, label: unknown, partAttributes: BlockComponentProps['partAttributes']): ReactNode {
-  return (
-    <nav aria-label={asText(label).trim() || 'Pages'} className={partAttributes.pager?.className}>
-      {pages.links.map((link) => (
-        <Fragment key={link.page}>
-          {link.gapBefore && <span data-page-gap="" aria-hidden="true">…</span>}
-          <a href={link.href} aria-current={link.current ? 'page' : undefined} className={partAttributes.pageLink?.className}>
-            {link.page}
-          </a>
-        </Fragment>
-      ))}
-    </nav>
   )
 }

@@ -918,7 +918,8 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'matches once per page build. "paginate": "pages" shows "limit" items per page with crawlable ?page=N links ' +
         'under the list (style them with "partClassName" "pager" for the <nav> and "pageLink" for each link; the current link has aria-current="page"; long ' +
         'lists show "…" gaps as <span data-page-gap>). Two paginated lists on one page need their own "pageParam" ' +
-        '(default "page"), for example "reviewsPage". "pagerLabel" names the page links for screen readers (default "Pages"). ' +
+        '(default "page"), for example "reviewsPage". A site route can put the page number in the path instead ' +
+        '(/blog/page/2, the "pagePath" option of loadLayoutData); that is the route\'s choice, not a prop. "pagerLabel" names the page links for screen readers (default "Pages"). ' +
         'The "empty" slot shows instead of the ' +
         'items when no document matches (e.g. a text "No posts yet"); it renders in its own div, styled ' +
         'with "partClassName": { "empty": "col-span-full ..." }.',

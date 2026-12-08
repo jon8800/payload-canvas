@@ -23,8 +23,9 @@ export const defaultComponents: BlockComponents = {
   text: Text,
   richText: RichText,
   image: Image,
-  // They render links with RenderLayout's `linkComponent` (for example `next/link`). The menu is a
-  // client component: it gets `clientLinks` and renders `next/link` itself.
+  // They render links with RenderLayout's `linkComponent` (for example `next/link`). The menu (and
+  // the collection list's page links) are client components: they get `clientLinks` and render
+  // `next/link` themselves.
   button: withLinkComponent(Button),
   link: withLinkComponent(Link),
   menu: withClientLinks(Menu),
@@ -33,7 +34,8 @@ export const defaultComponents: BlockComponents = {
   divider: Divider,
   video: Video,
   field: Field,
-  collectionList: CollectionList,
+  // Its page links navigate on the client with `clientLinks` (a client `Pager`).
+  collectionList: withClientLinks(CollectionList),
   // A repeat wraps its rows the same way.
   repeat: CollectionList,
   // The live saved section block: the plugin adds its definition when saved sections are on.

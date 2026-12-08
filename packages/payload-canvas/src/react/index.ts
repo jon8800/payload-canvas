@@ -60,7 +60,10 @@ export { loadLayoutData, resolveLayoutData, urlResolver, type LoadLayoutOptions 
 export { attachSections } from './render/sections'
 export {
   attachListItems,
+  isPagePath,
+  LIST_BASE_PATH_PROP,
   LIST_PAGE_PARAMS_PROP,
+  PAGE_TOKEN,
   LIST_PAGES_PROP,
   listItemsOf,
   listQueries,

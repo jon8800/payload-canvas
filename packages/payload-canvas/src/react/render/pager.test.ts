@@ -6,8 +6,9 @@ import type { Payload } from 'payload'
 
 import { builtinBlocks, defaultBlocks, filterHref } from '../../blocks'
 import type { Block, Layout } from '../../core'
+import { FilterLink } from '../components/builtins/FilterLink'
 import { loadLayoutData, RenderLayout } from '../index'
-import { LIST_PAGE_PARAMS_PROP, listQueries, loadedLists, pageLinks, pageParamOf, pageWindow, withPageParams } from './lists'
+import { LIST_BASE_PATH_PROP, LIST_PAGE_PARAMS_PROP, listQueries, loadedLists, pageLinks, pageParamOf, pageWindow, withPageParams } from './lists'
 
 const blocks = [...defaultBlocks(), ...builtinBlocks({ include: ['filterLink'] })]
 const docs = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, title: `Doc ${i + 1}` }))
@@ -81,6 +82,58 @@ describe('pager', () => {
     // Without page links there is one element, with the block's classes.
     const single = await loadLayoutData({ version: 1, blocks: [{ ...block, props: { ...block.props, paginate: 'none' } }] }, blocks, fakePayload())
     assert.match(renderToStaticMarkup(createElement(RenderLayout, { layout: single, blocks })), /^<div class="grid md:grid-cols-3 builder-css"><p/)
+  })
+})
+
+describe('page numbers in the path (pagePath)', () => {
+  it('pageLinks puts the page in the pattern, page 1 at the bare path, and keeps the query', () => {
+    assert.deepEqual(pageLinks({ page: '9', tag: 'css' }, 2, 3, 'page', '/blog', '/blog/page/{page}').links.map((l) => l.href), [
+      '/blog?tag=css',
+      '/blog/page/2?tag=css',
+      '/blog/page/3?tag=css',
+    ])
+    // Without a path, page 1 is the pattern with 1. Without the token, the query form stays.
+    assert.equal(pageLinks(null, 1, 2, 'page', '', '/blog/page/{page}').links[0]!.href, '/blog/page/1')
+    assert.equal(pageLinks(null, 1, 2, 'page', '/blog', '/blog/page').links[1]!.href, '/blog?page=2')
+    assert.equal(pageLinks(null, 1, 5).totalPages, 5)
+  })
+
+  it('loadLayoutData shows currentPage, links to path addresses and sends filter links to page 1', async () => {
+    const layout: Layout = { version: 1, blocks: [filter, list('a', {}), list('b', { pageParam: 'rp' })] }
+    const loaded = await loadLayoutData(layout, blocks, fakePayload(), {
+      path: '/blog',
+      pagePath: '/blog/page/{page}',
+      currentPage: 3,
+      query: { page: '7', rp: '2' },
+    })
+    const [main, reviews] = loadedLists(loaded)
+    // The path's page wins over ?page=; a list with its own parameter still reads the query.
+    assert.deepEqual(main!.docs.map((d) => d.id), [5, 6])
+    assert.equal(main!.pages?.current, 3)
+    assert.equal(main!.pages?.totalPages, 20)
+    assert.deepEqual(main!.pages?.links.slice(0, 3).map((l) => l.href), ['/blog?rp=2', '/blog/page/2?rp=2', '/blog/page/3?rp=2'])
+    // Another list's links stay on this page's address, without ?page=.
+    assert.equal(reviews!.pages?.current, 2)
+    assert.deepEqual(reviews!.pages?.links.slice(0, 2).map((l) => l.href), ['/blog/page/3', '/blog/page/3?rp=2'])
+    assert.equal(loaded.blocks[0]!.props?.[LIST_BASE_PATH_PROP], '/blog')
+    // The filter link goes to the bare path (page 1), also before hydration.
+    const html = renderToStaticMarkup(
+      createElement(FilterLink, { block: filter, props: loaded.blocks[0]!.props ?? {}, className: '', slots: {}, attributes: {}, partAttributes: {}, mode: 'site' }),
+    )
+    assert.match(html, /href="\/blog\?category=news"/)
+  })
+
+  it('without currentPage a pagePath route shows page 1; a page past the last is visible to the route', async () => {
+    const one = await loadLayoutData({ version: 1, blocks: [list('a', {})] }, blocks, fakePayload(), { path: '/blog', pagePath: '/blog/page/{page}', query: { page: '4' } })
+    assert.equal(loadedLists(one)[0]!.pages?.current, 1)
+    const past = await loadLayoutData({ version: 1, blocks: [list('a', {})] }, blocks, fakePayload(), { path: '/blog', pagePath: '/blog/page/{page}', currentPage: 99 })
+    const pages = loadedLists(past)[0]!.pages!
+    assert.ok(pages.current > pages.totalPages)
+  })
+
+  it('without pagePath, filter links get no base path', async () => {
+    const loaded = await loadLayoutData({ version: 1, blocks: [filter, list('a', {})] }, blocks, fakePayload(), { path: '/blog' })
+    assert.equal(loaded.blocks[0]!.props?.[LIST_BASE_PATH_PROP], undefined)
   })
 })
 

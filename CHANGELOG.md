@@ -4,6 +4,25 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.33] - 2026-12-08
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.33`.
+
+### Added
+
+- **Page numbers in the path.** `loadLayoutData` takes `pagePath` (`'/blog/page/{page}'`, `PAGE_TOKEN`) and `currentPage` (the number the route read from its path). Paginated lists that use `page` then link to `/blog/page/2`, with page 1 at `path` (`/blog`), and show `currentPage`; `?page=` is ignored. Lists with their own `pageParam` keep `?<param>=N` on the current address. Filter links go to `path`, so a new filter starts at page 1 (the runtime `$basePath` prop, `LIST_BASE_PATH_PROP`). `pageLinks` takes the pattern as a sixth argument and `withPageParams` the base path as a third.
+- **`ListPages.totalPages`,** and `loadedLists(layout)` gives each paginated list its `pages`, so a route can send a 404 for a page past the last. A paginated list now always carries `$pages`, also with one page.
+
+### Changed
+
+- **Filter links use the site's link component.** With `RenderLayout`'s `linkComponent`, the filter link is `next/link` with `scroll={false}` (marked with `withClientLinks`): a filter changes the list without a page load and keeps the scroll position. Its `aria-current` follows client-side navigation (the Navigation API's `currententrychange`, and `popstate`), with no hydration mismatch. Plain `<a href>` without JavaScript and on the canvas.
+- **Page links use the site's link component.** The collection list's page links are a client `Pager`: `next/link` with `linkComponent` set, keeping the scroll position and then scrolling the top of the list into view when it is above the screen. Plain `<a href>` otherwise.
+
+### Fixed
+
+- **Bindings to an array row's `id`.** The binding sources list `id` for every array field's rows ("Row ID"), so the inspector no longer says the collection has no field "id".
+- **Server blocks inside list and repeat items on the canvas** get the item's values (`$index`, the row's fields and `id`). The canvas sent the stored block, and the server bound it to the page's document, where `$index` and the row do not exist. `$index` bound to a number prop is a number; a text prop gets text.
+
 ## [0.6.32] - 2026-12-04
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.32`.

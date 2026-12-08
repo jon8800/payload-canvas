@@ -1541,8 +1541,10 @@ builtinBlocks({ embed: { canEdit: ({ req }) => req.user?.role === 'admin' } })
 
 - Props: `param`, `value` and `multiple`. An empty `param` clears every query value (the "All" link). An empty `value` clears its param. `multiple` adds or removes the value in a comma list (`?tag=css,react`) instead of replacing it. The page's other query values stay.
 - The current filter gets `aria-current="true"`. Style it with `aria-[current=true]:` classes.
-- A new filter starts the lists at page 1: the link drops `page`, and the `pageParam` of every paginated list in the same layout (`loadLayoutData` and the canvas give each filter link these as the runtime `$pageParams` prop). Limit: a list in another layout (a page region) is not known, so its own page param stays.
-- It is a client component that reads the browser's URL. The server renders a relative href (`?category=news`), so the link works before the script runs and search engines can follow it. The active state and the kept query values appear after hydration.
+- A new filter starts the lists at page 1: the link drops `page`, and the `pageParam` of every paginated list in the same layout (`loadLayoutData` and the canvas give each filter link these as the runtime `$pageParams` prop). On a page whose path holds the page number (`pagePath`, see [Picked documents, random order and pages](#picked-documents-random-order-and-pages)), the link goes to the bare path: `/blog/page/3` links to `/blog?category=news` (the runtime `$basePath` prop). Limit: a list in another layout (a page region) is not known, so its own page param stays.
+- It is a client component that reads the browser's URL. The server renders a relative href (`?category=news`, or `/blog?category=news` with `pagePath`), so the link works before the script runs and search engines can follow it. The active state and the kept query values appear after hydration, with no hydration mismatch.
+- With `RenderLayout`'s `linkComponent` set (0.6.33), the link is `next/link` with `scroll={false}`: a click changes the list without a page load, and the page keeps its scroll position. Without it, and on the canvas, it is a plain `<a href>`. Used directly in client code with a `linkComponent` prop, it renders that component (without `scroll`).
+- `aria-current` follows client-side navigation: the link listens to `popstate` (Back and Forward) and to the Navigation API's `currententrychange` (`history.pushState`, which next/link calls). A browser without the Navigation API updates the state on Back and Forward and on the next page load only.
 - `filterHref(path, query, { param, value, multiple, pageParams })` is the same rule as a pure function, for a component of your own. In a client component (`'use client'`), import it from `payload-canvas/blocks/client`. That entry holds only the helper. `payload-canvas/blocks` has it too, but a client file that imports from there ships every block definition (labels, field options, AI notes) to each visitor: about 11 KB gzipped on one site. A server component can use either entry.
 - Send `noindex, follow` for filtered URLs.
 
@@ -2914,7 +2916,7 @@ Only published templates count (all templates in draft mode). Templates with an 
 | A fallback chain | `"subtitle\|title"` | The first path that has a value. |
 | Formatters | `"publishedAt\|date:en-GB:Europe/London"`, `"price\|currency:EUR"`, `"summary\|truncate:160"` | Text. See the table below. Put them after the paths: `"subtitle\|title\|uppercase"`. |
 | A template string | `{ "text": "Read about {{title}}" }`, `"From {{price\|currency:EUR}}"` | Text with each `{{expression}}` filled in. A missing expression becomes empty. When every expression is missing, the prop keeps its own value. |
-| `$item`, `$index` | `{ "image": "$item" }`, `"{{$index}}."` | Inside a repeat: the row value itself. Inside a list or repeat item: the item number, from 1. |
+| `$item`, `$index` | `{ "image": "$item" }`, `"{{$index}}."` | Inside a repeat: the row value itself. Inside a list or repeat item: the item number, from 1. A number prop gets a number, a text prop text. |
 | `$parent.<path>` | `"$parent.name"` | Inside a list or repeat item: the enclosing document (the page's document, the listed document, or the outer row). |
 | `$page.<path>` | `"$page.title"` | Anywhere: the page's own document, also inside list and repeat items. |
 
@@ -3046,12 +3048,48 @@ Lists load with the visitor's access (`overrideAccess: false`). The site (`loadL
 
 - Style the links as parts (`partClassName`, the **Style target** select): `pager` is the `<nav>` around the links (a new list starts with `flex flex-wrap gap-2`), `pageLink` is each link. The current page has `aria-current="page"`, so `aria-[current=page]:font-bold` styles it. A gap is `<span data-page-gap aria-hidden="true">…</span>`: style it with `[&_[data-page-gap]]:` classes on `pager`.
 - With page links, the list renders a wrapper without classes that holds the items (with the block's classes) and then the `<nav>`, so a grid of items never takes the pager as a cell.
-- The page links are plain `<a href>` links, so search engines can crawl every page. Give `?page=N` pages their own canonical URL (with the page), not the first page.
+- The page links are `<a href>` links, so search engines can crawl every page. Give `?page=N` pages their own canonical URL (with the page), not the first page.
+- With `RenderLayout`'s `linkComponent` set (0.6.33), the page links are `next/link` links: a click loads the next page without a full reload. The page keeps its scroll position, and then the top of the list scrolls into view if it is above the screen. A sticky header keeps its room with `scroll-margin-top` on the list (`scroll-mt-24`). Without `linkComponent`, and on the canvas, they are plain `<a href>` links, and the browser opens the new page at the top.
 - Two paginated lists on one page share `page` unless one sets its own `pageParam`.
 - On the canvas a paginated list shows page 1 with its links.
 - Lists inside hidden blocks (hidden by hand or by visibility conditions) send no query on the site. The canvas shows hidden blocks dimmed, so it loads their lists.
-- After `loadLayoutData`, a paginated list carries its links as the runtime `$pages` prop (`LIST_PAGES_PROP`, type `ListPages`). A custom collection list component can render them its own way.
+- After `loadLayoutData`, a paginated list carries its links as the runtime `$pages` prop (`LIST_PAGES_PROP`, type `ListPages`: `current`, `totalPages` and `links`). A custom collection list component can render them its own way.
 - Not built: a "Load more" button. Use the page links.
+
+**Page numbers in the path** (0.6.33). For addresses such as `/blog/page/2`, with page 1 at `/blog`, give `loadLayoutData` the pattern and the page number the route read from its path:
+
+| Option | What it does |
+| --- | --- |
+| `pagePath` | The address of page N, with a `{page}` token (`PAGE_TOKEN`): `'/blog/page/{page}'`. A value without the token is ignored. |
+| `currentPage` | The page number from the route's path (`2` for `/blog/page/2`). With `pagePath` and without `currentPage`, page 1. The `?page=` query is ignored then. |
+| `path` | Page 1 (`'/blog'`), as before. Without it, page 1 is the pattern with `1`. |
+
+```tsx
+// app/(site)/blog/page.tsx shows page 1; app/(site)/blog/page/[n]/page.tsx shows the others.
+import { notFound } from 'next/navigation'
+import { loadedLists, loadLayoutData } from 'payload-canvas/react/server'
+
+export default async function BlogPage({ params, searchParams }: { params: Promise<{ n: string }>; searchParams: Promise<Record<string, string>> }) {
+  const n = Number((await params).n)
+  if (!Number.isInteger(n) || n < 2) notFound() // page 1 lives at /blog
+  const layout = await loadLayoutData(page.layout, blocks, payload, {
+    path: '/blog',
+    pagePath: '/blog/page/{page}',
+    currentPage: n,
+    query: await searchParams,
+  })
+  // A page past the last one: a real 404.
+  const pages = loadedLists(layout).find((list) => list.pages)?.pages
+  if (pages && pages.current > Math.max(pages.totalPages, 1)) notFound()
+  return <RenderLayout layout={layout} blocks={blocks} linkComponent={Link} />
+}
+```
+
+- Only the lists that use the `page` parameter take the path addresses (the path holds one page number). A list with its own `pageParam` keeps `?<param>=N`, on the current address: `/blog/page/3?reviewsPage=2`.
+- The links keep the rest of the query (`/blog/page/2?category=news`) and never carry `?page=`.
+- Filter links go to `path` (page 1) when a filter changes.
+- The canvas has no address: it shows page 1 with `?page=N` links.
+- `loadedLists(layout)` gives each paginated list's `pages` (`current`, `totalPages`), so the route can send a 404 for a page past the last.
 
 **ItemList JSON-LD.** `loadedLists(layout)` reads the collection lists of a layout after `loadLayoutData`, with the documents each one shows, in order: `{ blockId, collection, docs }[]`. It sends no query. Hidden lists are left out. Build your structured data from it:
 
@@ -3095,10 +3133,11 @@ The **Repeat** block (`repeat`) repeats its `item` slot once per row of a list f
 
 Blocks in the `item` slot bind to the **row**:
 
-- An array row's fields by name: `question`, `price`.
+- An array row's fields by name: `question`, `price`, and `id`, the id Payload gives every row (the binding picker offers it as "Row ID").
 - A related document's fields: `title`, `name`, `url` (uploads), and `$url` when `collection` is set.
 - `$item`: the row value itself. Bind an image's `image` to `$item` in a list of uploads, or a text's `text` to `$item` in a hasMany text list.
-- `$index`: the row number, from 1.
+- `$index`: the row number, from 1. Bound to a number prop it is a number; a text prop gets text (`"2"`).
+- A block that renders on the server in the canvas (`createCanvasServer`) gets the row's values too (0.6.33): the canvas sends it with the item's bound values in place of its bindings, so each row previews its own `$index`, `id` and fields.
 - `$parent.<path>`: the enclosing document, for example `"Photos of {{$parent.name}}"`. `$page.<path>`: the page's document.
 
 ```json

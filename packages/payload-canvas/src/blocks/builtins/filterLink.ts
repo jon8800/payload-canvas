@@ -28,7 +28,8 @@ export function filterLinkBlock(): BlockDefinition {
         'list (a filterLink with param "category" and value "news" goes to ?category=news). Other query values stay. An ' +
         'empty param clears every filter (the "All" link); an empty value clears its param. "multiple" toggles the value in a ' +
         'comma list. It drops the page numbers of paginated lists ("page", and the "pageParam" of each list in the same ' +
-        'layout). The current filter gets aria-current="true": style it with aria-[current=true]: classes. Its "children" ' +
+        'layout; on a page whose path holds the page number, /blog/page/2, it goes to /blog). It keeps the scroll ' +
+        'position on sites with client-side navigation. The current filter gets aria-current="true": style it with aria-[current=true]: classes. Its "children" ' +
         'slot holds the label (a text, an icon). Filtered URLs should be noindex, follow.',
       example: {
         type: FILTER_LINK_BLOCK,

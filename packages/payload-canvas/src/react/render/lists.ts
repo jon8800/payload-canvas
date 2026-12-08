@@ -55,11 +55,28 @@ export const RANDOM_SORT = '$random'
 /**
  * A paginated list's page links, for the collection list component. Long lists show the first,
  * the last and the pages next to the current one; `gapBefore` marks a link after left-out pages.
+ * `totalPages` is the number of pages (0 when nothing matches). No links with one page or fewer.
  */
-export type ListPages = { current: number; links: Array<{ page: number; href: string; current: boolean; gapBefore?: true }> }
+export type ListPages = {
+  current: number
+  totalPages: number
+  links: Array<{ page: number; href: string; current: boolean; gapBefore?: true }>
+}
 
 /** The runtime prop of filter links that holds the page parameters of the layout's lists (`withPageParams`). */
 export const LIST_PAGE_PARAMS_PROP = '$pageParams'
+
+/**
+ * The runtime prop of filter links that holds the page's path without the page number, when the
+ * page number is in the path (`pagePath`, `withPageParams`). A filter link goes there: page 1.
+ */
+export const LIST_BASE_PATH_PROP = '$basePath'
+
+/** The token for the page number in a `pagePath` (`/blog/page/{page}`). */
+export const PAGE_TOKEN = '{page}'
+
+/** True for a `pagePath` that holds the page number: it has the `{page}` token. */
+export const isPagePath = (value: unknown): value is string => typeof value === 'string' && value.includes(PAGE_TOKEN)
 
 /** A page parameter name: letters, digits, `_` and `-`. */
 const PARAM_NAME = /^[\w-]+$/
@@ -281,23 +298,36 @@ export function pageOf(query?: ListQueryParams | null, param = PAGE_PARAM): numb
  * the URL query kept (filters and other lists' pages), and no page param for page 1: page 1 of
  * `/guides` is `/guides`. Without a `path` the links are relative (`?page=2`), and page 1 with no
  * other values is `?`. Long lists get gaps (`pageWindow`). Empty with one page or fewer.
+ *
+ * `pagePath` (`/guides/page/{page}`) puts the page number in the path instead: page N is the
+ * pattern with N for `{page}`, page 1 is `path` (or the pattern with 1 without a `path`). The rest
+ * of the query stays, without `param`. Only for lists that use `page` (the caller decides).
  */
-export function pageLinks(query: ListQueryParams | null | undefined, current: number, totalPages: number, param = PAGE_PARAM, path = ''): ListPages {
+export function pageLinks(
+  query: ListQueryParams | null | undefined,
+  current: number,
+  totalPages: number,
+  param = PAGE_PARAM,
+  path = '',
+  pagePath?: string,
+): ListPages {
   const links: ListPages['links'] = []
-  if (totalPages <= 1) return { current, links }
+  if (totalPages <= 1) return { current, totalPages, links }
   const base = new URLSearchParams()
   if (query instanceof URLSearchParams) for (const [key, value] of query) base.append(key, value)
   else if (query) for (const [key, value] of Object.entries(query)) for (const one of ([] as string[]).concat(value ?? [])) base.append(key, one)
   base.delete(param)
+  const inPath = isPagePath(pagePath)
   let previous = 0
   for (const page of pageWindow(current, totalPages)) {
     const params = new URLSearchParams(base)
-    if (page > 1) params.set(param, String(page))
+    if (page > 1 && !inPath) params.set(param, String(page))
     const text = params.toString()
-    links.push({ page, href: text ? `${path}?${text}` : path || '?', current: page === current, ...(page > previous + 1 ? { gapBefore: true as const } : {}) })
+    const at = !inPath ? path : page > 1 || !path ? pagePath.replaceAll(PAGE_TOKEN, String(page)) : path
+    links.push({ page, href: text ? `${at}?${text}` : at || '?', current: page === current, ...(page > previous + 1 ? { gapBefore: true as const } : {}) })
     previous = page
   }
-  return { current, links }
+  return { current, totalPages, links }
 }
 
 /** What to ask Payload for: the number of documents, the sort and the page. */
@@ -359,6 +389,11 @@ export type ListQueriesOptions = {
    * does: it shows hidden blocks dimmed. The site does not, so hidden lists cost no query.
    */
   includeHidden?: boolean
+  /**
+   * The page of the lists that use `page`, when the route reads it from the path
+   * (`/blog/page/2`), not the query. Lists with their own `pageParam` still read the query.
+   */
+  currentPage?: number
 }
 
 /**
@@ -389,7 +424,8 @@ export function listQueries(
     else if (sort === RANDOM_SORT) list.random = true
     else if (props.paginate === 'pages') {
       const param = pageParamOf(props)
-      list.page = pageOf(query, param)
+      const fromPath = param === PAGE_PARAM && Number.isInteger(options.currentPage) && options.currentPage! >= 1
+      list.page = fromPath ? options.currentPage! : pageOf(query, param)
       if (param !== PAGE_PARAM) list.pageParam = param
     }
     const id = context?.doc.id
@@ -422,7 +458,7 @@ export function attachListItems(layout: Layout, items: ReadonlyMap<string, Doc[]
       const docs = items.get(block.id)
       const links = pages?.get(block.id)
       const next: Block = docs
-        ? { ...block, props: { ...block.props, [LIST_ITEMS_PROP]: docs, ...(links?.links.length ? { [LIST_PAGES_PROP]: links } : {}) } }
+        ? { ...block, props: { ...block.props, [LIST_ITEMS_PROP]: docs, ...(links ? { [LIST_PAGES_PROP]: links } : {}) } }
         : block
       if (!next.slots) return next
       return {
@@ -436,26 +472,36 @@ export function attachListItems(layout: Layout, items: ReadonlyMap<string, Doc[]
 /**
  * Gives every filter link the page parameters of the layout's paginated lists that do not use
  * `page` (`$pageParams`), so a new filter starts those lists at page 1 too. `page` is always
- * dropped. Returns the same layout when no list has its own parameter.
+ * dropped. `basePath`: the page's path without the page number, when a list that uses `page`
+ * has it in the path (`pagePath`); filter links get it as `$basePath` and go there. Returns the
+ * same layout when there is nothing to give.
  *
  * It names the built-in filter link on purpose: the block contract has no hook for "data a block
  * needs from the whole layout", and one built-in user does not justify adding one. A custom block
  * that needs the parameters can read `listQueries(layout)` itself.
  */
-export function withPageParams(layout: Layout, queries: readonly ListQuery[]): Layout {
+export function withPageParams(layout: Layout, queries: readonly ListQuery[], basePath?: string): Layout {
   const params = [...new Set(queries.flatMap((query) => (query.pageParam ? [query.pageParam] : [])))]
-  if (params.length === 0) return layout
+  const base = basePath !== undefined && queries.some((query) => query.page && !query.pageParam) ? basePath : undefined
+  if (params.length === 0 && base === undefined) return layout
+  const extra: Record<string, unknown> = {
+    ...(params.length > 0 ? { [LIST_PAGE_PARAMS_PROP]: params } : {}),
+    ...(base !== undefined ? { [LIST_BASE_PATH_PROP]: base } : {}),
+  }
   const visit = (blocks: Block[]): Block[] =>
     blocks.map((block) => {
-      const next: Block = block.type === FILTER_LINK_BLOCK ? { ...block, props: { ...block.props, [LIST_PAGE_PARAMS_PROP]: params } } : block
+      const next: Block = block.type === FILTER_LINK_BLOCK ? { ...block, props: { ...block.props, ...extra } } : block
       if (!next.slots) return next
       return { ...next, slots: Object.fromEntries(Object.entries(next.slots).map(([name, children]) => [name, visit(children)])) }
     })
   return { ...layout, blocks: visit(layout.blocks) }
 }
 
-/** One collection list of a loaded layout (`loadedLists`). */
-export type LoadedList = { blockId: string; collection: string; docs: Doc[] }
+/**
+ * One collection list of a loaded layout (`loadedLists`). `pages`: a paginated list's page
+ * links, with the current page and the number of pages (a route can send a 404 past the last).
+ */
+export type LoadedList = { blockId: string; collection: string; docs: Doc[]; pages?: ListPages }
 
 /**
  * The collection lists of a layout after `loadLayoutData`, with the documents each one shows, in
@@ -470,7 +516,8 @@ export function loadedLists(layout: Layout): LoadedList[] {
     if (block.type !== COLLECTION_LIST_BLOCK || seen.has(block.id) || !Array.isArray(block.props?.[LIST_ITEMS_PROP])) return
     seen.add(block.id)
     const collection = typeof block.props?.collection === 'string' ? block.props.collection.trim() : ''
-    out.push({ blockId: block.id, collection, docs: listItemsOf(block.props) })
+    const pages = block.props?.[LIST_PAGES_PROP]
+    out.push({ blockId: block.id, collection, docs: listItemsOf(block.props), ...(isRecord(pages) ? { pages: pages as ListPages } : {}) })
   })
   return out
 }

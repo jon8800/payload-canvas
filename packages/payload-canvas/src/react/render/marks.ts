@@ -52,6 +52,21 @@ export function withClientLinks<C extends ComponentType<BlockComponentProps>>(co
 export const readsClientLinks = (component: unknown): boolean =>
   typeof component === 'function' && clientLinkComponents.has(component)
 
+const boundPropsComponents = new WeakSet<object>()
+
+/**
+ * Internal: marks the canvas's `ServerBlock`. Inside a list or repeat item it gets
+ * `BlockComponentProps.boundProps`, the values the item's bindings gave the block, because the
+ * server renders the stored block against the page's document, not the item.
+ */
+export function withBoundProps<C extends ComponentType<BlockComponentProps>>(component: C): C {
+  boundPropsComponents.add(component)
+  return component
+}
+
+export const readsBoundProps = (component: unknown): boolean =>
+  typeof component === 'function' && boundPropsComponents.has(component)
+
 /** Marks a block component that must render on the server in the canvas, even if the canvas can import it. */
 export function renderOnServer<C extends ComponentType<BlockComponentProps>>(component: C): C {
   serverComponents.add(component)

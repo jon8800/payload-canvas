@@ -7,7 +7,20 @@ import type { BuilderServerConfig } from '../../live/document'
 import type { Payload, Where } from 'payload'
 import { resolveBindings, type Block, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
 import { isRecord, mapFieldValues, type FieldLike, type VisitField } from './fields'
-import { arrangeListDocs, attachListItems, listQueries, listRequest, pageLinks, withPageParams, type ListPages, type ListQuery, type ListQueryParams } from './lists'
+import {
+  arrangeListDocs,
+  attachListItems,
+  isPagePath,
+  listQueries,
+  listRequest,
+  PAGE_PARAM,
+  PAGE_TOKEN,
+  pageLinks,
+  withPageParams,
+  type ListPages,
+  type ListQuery,
+  type ListQueryParams,
+} from './lists'
 import type { FetchDocs, ResolveLink } from './types'
 import { localeArgs, localizeLayout, type LocaleArgs, type RenderLocale } from './locale'
 import { relationsOf, withRelations } from './relations'
@@ -172,6 +185,18 @@ export type LoadLayoutOptions = RenderLocale & {
    */
   path?: string
   /**
+   * Page addresses in the path, for a route such as `/blog/page/[n]`: the address of page N, with
+   * a `{page}` token (`/blog/page/{page}`). Page 1 is `path` (`/blog`). Paginated lists that use
+   * the `page` parameter link to these addresses and show `currentPage`; lists with their own
+   * `pageParam` keep `?<param>=N`. Filter links go to `path`, so a new filter starts at page 1.
+   */
+  pagePath?: string
+  /**
+   * The page number the route read from its path (`2` for `/blog/page/2`). With `pagePath` and
+   * without it, page 1. The `?page=` query is then ignored.
+   */
+  currentPage?: number
+  /**
    * The seed of `sort: "$random"` lists: the same seed gives the same order. Default: a new seed
    * per call, so a cached page shuffles once per cache build.
    */
@@ -226,7 +251,9 @@ export async function loadLayoutData(
       })
     : localized
 
-  const queries = listQueries(bound, context, options?.query, { includeHidden: options?.includeHidden === true })
+  const pagePath = isPagePath(options?.pagePath) ? options.pagePath : undefined
+  const currentPage = options?.currentPage ?? (pagePath ? 1 : undefined)
+  const queries = listQueries(bound, context, options?.query, { includeHidden: options?.includeHidden === true, currentPage })
   const items = new Map<string, Array<Record<string, unknown>>>()
   const pages = new Map<string, ListPages>()
   const seed = options?.randomSeed ?? Math.floor(Math.random() * 4_294_967_296)
@@ -234,10 +261,19 @@ export async function loadLayoutData(
     queries.map(async (query) => {
       const result = await findListItems(payload, query, draft, options?.user ?? null, locale)
       items.set(query.blockId, arrangeListDocs(result.docs, query, seed))
-      if (query.page) pages.set(query.blockId, pageLinks(options?.query, query.page, result.totalPages, query.pageParam, options?.path))
+      if (!query.page) return
+      if (!pagePath) {
+        pages.set(query.blockId, pageLinks(options?.query, query.page, result.totalPages, query.pageParam, options?.path))
+        return
+      }
+      // Only lists that use `page` take the path addresses: the path holds one page number. The
+      // other lists stay on the current address (`/blog/page/3?reviewsPage=2`), and `?page=` is never kept.
+      const here = currentPage! > 1 ? pagePath.replaceAll(PAGE_TOKEN, String(currentPage)) : options?.path
+      const own = query.pageParam ? undefined : pagePath
+      pages.set(query.blockId, pageLinks(withoutParam(options?.query, PAGE_PARAM), query.page, result.totalPages, query.pageParam, query.pageParam ? here : options?.path, own))
     }),
   )
-  const withItems = withPageParams(attachListItems(bound, items, pages), queries)
+  const withItems = withPageParams(attachListItems(bound, items, pages), queries, pagePath ? options?.path || pagePath.replaceAll(PAGE_TOKEN, '1') : undefined)
 
   // List items and repeat rows resolve their bindings in `RenderLayout`: they take the relations along.
   const loaded = await resolveLayoutData(withRelations(withItems, relations), blocks, fetchDocs)
@@ -247,6 +283,15 @@ export async function loadLayoutData(
   const redirects = await formRedirectResolver(payload, formRedirectReferences(withFields), fetchDocs, options?.resolveLink)
   // Form blocks are client components, so their props go into the page: only the public part goes.
   return withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+}
+
+/** The URL query without one parameter, as `URLSearchParams`. */
+function withoutParam(query: ListQueryParams | null | undefined, param: string): URLSearchParams {
+  const out = new URLSearchParams()
+  if (query instanceof URLSearchParams) for (const [key, value] of query) out.append(key, value)
+  else if (query) for (const [key, value] of Object.entries(query)) for (const one of ([] as string[]).concat(value ?? [])) out.append(key, one)
+  out.delete(param)
+  return out
 }
 
 type LocalFetchOptions = { draft: boolean; locale: LocaleArgs; user?: unknown }

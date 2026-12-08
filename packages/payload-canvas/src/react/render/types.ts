@@ -91,6 +91,11 @@ export type BlockComponentProps = {
    * `withClientLinks`. Render `next/link` in place of `<a>` when it is true.
    */
   clientLinks?: boolean
+  /**
+   * @internal The canvas's server blocks only: inside a list or repeat item, the values the
+   * item's bindings gave the block's props (prop path to value).
+   */
+  boundProps?: Record<string, unknown>
 }
 
 /** What a link component gets: the `<a>` attributes, with `href` always set. */

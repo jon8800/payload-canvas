@@ -99,7 +99,8 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     carousel: withLabels(Carousel, labels.carousel),
     marquee: Marquee,
     tableOfContents: withLabels(TableOfContents, labels.tableOfContents),
-    filterLink: FilterLink,
+    // A client component: it gets `clientLinks` and renders next/link itself.
+    filterLink: withClientLinks(FilterLink),
     adjacentLinks: withLabels(AdjacentLinks, labels.adjacentLinks),
     embed: withLabels(Embed, labels.embed),
     stickyRunway: Runway,

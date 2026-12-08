@@ -4,7 +4,7 @@
 // the server's output with the editor attributes on its first element, and the canvas's own
 // children in the slot outlets.
 
-import { findBlock, type Layout } from '../../core'
+import { findBlock, type Block, type Layout } from '../../core'
 import {
   Component,
   createContext,
@@ -13,10 +13,12 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react'
 
+import { withBoundProps } from '../render/marks'
 import { PayloadRoot } from '../render/PayloadRoot'
 import { PreviewSlotsContext } from '../render/SlotOutlet'
 import type { BlockComponentProps } from '../render/types'
@@ -70,10 +72,24 @@ class ServerBoundary extends Component<BoundaryProps, { error: string | null; re
   }
 }
 
-export function ServerBlock({ block, attributes, slots }: BlockComponentProps): ReactNode {
+/**
+ * The block to send: the stored one, and inside a list or repeat item with the item's values in
+ * place of its bindings (`boundProps`), since the server binds to the page's document only.
+ */
+export function serverBlockOf(stored: Block, boundProps: Record<string, unknown> | undefined): Block {
+  if (!boundProps) return stored
+  const { bindings: _bindings, ...rest } = stored
+  return { ...rest, props: { ...stored.props, ...boundProps } }
+}
+
+function ServerBlockView({ block, attributes, slots, boundProps }: BlockComponentProps): ReactNode {
   const server = useContext(ServerBlocksContext)
   const store = server?.store ?? null
-  const stored = server?.layout ? findBlock(server.layout, block.id) : null
+  const found = server?.layout ? findBlock(server.layout, block.id) : null
+  // A new object only when the item's values change: the store keys blocks by identity first.
+  const boundKey = boundProps ? JSON.stringify(boundProps) : null
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const stored = useMemo(() => (found ? serverBlockOf(found, boundProps) : null), [found, boundKey])
   const key = store && stored ? store.keyOf(stored) : null
   const [view, setView] = useState<View>(() => (store && key ? nextView(EMPTY_VIEW, store.get(key)) : EMPTY_VIEW))
   const [shownKey, setShownKey] = useState<string | null>(null)
@@ -132,3 +148,5 @@ export function ServerBlock({ block, attributes, slots }: BlockComponentProps): 
     </Suspense>
   )
 }
+
+export const ServerBlock = withBoundProps(ServerBlockView)

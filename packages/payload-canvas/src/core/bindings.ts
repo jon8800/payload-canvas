@@ -1087,10 +1087,13 @@ export function itemSources(
     : undefined
   const { hasMany: _hasMany, children: _children, ...row } = field
   const parentGroup = underRoot(PARENT_PATH, 'Enclosing document', fields)
+  const own = related ?? relativeTo(field.children ?? [], field.path)
+  // Payload gives every array row an `id`; the sources may predate it.
+  if (field.type === 'array' && !related && !own.some((f) => f.path === 'id')) own.push({ path: 'id', label: 'Row ID', type: 'text' })
   return [
     { ...row, path: ITEM_PATH, label: 'This row' },
     { path: INDEX_PATH, label: 'Row number', type: 'number' },
-    ...(related ?? relativeTo(field.children ?? [], field.path)),
+    ...own,
     ...(parentGroup ? [parentGroup] : []),
     ...(pageGroup ? [pageGroup] : []),
   ]

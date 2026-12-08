@@ -92,6 +92,8 @@ function walk(
     if ((field.type === 'select' || field.type === 'radio') && field.options) out.options = optionList(field)
     if (field.type === 'group' || field.type === 'array') {
       const children = walk(dataFields(field.fields).filter((f) => !isHidden(f)), path, byslug, hops, skipFor)
+      // Payload gives every array row an `id` that the config does not list.
+      if (field.type === 'array' && !children.some((child) => child.path === `${path}.id`)) children.push({ path: `${path}.id`, label: 'Row ID', type: 'text' })
       if (children.length > 0) out.children = children
     }
     if (field.type === 'upload' || field.type === 'relationship') {

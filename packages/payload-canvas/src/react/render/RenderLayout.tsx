@@ -32,7 +32,7 @@ import { MotionRuntime } from '../motion/MotionRuntime'
 import { ActiveStyle } from './ActiveStyle'
 import { STYLE_PART_ATTRIBUTE } from '../../protocol'
 import { MotionStyle } from '../motion/style'
-import { readsClientLinks, readsLinkComponent, readsPageData } from './marks'
+import { readsBoundProps, readsClientLinks, readsLinkComponent, readsPageData } from './marks'
 import { relationsIn, RELATIONS_PROP } from './relations'
 import { urlResolver } from './resolve'
 import type { BlockComponents, BlockComponentProps, LinkComponent, PageData, RenderLayoutProps, RenderMode, ResolveLink } from './types'
@@ -176,6 +176,20 @@ function renderListItems(block: Block, ctx: Context): ReactNode {
   ))
 }
 
+/**
+ * The bound props of a block in a list item, by top-level prop: the whole value, so a bound
+ * `link.url` keeps the `type: 'url'` that binding sets. A binding the item could not resolve
+ * keeps the literal value, as on the site.
+ */
+function boundPropsOf(stored: Block, bound: Block): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const path of Object.keys(stored.bindings ?? {})) {
+    const key = path.split('.')[0]!
+    if (bound.props && key in bound.props) out[key] = bound.props[key]
+  }
+  return out
+}
+
 /** The block's props with every link group resolved to plain data (`ResolvedLink`). */
 function componentPropsOf(block: Block, ctx: Context): Record<string, unknown> {
   let props = block.props ?? {}
@@ -308,6 +322,11 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
   if (ctx.canvasMode) componentProps.canvasMode = ctx.canvasMode
   if (ctx.linkComponent && readsLinkComponent(Component)) componentProps.linkComponent = ctx.linkComponent
   if (ctx.linkComponent && readsClientLinks(Component)) componentProps.clientLinks = true
+  // A server block on the canvas is sent as stored and bound on the server to the page's
+  // document. Inside a list or repeat item it takes the item's values along ($index, row fields).
+  if (canvas && ctx.context?.index !== undefined && stored.bindings && readsBoundProps(Component)) {
+    componentProps.boundProps = boundPropsOf(stored, block)
+  }
   return <Component key={block.id} {...componentProps} />
 }
 

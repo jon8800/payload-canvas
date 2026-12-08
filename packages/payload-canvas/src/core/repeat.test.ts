@@ -18,6 +18,7 @@ import {
   validateBindings,
   visibilityFieldPaths,
 } from './bindings'
+import { defineBlock } from './blocks'
 import { applyOperation } from './operations'
 import { normalizeLayout } from './tree'
 import type { BindingField, Block, Layout, TemplateContext } from './types'
@@ -263,8 +264,17 @@ const sources: Record<string, BindingField[]> = {
 const paths = (fields: BindingField[] | undefined) => fields?.map((f) => f.path)
 
 describe('repeat binding scope', () => {
-  it('an array row offers its own fields, $item, $index and $parent', () => {
-    assert.deepEqual(paths(itemSources(repeat({ path: 'faqs' }), sources.products, sources)), ['$item', '$index', 'question', 'answer', '$parent'])
+  it('an array row offers its own fields, its id, $item, $index and $parent', () => {
+    assert.deepEqual(paths(itemSources(repeat({ path: 'faqs' }), sources.products, sources)), ['$item', '$index', 'question', 'answer', 'id', '$parent'])
+    // The plugin's sources list the row id already: it is not offered twice.
+    const withId = { ...sources.products[2]!, children: [...sources.products[2]!.children!, { path: 'faqs.id', label: 'Row ID', type: 'text' }] }
+    assert.deepEqual(paths(itemSources(repeat({ path: 'faqs' }), [withId], sources)), ['$item', '$index', 'question', 'answer', 'id', '$parent'])
+  })
+  it('binds a number prop to $index as a number, a text prop as text, and the row id', () => {
+    const number = defineBlock({ type: 'numbered', label: 'Numbered', fields: [{ name: 'row', type: 'number' }, { name: 'label', type: 'text' }, { name: 'rowId', type: 'text' }] })
+    const row = repeatRowContext({ id: 'f2', question: 'Q2' }, 1, product)
+    const block: Block = { id: 'n', type: 'numbered', bindings: { row: '$index', label: '$index', rowId: 'id' } }
+    assert.deepEqual(resolveBlockBindings(block, row, number).props, { row: 2, label: '2', rowId: 'f2' })
   })
   it('$parent and $page are groups of the enclosing and page fields', () => {
     const fields = itemSources(repeat({ path: 'faqs' }), sources.products, sources, sources.products)
@@ -294,7 +304,7 @@ describe('repeat binding scope', () => {
         },
       ],
     }
-    assert.deepEqual(paths(scopeSources(layout, 'q', sources, null)), ['$item', '$index', 'question', 'answer', '$parent'])
+    assert.deepEqual(paths(scopeSources(layout, 'q', sources, null)), ['$item', '$index', 'question', 'answer', 'id', '$parent'])
     assert.deepEqual(scopeSources(layout, 'r', sources, null), sources.products)
     // In a template, the list item also offers $page.
     assert.ok(scopeSources(layout, 'r', sources, 'products')?.some((f) => f.path === '$page'))

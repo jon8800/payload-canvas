@@ -21,6 +21,7 @@ const posts: CollectionConfig = {
     { name: 'note', type: 'ui', admin: { components: { Field: 'x' } } } as Field,
     { type: 'row', fields: [{ name: 'excerpt', type: 'textarea', label: 'Summary' }] },
     { name: 'seo', type: 'group', fields: [{ name: 'description', type: 'text' }] },
+    { name: 'faqs', type: 'array', fields: [{ name: 'question', type: 'text' }] },
     { type: 'tabs', tabs: [{ name: 'extra', fields: [{ name: 'color', type: 'text' }] }] },
     { name: 'layout', type: 'json' },
   ],
@@ -44,6 +45,12 @@ describe('bindingSources', () => {
     assert.equal(find(list, 'featuredImage')?.label, 'Featured image')
     assert.deepEqual(find(list, 'seo')?.children?.map((f) => f.path), ['seo.description'])
     assert.deepEqual(find(list, 'extra')?.children?.map((f) => f.path), ['extra.color'])
+  })
+  it('gives array rows their id, which Payload adds', () => {
+    assert.deepEqual(find(list, 'faqs')?.children?.map((f) => [f.path, f.type]), [
+      ['faqs.question', 'text'],
+      ['faqs.id', 'text'],
+    ])
   })
   it('skips hidden, ui and plugin fields and adds id and timestamps', () => {
     for (const path of ['secret', 'note', 'layout']) assert.equal(find(list, path), undefined)
