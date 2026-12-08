@@ -1159,7 +1159,7 @@ export const blocks = [...defaultBlocks({ linkCollections: ['pages'] }), pricing
 - The 15 default blocks are `stack`, `grid`, `heading`, `text`, `richText`, `image`, `video`, `button`, `link`, `menu`, `list` with its `listItem` blocks, `divider`, `collectionList` (documents from a collection), `field` (a field of the document a template renders) and `repeat` (the rows of an array or hasMany field of that document).
 - Field help in the inspector stays short. Put syntax and examples for agents in the field's `custom.ai.description`, and a hint inside an empty input in `admin.placeholder` (the inspector shows it).
 - Props worth knowing on the default blocks:
-  - `image`: `priority` (load first: `loading="eager"` and `fetchpriority="high"`, for the hero image; the first image of the first section gets it unless switched off, see `priorityImages`) and `sizes` (the HTML `sizes` attribute, for example `(min-width: 768px) 50vw, 100vw`). The media's focal point (`focalX`, `focalY`) sets `object-position`, so a cropped image keeps its subject. Payload's default 50/50 counts as unset, so an `object-position` class (`object-top`) sets the crop of a photo whose focal point nobody moved. Limit: a focal point set to exactly 50/50 loses to such a class. **Focal point** (`focal`, 0.6.19) sets the crop for this block only: a click on the picture in the inspector places it, the arrow keys nudge it (Shift: 10 at a time), and two inputs show it in percent. It wins over the media's focal point and over `object-position` classes, so one photo can have two crops on two pages. **Use the picture's own focal point** clears it.
+  - `image`: `priority` (load first: `loading="eager"` and `fetchpriority="high"`, for the hero image; the first image of the first section gets it unless switched off, see `priorityImages`) and `sizes` (the HTML `sizes` attribute, for example `(min-width: 768px) 50vw, 100vw`). The media's focal point (`focalX`, `focalY`) sets `object-position`, so a cropped image keeps its subject. Payload's default 50/50 counts as unset, so an `object-position` class (`object-top`) sets the crop of a photo whose focal point nobody moved. Limit: a focal point set to exactly 50/50 loses to such a class. **Focal point** (`focal`, 0.6.19) sets the crop for this block only: a click on the picture in the inspector places it, the arrow keys nudge it (Shift: 10 at a time), and two inputs show it in percent. It wins over the media's focal point and over `object-position` classes, so one photo can have two crops on two pages. **Use the picture's own focal point** clears it. **Decorative** (`decorative`, 0.6.35) renders `alt=""`, even when the block or the media has alt text: screen readers skip the picture. Use it for a picture inside a link or a card whose text already names it, so the name is not read twice.
   - `video`: an upload or a link (YouTube, Vimeo or a video file), with `poster`, `autoplay`, `loop`, `muted` and `controls` (default on). New in 0.6.1, all off by default:
     - `decorative` (**Decorative**): for a background video. It sets `aria-hidden="true"` and `tabindex="-1"` and turns the controls off, also for YouTube and Vimeo.
     - `priority` (**Load first**): for the main video at the top. The poster preloads with `fetchpriority="high"` (React `preload()`, a `<link rel="preload" as="image">`). A video that the visitor starts gets `preload="auto"` (else `preload="metadata"`). An embed loads eagerly. Unlike an image, a video never gets it from `priorityImages`, because that would load the whole file: switch it on yourself.
@@ -2453,12 +2453,45 @@ Each block can carry HTML attributes in `block.attrs`. Edit them in the inspecto
 | `ariaLabel` | `aria-label` | The name screen readers read, for example for a link that shows only an icon. |
 | `ariaHidden` | `aria-hidden="true"` | Screen readers skip the block: decorative shapes, dots and repeated links. |
 | `data` | `data-*` | Data attributes by name without `data-` (0.6.18): `{ "morph": "case-1" }` gives `data-morph="case-1"`. For the site's own scripts and link components, for example to start a shared-element transition. |
+| `style` | `style="--name: value"` | CSS variables by name with the two dashes (0.6.35): `{ "--paint": "#c2410c" }`. The block's classes read them: `bg-(--paint)`. Values cannot hold `;`, `{`, `}`, `<`, `>` or line breaks. |
 
 ```json
 { "id": "b_k3x9qa", "type": "stack", "attrs": { "id": "contact", "ariaLabel": "Contact us" } }
 ```
 
-- `RenderLayout` puts them in `attributes`, which every block component spreads on its root element.
+- `RenderLayout` puts them in `attributes`, which every block component spreads on its root element. CSS variables come as `attributes.style`, an object, so spreading applies them. A component that sets its own `style` on that element merges them: `style={mergeStyle(attributes.style, ownStyle)}` (`mergeStyle` from `payload-canvas/react`, or `payload-canvas/blocks/client` in a client component). `BlockComponentProps.attributes` is `BlockElementAttributes`.
+- The **CSS variables** field in the Advanced tab's Code group takes one `--name: value` per line.
+
+**Bind attributes to fields** (0.6.35). In a template, a collection list item or a repeat row, an attribute can take its value from a field, like a prop. The binding key starts with `$attrs.`:
+
+| Binding key | Sets |
+| --- | --- |
+| `$attrs.id` | The element's `id`. A text that is not a valid id becomes one: "Brand & Strategy" gives `brand-strategy`. |
+| `$attrs.ariaLabel` | `aria-label`. |
+| `$attrs.data.<name>` | A `data-*` attribute. |
+| `$attrs.style.--<name>` | A CSS variable. |
+
+```json
+{
+  "type": "repeat",
+  "props": { "path": "stops" },
+  "slots": {
+    "item": [
+      {
+        "type": "stack",
+        "className": "rounded-lg bg-(--paint) p-6",
+        "bindings": { "$attrs.id": "anchor", "$attrs.ariaLabel": "name", "$attrs.style.--paint": "colour" }
+      }
+    ]
+  }
+}
+```
+
+- The value is the binding's text: paths, fallbacks, formatters and `{{ }}` templates all work.
+- Each list item or repeat row gets its own values, on the site and on the canvas. A bound id stays on every row (it differs per row); keep the field unique yourself.
+- A value that does not fit leaves the literal attribute: an id with no letter to start, a CSS value with `;`. A key that names no attribute (`$attrs.role`) is a `binding` problem for `validateLayout`.
+- In the Advanced tab, the ARIA label and the HTML id have a bind button, and **Bound CSS variable** binds a variable by name: type `--paint`, then pick the field.
+- Server-rendered blocks on the canvas get the variables on their first element too.
 - An update merges per key: `{ "type": "update", "id": "b_k3x9qa", "attrs": { "ariaHidden": true, "ariaLabel": null } }`. `null` removes a key, and `attrs: null` removes all. `data` is one key: an update's `data` replaces all data attributes.
 - A data attribute name holds lower-case letters, digits and `-`, and starts with a letter. Names that start with `block-`, `builder-`, `motion` or `slot` are the builder's own and are refused. The **Data attributes** field takes one `name=value` per line; a leading `data-` is dropped. A button or a link gives them to the site's link component (`linkComponent`) with its other attributes.
 - Inserting a block with an id the layout already uses fails, and so does an update to such an id. A duplicate, a paste and a second copy of a section leave out the id. `validateLayout` reports a repeated id as a `constraint` problem, which blocks publishing.
@@ -2921,6 +2954,8 @@ Only published templates count (all templates in draft mode). Templates with an 
 | `$parent.<path>` | `"$parent.name"` | Inside a list or repeat item: the enclosing document (the page's document, the listed document, or the outer row). |
 | `$page.<path>` | `"$page.title"` | Anywhere: the page's own document, also inside list and repeat items. |
 
+A binding key that starts with `$attrs.` sets an HTML attribute instead of a prop: `$attrs.id`, `$attrs.ariaLabel`, `$attrs.data.<name>`, `$attrs.style.--<name>`. See [HTML attributes](#html-attributes).
+
 The syntax stops here: paths, `|` fallbacks, formatters and `{{ }}` templates. Nothing else will be added.
 
 Formatters. In the inspector, a bound text prop and the Field block have a **Format** select with an input per argument, so editors never type them.
@@ -2930,9 +2965,12 @@ Formatters. In the inspector, a bound text prop and the Field block have a **For
 | `date` | language, time zone (default `en`, UTC) | `date:en-GB:Europe/London` | `11 Sept 2026` |
 | `number` | language | `number` | `1,200` |
 | `currency` | currency code (default `USD`), language | `currency:EUR` | `€1,200` (whole amounts have no cents) |
+| `label` | the text between values (default `, `) | `industry\|label`, `tags\|label:/` | The option label of a select or radio field instead of the stored value: `Retail and shops` for `retail`. A hasMany select joins the labels: `Easy walk, Family`. (0.6.35) |
 | `uppercase`, `lowercase` | none | `uppercase` | `DESK LAMP` |
 | `truncate` | length, then `words` to count words | `truncate:160`, `truncate:25:words` | The plain text (rich text too) cut to 160 characters (on a whole word) or 25 words, with `…` |
 | `readingTime` | words per minute (default 200), text after the number (default `min read`) | `readingTime`, `readingTime:200:Min. Lesezeit` | `5 min read`: the time to read the text (rich text too), rounded up, at least 1 minute. Nothing for a text without words. |
+
+`label` reads the field's options from `bindingRelations` (the `relations` that `loadLayoutData` reads from the Payload config, and the plugin sends to the canvas): fields of the document, of a related document (`author.role|label`), and of an array row inside a repeat. `$page.` paths work at the top level of a template. An option without a label of its own, a field it cannot find, and the Field block's `format` show the stored values. It must be the first formatter.
 
 After the first part of an expression, a name that is a formatter is always a formatter. So `"title|date"` formats `title`; it never falls back to a field called `date`. A field with a formatter's name works as the first path only: `"date|title"`.
 
@@ -3046,8 +3084,10 @@ Lists load with the visitor's access (`overrideAccess: false`). The site (`loadL
 | `paginate: "pages"` | Shows `limit` documents per page and page links under the items: `?page=2`, `?page=3` (`PAGE_PARAM`). The links keep the rest of the URL query (filters, other lists' pages), and page 1 has no page param. Seven pages or fewer: a link to each. More: the first, the last and the pages next to the current one, with a gap between (`1 … 4 5 6 … 20`; `pageWindow`). Pass the query to `loadLayoutData` (`query`), as for `queryFilters`, and the page's path (`path: '/guides'`): the links then start with the path, and page 1 is the bare path (`/guides`). Without `path` the links are relative, and page 1 with no other query values is `?`. `offset` does not apply. |
 | `pageParam` | The URL parameter of the page number. Empty: `page`. Give each paginated list on one page its own (`reviewsPage`), so they page apart. Letters, digits, `_` and `-`; any other value counts as `page`. |
 | `pagerLabel` | The name of the page links for screen readers (`aria-label` of the `<nav>`). Localized, default "Pages". |
+| `prevNext` | Newer and Older links before and after the numbers (0.6.35): `none` (default), `hide` (left out on the first and last page) or `disable` (a `<span aria-disabled="true">` there, so the row keeps its shape). They link to the page before (`rel="prev"`) and after (`rel="next"`), with `pageParam` and with `pagePath` alike, and carry `data-page-step="prev"` or `"next"`. |
+| `prevLabel`, `nextLabel` | Their texts. Localized, default "Newer" and "Older". |
 
-- Style the links as parts (`partClassName`, the **Style target** select): `pager` is the `<nav>` around the links (a new list starts with `flex flex-wrap gap-2`), `pageLink` is each link. The current page has `aria-current="page"`, so `aria-[current=page]:font-bold` styles it. A gap is `<span data-page-gap aria-hidden="true">…</span>`: style it with `[&_[data-page-gap]]:` classes on `pager`.
+- Style the links as parts (`partClassName`, the **Style target** select): `pager` is the `<nav>` around the links (a new list starts with `flex flex-wrap gap-2`), `pageLink` is each link, `pagePrev` and `pageNext` the Newer and Older links (`aria-disabled:opacity-40` styles a disabled one). `ListPages` carries their addresses as `previous` and `next`. The current page has `aria-current="page"`, so `aria-[current=page]:font-bold` styles it. A gap is `<span data-page-gap aria-hidden="true">…</span>`: style it with `[&_[data-page-gap]]:` classes on `pager`.
 - With page links, the list renders a wrapper without classes that holds the items (with the block's classes) and then the `<nav>`, so a grid of items never takes the pager as a cell.
 - The page links are `<a href>` links, so search engines can crawl every page. Give `?page=N` pages their own canonical URL (with the page), not the first page.
 - With `RenderLayout`'s `linkComponent` set (0.6.33), the page links are `next/link` links: a click loads the next page without a full reload. The page keeps its scroll position, and then the top of the list scrolls into view if it is above the screen. A sticky header keeps its room with `scroll-margin-top` on the list (`scroll-mt-24`). Without `linkComponent`, and on the canvas, they are plain `<a href>` links, and the browser opens the new page at the top.

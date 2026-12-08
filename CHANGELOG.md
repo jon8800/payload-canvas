@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.35] - 2026-12-08
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.35`.
+
+### Added
+
+- **Bind a block's HTML attributes.** Binding keys that start with `$attrs.` set the element's attributes instead of props: `$attrs.id` (a text becomes a valid id, "Brand & Strategy" gives `brand-strategy`), `$attrs.ariaLabel`, `$attrs.data.<name>` and `$attrs.style.--<name>`. They work in templates and in list and repeat items (each row its own values; a bound id stays on every row), on the site, on the canvas and on server-rendered canvas blocks. A value that does not fit leaves the literal attribute. `validateBindings` flags a key that names no attribute. The Advanced tab has bind buttons on the ARIA label and the HTML id, and **Bound CSS variable**. Helpers in `payload-canvas/core`: `ATTRS_BINDING_PREFIX`, `isAttrsBinding`, `attrsBindingTarget`, `withBoundAttr`, `toHtmlId`.
+- **CSS variables on a block:** `attrs.style` (`{ "--paint": "#c2410c" }`), with a **CSS variables** field in the Advanced tab's Code group. `BlockComponentProps.attributes` is now `BlockElementAttributes`: the variables come as a `style` object, so spreading the attributes applies them. A component that sets its own `style` merges them with `mergeStyle(attributes.style, own)` (`payload-canvas/react` and `payload-canvas/blocks/client`); the built-in components do.
+- **The `label` formatter:** `industry|label` shows a select or radio option's label instead of its value; a hasMany select joins the labels with ", " or with the argument (`tags|label:/`). It reads the options from `bindingRelations` (which now also carries option labels), for the document's fields, related documents and array rows in a repeat. In the Format picker as "Option label". A field named `label` can now only be the first path of a binding.
+- **Decorative images:** the image block's `decorative` checkbox renders `alt=""`, even when the block or the media has alt text.
+- **Newer and Older links** on a paginated collection list: `prevNext` (`none`, `hide` at the ends, or `disable` there as a `<span aria-disabled="true">`), labels `prevLabel` and `nextLabel` (localized, default "Newer" and "Older"), parts `pagePrev` and `pageNext`, `rel="prev"`/`rel="next"`. They work with `pageParam` and with `pagePath`. `ListPages` carries `previous` and `next`.
+
 ## [0.6.34] - 2026-12-08
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.34`.

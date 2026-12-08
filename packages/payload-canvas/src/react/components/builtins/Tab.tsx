@@ -4,6 +4,7 @@ import { useContext } from 'react'
 import { joinClasses } from '../../../blocks/client/helpers'
 import type { BlockComponentProps } from '../../render/types'
 import { TabsContext } from './tabsContext'
+import { mergeStyle } from '../../render/style'
 
 /**
  * One tab of a tabs block. The tabs block renders its tabs twice (see `TabsState.pass`): in the
@@ -31,7 +32,7 @@ export function Tab({ block, props, className, attributes, partAttributes, slots
   const panelClass = joinClasses(tabs.panelClassName, className) || undefined
   if (tabs.stacked) {
     return (
-      <div {...attributes} {...partAttributes.content} data-tab-panel={block.id} className={panelClass} style={style}>
+      <div {...attributes} {...partAttributes.content} data-tab-panel={block.id} className={panelClass} style={mergeStyle(attributes.style, style)}>
         {slots.content}
       </div>
     )
@@ -53,7 +54,7 @@ export function Tab({ block, props, className, attributes, partAttributes, slots
       data-tab-hidden={closed && tabs.stackable ? '' : undefined}
       data-tab-panel={block.id}
       className={panelClass}
-      style={style}
+      style={mergeStyle(attributes.style, style)}
     >
       {slots.content}
     </div>

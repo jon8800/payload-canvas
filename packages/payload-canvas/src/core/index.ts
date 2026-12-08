@@ -2,7 +2,27 @@
 // Owner: core agent. Signatures here are the contract other parts build against.
 
 export * from './types'
-export { checkAttrs, dataNameProblem, dataText, htmlAttributes, htmlIdClash, htmlIdProblem, htmlIdsOf, parseDataText, patchAttrs, withoutTakenHtmlIds } from './attrs'
+export {
+  ATTRS_BINDING_PREFIX,
+  attrsBindingTarget,
+  checkAttrs,
+  dataNameProblem,
+  dataText,
+  htmlAttributes,
+  htmlIdClash,
+  htmlIdProblem,
+  htmlIdsOf,
+  isAttrsBinding,
+  parseDataText,
+  patchAttrs,
+  styleNameProblem,
+  styleText,
+  parseStyleText,
+  styleValueProblem,
+  toHtmlId,
+  withBoundAttr,
+  withoutTakenHtmlIds,
+} from './attrs'
 export { createId } from './ids'
 export { duplicateOperation, freeValue, uniquePropClashes, uniquePropValues, uniquePropValuesAt, uniqueScopeOf, withUniqueProps, type UniquePropClash } from './uniqueProps'
 export { newBlockOf } from './starter'

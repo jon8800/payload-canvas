@@ -3,7 +3,8 @@
 import { CheckboxInput, TextareaInput, TextInput } from '@payloadcms/ui'
 import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 
-import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText } from '../../core'
+import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText, parseStyleText, styleNameProblem, styleText } from '../../core'
+import { AttrBindSlot, useBindingScope } from './templates/Bindable'
 import type { Block, Operation } from '../../core/types'
 import { BLOCK_TABS, blockTabs, parseTabPicks, preferredTab, tabFor, type BlockTab, type TabPicks } from './inspectorTab'
 import { styleTarget } from './styles/styleTarget'
@@ -451,7 +452,12 @@ function AdvancedFields({ block }: { block: Block }) {
   // A live saved section renders only the section's blocks: no element for ARIA, an id or data attributes.
   const ownElement = block.type !== SECTION_REF_BLOCK
   // The Code group starts open when it holds something, so a set id never hides.
-  const hasCode = Boolean(stored || (block.attrs?.data && Object.keys(block.attrs.data).length > 0))
+  const hasCode = Boolean(
+    stored ||
+      (block.attrs?.data && Object.keys(block.attrs.data).length > 0) ||
+      (block.attrs?.style && Object.keys(block.attrs.style).length > 0) ||
+      Object.keys(block.bindings ?? {}).some((key) => key.startsWith('$attrs.')),
+  )
 
   return (
     <div className="builder-editor__fields">
@@ -484,13 +490,15 @@ function AdvancedFields({ block }: { block: Block }) {
       )}
       {ownElement && (
         <>
-          <TextInput
-            description="The name screen readers read, for example for a link that shows only an icon."
-            label="ARIA label"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
-            path={`builder.${block.id}.attrs.ariaLabel`}
-            value={block.attrs?.ariaLabel ?? ''}
-          />
+          <AttrBindSlot block={block} target="$attrs.ariaLabel" label="ARIA label">
+            <TextInput
+              description="The name screen readers read, for example for a link that shows only an icon."
+              label="ARIA label"
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaLabel: e.target.value || null })}
+              path={`builder.${block.id}.attrs.ariaLabel`}
+              value={block.attrs?.ariaLabel ?? ''}
+            />
+          </AttrBindSlot>
           <CheckboxInput
             id={`builder-${block.id}-aria-hidden`}
             name={`builder.${block.id}.attrs.ariaHidden`}
@@ -499,6 +507,7 @@ function AdvancedFields({ block }: { block: Block }) {
             onToggle={(e: ChangeEvent<HTMLInputElement>) => setAttr({ ariaHidden: e.target.checked || null })}
           />
           <FieldSection label="Code" description="For developers: an id for links to this block, and attributes for the site’s scripts." collapsed={!hasCode}>
+            <AttrBindSlot block={block} target="$attrs.id" label="HTML id">
             <div>
               <TextInput
                 description='Links to this block with "#id", for example "contact".'
@@ -519,7 +528,10 @@ function AdvancedFields({ block }: { block: Block }) {
               />
               {problem && <InputError>{problem}</InputError>}
             </div>
+            </AttrBindSlot>
             <DataAttributesField block={block} onChange={(data) => setAttr({ data: data ?? null })} />
+            <StyleVariablesField block={block} onChange={(style) => setAttr({ style: style ?? null })} />
+            <BoundVariables block={block} />
           </FieldSection>
         </>
       )}
@@ -558,6 +570,90 @@ function DataAttributesField({ block, onChange }: { block: Block; onChange: (dat
         value={draft.text}
       />
       {draft.error && <InputError>{draft.error}</InputError>}
+    </div>
+  )
+}
+
+/**
+ * `block.attrs.style` as text, one `--name: value` per line: CSS variables the block's classes read
+ * (`bg-(--paint)`). Each valid edit is stored at once; text with an error stays with the message.
+ */
+function StyleVariablesField({ block, onChange }: { block: Block; onChange: (style: Record<string, string> | undefined) => void }) {
+  const stored = block.attrs?.style
+  const [draft, setDraft] = useState(() => ({ text: styleText(stored), source: stored, error: null as string | null }))
+  if (styleText(stored) !== styleText(draft.source)) setDraft({ text: styleText(stored), source: stored, error: null })
+  return (
+    <div>
+      <TextareaInput
+        description='One per line, for example "--paint: #c2410c". Classes read them, for example bg-(--paint).'
+        label="CSS variables"
+        onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
+          const text = e.target.value
+          const parsed = parseStyleText(text)
+          if (typeof parsed === 'string') {
+            setDraft({ text, source: stored, error: parsed })
+            return
+          }
+          setDraft({ text, source: parsed, error: null })
+          onChange(parsed)
+        }}
+        path={`builder.${block.id}.attrs.style`}
+        rows={2}
+        showError={draft.error !== null}
+        value={draft.text}
+      />
+      {draft.error && <InputError>{draft.error}</InputError>}
+    </div>
+  )
+}
+
+const STYLE_BINDING = '$attrs.style.'
+
+/**
+ * CSS variables that take their value from a field of the document, a list item or a row
+ * (`$attrs.style.--<name>` bindings): each bound one as a chip, and a name input with a bind
+ * button for a new one. Only where the block has data to bind to.
+ */
+function BoundVariables({ block }: { block: Block }) {
+  const scope = useBindingScope(block)
+  const [name, setName] = useState('')
+  const keys = Object.keys(block.bindings ?? {}).filter((key) => key.startsWith(STYLE_BINDING))
+  const typed = name.trim()
+  const variable = typed.startsWith('--') ? typed : `--${typed}`
+  const problem = typed ? styleNameProblem(variable) : null
+  const target = `${STYLE_BINDING}${variable}`
+  // The typed variable got its binding: it shows in the list, so the input starts again.
+  if (typed && !problem && block.bindings?.[target]) setName('')
+  if (!scope?.collection && keys.length === 0) return null
+  const input = (
+    <TextInput
+      description="A CSS variable whose value comes from a field, for example --paint from a colour field. Type the name, then pick the field."
+      label="Bound CSS variable"
+      onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+      path={`builder.${block.id}.attrs.boundStyle`}
+      showError={problem !== null}
+      value={name}
+    />
+  )
+  return (
+    <div className="builder-advanced__bound-variables">
+      {keys.map((key) => (
+        <AttrBindSlot key={key} block={block} target={key} label={key.slice(STYLE_BINDING.length)}>
+          <p className="field-description">When the field is empty, the variable is not set.</p>
+        </AttrBindSlot>
+      ))}
+      {scope?.collection && (
+        <div>
+          {typed && !problem ? (
+            <AttrBindSlot block={block} target={target} label={variable}>
+              {input}
+            </AttrBindSlot>
+          ) : (
+            input
+          )}
+          {problem && <InputError>{problem}</InputError>}
+        </div>
+      )}
     </div>
   )
 }

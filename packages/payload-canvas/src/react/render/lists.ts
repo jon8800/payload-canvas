@@ -61,6 +61,10 @@ export type ListPages = {
   current: number
   totalPages: number
   links: Array<{ page: number; href: string; current: boolean; gapBefore?: true }>
+  /** The address of the page before the current one. None on page 1. */
+  previous?: string
+  /** The address of the page after the current one. None on the last page. */
+  next?: string
 }
 
 /** The runtime prop of filter links that holds the page parameters of the layout's lists (`withPageParams`). */
@@ -318,16 +322,23 @@ export function pageLinks(
   else if (query) for (const [key, value] of Object.entries(query)) for (const one of ([] as string[]).concat(value ?? [])) base.append(key, one)
   base.delete(param)
   const inPath = isPagePath(pagePath)
-  let previous = 0
-  for (const page of pageWindow(current, totalPages)) {
+  const hrefOf = (page: number) => {
     const params = new URLSearchParams(base)
     if (page > 1 && !inPath) params.set(param, String(page))
     const text = params.toString()
     const at = !inPath ? path : page > 1 || !path ? pagePath.replaceAll(PAGE_TOKEN, String(page)) : path
-    links.push({ page, href: text ? `${at}?${text}` : at || '?', current: page === current, ...(page > previous + 1 ? { gapBefore: true as const } : {}) })
+    return text ? `${at}?${text}` : at || '?'
+  }
+  let previous = 0
+  for (const page of pageWindow(current, totalPages)) {
+    links.push({ page, href: hrefOf(page), current: page === current, ...(page > previous + 1 ? { gapBefore: true as const } : {}) })
     previous = page
   }
-  return { current, totalPages, links }
+  // The pages before and after the current one, for Newer and Older links. None at the ends.
+  const out: ListPages = { current, totalPages, links }
+  if (current > 1 && current <= totalPages) out.previous = hrefOf(current - 1)
+  if (current < totalPages) out.next = hrefOf(Math.max(current, 0) + 1)
+  return out
 }
 
 /** What to ask Payload for: the number of documents, the sort and the page. */

@@ -6,11 +6,12 @@ import { useCanvasMode } from '../render/canvasMode'
 import { CloseIcon } from './builtins/glyphs'
 import { forgetHoverVideo, pauseHoverVideo, playHoverVideo } from './hoverVideos'
 import { REDUCED_MOTION, videoSources } from './videoPlayback'
+import { mergeStyle } from '../render/style'
 
 // The video block's hover and dialog modes. Plain data only: the server component `Video`
 // renders these, and each loads its JavaScript only on pages that use it (`./lazy`).
 
-type Attrs = Record<string, string | number>
+type Attrs = Record<string, string | number> & { style?: Record<string, string> }
 
 /** True when the visitor asks for less motion. */
 const reducedMotion = () => window.matchMedia(REDUCED_MOTION).matches
@@ -75,7 +76,7 @@ export function HoverVideo({ attributes, className, poster, src, style }: HoverV
       preload="none"
       aria-hidden="true"
       tabIndex={-1}
-      style={style}
+      style={mergeStyle(attributes.style, style)}
     />
   )
 }

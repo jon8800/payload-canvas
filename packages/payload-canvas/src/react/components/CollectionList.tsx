@@ -37,6 +37,9 @@ export function CollectionList({ block, props, className, attributes, slots, par
         listId={block.id}
         // The site's link component: client-side navigation (never on the canvas).
         clientLinks={clientLinks === true && mode === 'site'}
+        prevNext={props.prevNext === 'hide' || props.prevNext === 'disable' ? props.prevNext : 'none'}
+        prev={{ label: asText(props.prevLabel).trim(), className: partAttributes.pagePrev?.className }}
+        next={{ label: asText(props.nextLabel).trim(), className: partAttributes.pageNext?.className }}
       />
     ) : null
   // The empty slot takes its own classes (`partClassName.empty`) through its slot attributes.

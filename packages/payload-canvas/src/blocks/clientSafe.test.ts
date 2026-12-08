@@ -61,7 +61,7 @@ describe('client-safe entries', () => {
 describe('blocks/client: the entry for the client components of a site', () => {
   it('reaches no block definition, so a client file that imports it stays small', () => {
     const { files } = moduleGraph(path.join(src, 'blocks/client/index.ts'))
-    assert.deepEqual(files.toSorted(), ['blocks/client/filterLink.ts', 'blocks/client/index.ts', 'core/blockNames.ts', 'core/slotItems.ts', 'react/render/listChildren.ts'])
+    assert.deepEqual(files.toSorted(), ['blocks/client/filterLink.ts', 'blocks/client/index.ts', 'core/blockNames.ts', 'core/slotItems.ts', 'react/render/listChildren.ts', 'react/render/style.ts'])
     // The check works: the full entry reaches the block definitions.
     const full = moduleGraph(path.join(src, 'blocks/index.ts')).files
     assert.ok(full.includes('blocks/defaults.ts') && full.includes('blocks/builtins/filterLink.ts'))

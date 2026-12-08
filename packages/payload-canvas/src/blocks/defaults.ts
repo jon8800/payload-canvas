@@ -344,6 +344,15 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         admin: { placeholder: 'From the image' },
         custom: { ai: { description: 'Empty: the alt text saved with the image.' } },
       },
+      {
+        name: 'decorative',
+        type: 'checkbox',
+        label: 'Decorative',
+        admin: {
+          description: 'Screen readers skip it (alt=""), even when the image has alt text. For a picture inside a link or card that already has a name.',
+        },
+        custom: { ai: { description: 'true renders alt="" whatever the alt texts say: for a picture inside a link that already has a name.' } },
+      },
       { name: 'priority', type: 'checkbox', label: 'Load first', admin: { description: 'Load this image before others. Use it for the main image at the top.' } },
       {
         name: 'sizes',
@@ -363,7 +372,8 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'Without an image it renders nothing on the site. Set "priority": true on the hero image (the largest image ' +
         'at the top: it loads eagerly with fetchpriority high). "sizes" is the HTML sizes attribute, e.g. ' +
         '"(min-width: 768px) 50vw, 100vw". The media focal point (focalX, focalY) sets object-position; "focal" ({ x, y } in percent) ' +
-        'sets it for this block only and wins over the media’s.',
+        'sets it for this block only and wins over the media’s. "decorative": true renders alt="" (screen readers skip ' +
+        'it) for a picture inside a link or card whose text already names it.',
       example: { type: 'image', props: { image: 1, alt: 'Team photo' }, className: 'w-full rounded-lg' },
     },
   })
@@ -883,10 +893,37 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         localized: true,
         admin: { placeholder: 'Pages', ...when('paginate', 'pages') },
       },
+      {
+        name: 'prevNext',
+        type: 'select',
+        label: 'Newer and Older links',
+        defaultValue: 'none',
+        options: [
+          { label: 'None', value: 'none' },
+          { label: 'Hidden at the ends', value: 'hide' },
+          { label: 'Disabled at the ends', value: 'disable' },
+        ],
+        admin: { ...when('paginate', 'pages') },
+        custom: {
+          ai: {
+            description:
+              'Links to the page before and after the current one, around the numbers. "hide": none on the first and last page; ' +
+              '"disable": a <span aria-disabled="true"> there instead, so the row keeps its shape. Style them with the parts pagePrev and pageNext.',
+          },
+        },
+      },
+      { name: 'prevLabel', type: 'text', label: 'Newer link', localized: true, admin: { placeholder: 'Newer', ...when('paginate', 'pages') } },
+      { name: 'nextLabel', type: 'text', label: 'Older link', localized: true, admin: { placeholder: 'Older', ...when('paginate', 'pages') } },
     ],
     slots: { [LIST_ITEM_SLOT]: { label: 'Item' }, [LIST_EMPTY_SLOT]: { label: 'When empty', styles: true } },
-    // The page links: the <nav> that holds them (a gap "…" is a span with data-page-gap) and each link.
-    parts: { pager: { label: 'Page links', defaultClassName: 'flex flex-wrap gap-2' }, pageLink: { label: 'Each page link' } },
+    // The page links: the <nav> that holds them (a gap "…" is a span with data-page-gap), each
+    // link, and the Newer and Older links (`prevNext`).
+    parts: {
+      pager: { label: 'Page links', defaultClassName: 'flex flex-wrap gap-2' },
+      pageLink: { label: 'Each page link' },
+      pagePrev: { label: 'Newer link' },
+      pageNext: { label: 'Older link' },
+    },
     defaultClassName: 'grid grid-cols-1 gap-6 md:grid-cols-3',
     ai: {
       description:
@@ -920,6 +957,8 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         'lists show "…" gaps as <span data-page-gap>). Two paginated lists on one page need their own "pageParam" ' +
         '(default "page"), for example "reviewsPage". A site route can put the page number in the path instead ' +
         '(/blog/page/2, the "pagePath" option of loadLayoutData); that is the route\'s choice, not a prop. "pagerLabel" names the page links for screen readers (default "Pages"). ' +
+        '"prevNext" ("hide" or "disable") adds Newer and Older links before and after the numbers (labels "prevLabel" and ' +
+        '"nextLabel", default "Newer" and "Older"; parts "pagePrev" and "pageNext"; rel="prev" and rel="next"). ' +
         'The "empty" slot shows instead of the ' +
         'items when no document matches (e.g. a text "No posts yet"); it renders in its own div, styled ' +
         'with "partClassName": { "empty": "col-span-full ..." }.',

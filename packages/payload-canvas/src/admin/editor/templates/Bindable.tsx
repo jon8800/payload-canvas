@@ -107,7 +107,7 @@ export function useBindingScope(block: Block): BindingScope | null {
     fields = itemSources(row, fields, sources, page)
     const first = context ? repeatRows(context, row.props)[0] : undefined
     const collection = typeof row.props?.collection === 'string' ? row.props.collection : ''
-    context = first === undefined || !context ? null : repeatRowContext(first, 0, context, collection)
+    context = first === undefined || !context ? null : repeatRowContext(first, 0, context, collection, typeof row.props?.path === 'string' ? row.props.path : '')
   }
   return {
     ...scope,
@@ -226,6 +226,28 @@ export function FieldSlot(props: SlotProps) {
     <div className="builder-bind">
       {props.children}
       <BindButton block={block} propPath={propPath} kind={kind} scope={scope} field={props.field} label={props.label} />
+    </div>
+  )
+}
+
+/** The field an attribute binding fits: text (any field that shows as text). */
+const ATTR_FIELD = { name: 'attribute', type: 'text' } as Field
+
+/**
+ * An HTML attribute of the block that can take its value from a field (`$attrs.id`,
+ * `$attrs.ariaLabel`, `$attrs.style.--<name>`): the normal input with a bind button, or the bound
+ * chip with the input as its fallback. Outside templates and list or repeat items only the input.
+ */
+export function AttrBindSlot({ block, target, label, children }: { block: Block; target: string; label: string; children: ReactNode }) {
+  const scope = useBindingScope(block)
+  const bound = block.bindings?.[target]
+  const props: SlotProps = { field: ATTR_FIELD, path: target, value: undefined, onChange: () => {}, label, children }
+  if (bound) return <BoundField {...props} block={block} propPath={target} bound={bound} kind="text" scope={scope} />
+  if (!scope?.collection) return children
+  return (
+    <div className="builder-bind">
+      {children}
+      <BindButton block={block} propPath={target} kind="text" scope={scope} field={ATTR_FIELD} label={label} />
     </div>
   )
 }
@@ -463,8 +485,9 @@ function BoundField({
 
 /** The sample's value for a binding with a format, a fallback chain or a template string. */
 function ExpressionPreview({ scope, binding }: { scope: BindingScope | null; binding: string }) {
+  const runtime = useRuntime()
   if (!scope?.context) return <p className="builder-bind__note">No sample to preview.</p>
-  const text = previewValue(bindingValue(scope.context, binding), 'text')
+  const text = previewValue(bindingValue(scope.context, binding, { relations: runtime.config.relations }), 'text')
   return (
     <div className="builder-bind__preview">
       <span className="builder-bind__preview-from" title={scope.sampleTitle}>

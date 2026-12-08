@@ -18,6 +18,7 @@ import {
   type BlockDefinition,
   type BindingOptions,
   type BindingRelations,
+  type BlockElementAttributes,
   type Layout,
   type TemplateContext,
 } from '../../core'
@@ -135,7 +136,7 @@ function repeatContexts(block: Block, around: TemplateContext | null): TemplateC
   const collection = typeof block.props?.collection === 'string' ? block.props.collection : ''
   if (block.type === COLLECTION_LIST_BLOCK) return listItemsOf(block.props).map((doc, i) => listItemContext(doc, i, around, collection))
   const rows = block.props?.[LIST_ITEMS_PROP]
-  return Array.isArray(rows) ? rows.map((row, i) => repeatRowContext(row, i, around, collection)) : []
+  return Array.isArray(rows) ? rows.map((row, i) => repeatRowContext(row, i, around, collection, typeof block.props?.path === 'string' ? block.props.path : '')) : []
 }
 
 /** True when a collection list shows its `empty` slot: it has no documents. */
@@ -239,7 +240,7 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
   // Visibility conditions that do not match hide the block (the canvas shows it dimmed).
   if (block.hidden && !editor) return null
 
-  const attributes: Record<string, string> = preview
+  const attributes: BlockElementAttributes = preview
     ? {}
     : editor
     ? { 'data-block-id': block.id, 'data-block-type': block.type }
@@ -247,10 +248,12 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
       ? { 'data-builder-repeat': '', ...(ctx.component ? { 'data-builder-component': '' } : {}) }
       : {}
   if (editor && !preview && block.hidden) attributes['data-builder-hidden'] = 'true'
-  // The block's own HTML attributes (id, aria-label, aria-hidden). Copies of a list row leave out the id.
-  if (stored.attrs) {
-    const own = htmlAttributes(stored.attrs)
-    if (ctx.copy) delete own.id
+  // The block's own HTML attributes (id, aria-label, aria-hidden, data-*, CSS variables), with the
+  // values its `$attrs.` bindings gave it. Copies of a list row leave out a fixed id; a bound id
+  // differs per row and stays.
+  if (block.attrs) {
+    const own = htmlAttributes(block.attrs)
+    if (ctx.copy && block.attrs.id === stored.attrs?.id) delete own.id
     Object.assign(attributes, own)
   }
   // Animations: settings for the motion runtime (the canvas plays them only on request).

@@ -1,7 +1,7 @@
 // HTML attributes of a block (`Block.attrs`): an id for anchors, an ARIA label and aria-hidden.
 // Pure: no React, no Payload. The renderer spreads them through `attributes`.
 
-import type { Block, BlockAttrs, BlockAttrsPatch, Layout } from './types'
+import type { Block, BlockAttrs, BlockAttrsPatch, BlockElementAttributes, Layout } from './types'
 
 // Local: tree.ts imports this module (normalizeLayout), so it cannot import tree.ts back.
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -37,6 +37,36 @@ function checkData(value: unknown): Record<string, string> | undefined | string 
   return Object.keys(data).length > 0 ? data : undefined
 }
 
+/** A CSS custom property name: two dashes, then letters, digits, "-" and "_". */
+const STYLE_NAME = /^--[A-Za-z0-9_-]+$/
+
+/** Characters a custom property value cannot hold: they would end the declaration or the attribute. */
+const STYLE_VALUE_BAD = /[;{}<>\n\r]/
+
+/** Why the text cannot be a CSS custom property name, or null when it can. */
+export function styleNameProblem(name: string): string | null {
+  return STYLE_NAME.test(name) ? null : 'A CSS variable name starts with "--" and holds only letters, digits, "-" and "_".'
+}
+
+/** Why the text cannot be a CSS custom property value, or null when it can. */
+export function styleValueProblem(value: string): string | null {
+  return STYLE_VALUE_BAD.test(value) ? 'A CSS variable value cannot hold ";", "{", "}", "<", ">" or line breaks.' : null
+}
+
+/** Checks `attrs.style`: CSS custom property names to values. Empty values are left out. */
+function checkStyle(value: unknown): Record<string, string> | undefined | string {
+  if (!isPlainObject(value)) return 'attrs.style must be an object of CSS variable names and values'
+  const style: Record<string, string> = {}
+  for (const [name, raw] of Object.entries(value)) {
+    if (raw === undefined || raw === null || raw === '') continue
+    if (typeof raw !== 'string') return `attrs.style.${name} must be a string`
+    const problem = styleNameProblem(name) ?? styleValueProblem(raw)
+    if (problem) return `attrs.style "${name}": ${problem}`
+    style[name] = raw.trim()
+  }
+  return Object.keys(style).length > 0 ? style : undefined
+}
+
 /** Why the text cannot be an HTML id, or null when it can. */
 export function htmlIdProblem(id: string): string | null {
   if (HTML_ID.test(id)) return null
@@ -69,8 +99,12 @@ export function checkAttrs(value: unknown): BlockAttrs | undefined | string {
       const data = checkData(raw)
       if (typeof data === 'string') return data
       if (data) attrs.data = data
+    } else if (key === 'style') {
+      const style = checkStyle(raw)
+      if (typeof style === 'string') return style
+      if (style) attrs.style = style
     } else {
-      return `Unknown attrs key "${key}". Use id, ariaLabel, ariaHidden or data.`
+      return `Unknown attrs key "${key}". Use id, ariaLabel, ariaHidden, data or style.`
     }
   }
   return Object.keys(attrs).length > 0 ? attrs : undefined
@@ -98,15 +132,88 @@ export function patchAttrs(
   return { attrs, inverse: inverse as BlockAttrsPatch }
 }
 
-/** The HTML attributes of `attrs`, for a block's root element. */
-export function htmlAttributes(attrs: BlockAttrs | undefined): Record<string, string> {
+/**
+ * The HTML attributes of `attrs`, for a block's root element. CSS custom properties come as a
+ * `style` object (React's form), only when there are some.
+ */
+export function htmlAttributes(attrs: BlockAttrs | undefined): BlockElementAttributes {
   if (!attrs) return {}
-  const out: Record<string, string> = {}
+  const out: BlockElementAttributes = {}
   if (attrs.id) out.id = attrs.id
   if (attrs.ariaLabel) out['aria-label'] = attrs.ariaLabel
   if (attrs.ariaHidden) out['aria-hidden'] = 'true'
   for (const [name, value] of Object.entries(attrs.data ?? {})) out[`data-${name}`] = value
+  if (attrs.style && Object.keys(attrs.style).length > 0) out.style = { ...attrs.style }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// Bound attributes: `bindings: { "$attrs.id": "anchor", "$attrs.style.--paint": "colour" }`
+// ---------------------------------------------------------------------------
+
+/** The prefix of a binding key that sets an HTML attribute instead of a prop. */
+export const ATTRS_BINDING_PREFIX = '$attrs.'
+
+/** True for a binding key that sets an attribute (`$attrs.id`, `$attrs.ariaLabel`, `$attrs.data.<name>`, `$attrs.style.--<name>`). */
+export const isAttrsBinding = (key: string): boolean => key.startsWith(ATTRS_BINDING_PREFIX)
+
+/** The attribute a `$attrs.` binding key sets, or the reason it cannot. */
+export function attrsBindingTarget(
+  key: string,
+): { kind: 'id' | 'ariaLabel' } | { kind: 'data' | 'style'; name: string } | { problem: string } {
+  const rest = key.slice(ATTRS_BINDING_PREFIX.length)
+  if (rest === 'id' || rest === 'ariaLabel') return { kind: rest }
+  if (rest.startsWith('data.')) {
+    const name = rest.slice('data.'.length)
+    const problem = dataNameProblem(name)
+    return problem ? { problem } : { kind: 'data', name }
+  }
+  if (rest.startsWith('style.')) {
+    const name = rest.slice('style.'.length)
+    const problem = styleNameProblem(name)
+    return problem ? { problem } : { kind: 'style', name }
+  }
+  return { problem: `"${key}" is not an attribute binding. Use $attrs.id, $attrs.ariaLabel, $attrs.data.<name> or $attrs.style.--<name>.` }
+}
+
+/**
+ * A text as an HTML id: kept when valid, else in lower case with runs of other characters as "-"
+ * ("Brand & Strategy" gives "brand-strategy"). Null when nothing valid is left (no letter first).
+ */
+export function toHtmlId(text: string): string | null {
+  const trimmed = text.trim()
+  if (!htmlIdProblem(trimmed)) return trimmed
+  const slug = trimmed
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return slug && !htmlIdProblem(slug) ? slug : null
+}
+
+/**
+ * `attrs` with one bound value set (`$attrs.` key, the value as text). Undefined when the key is
+ * not an attribute or the value does not fit it (an id without a letter, a CSS value with ";"):
+ * the binding then stays unresolved and the literal attribute stays.
+ */
+export function withBoundAttr(attrs: BlockAttrs | undefined, key: string, text: string): BlockAttrs | undefined {
+  const target = attrsBindingTarget(key)
+  if ('problem' in target) return undefined
+  const value = text.trim()
+  if (!value) return undefined
+  switch (target.kind) {
+    case 'id': {
+      const id = toHtmlId(value)
+      return id ? { ...attrs, id } : undefined
+    }
+    case 'ariaLabel':
+      return { ...attrs, ariaLabel: value }
+    case 'data':
+      return { ...attrs, data: { ...attrs?.data, [target.name]: value } }
+    case 'style':
+      return styleValueProblem(value) ? undefined : { ...attrs, style: { ...attrs?.style, [target.name]: value } }
+  }
 }
 
 /** The HTML ids the blocks use (at any depth), each with the id of the block that has it. */
@@ -150,6 +257,32 @@ export function withoutTakenHtmlIds(block: Block, taken: ReadonlySet<string> | R
     })
   }
   return changed ? { ...next, slots } : next
+}
+
+/** `attrs.style` as text for the inspector: one `--name: value` per line. */
+export function styleText(style: Record<string, string> | undefined): string {
+  return Object.entries(style ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n')
+}
+
+/**
+ * Reads the inspector's text, one `--name: value` (or `--name=value`) per line, into `attrs.style`.
+ * Blank lines are skipped. Returns `undefined` for no variables, or the error message.
+ */
+export function parseStyleText(text: string): Record<string, string> | undefined | string {
+  const style: Record<string, string> = {}
+  for (const [index, line] of text.split('\n').entries()) {
+    if (!line.trim()) continue
+    const match = /^\s*([^:=\s]+)\s*[:=]\s*(.*)$/.exec(line)
+    if (!match) return `Line ${index + 1}: write --name: value.`
+    const name = match[1]!
+    const value = match[2]!.trim().replace(/;$/, '')
+    const problem = styleNameProblem(name) ?? styleValueProblem(value)
+    if (problem) return `Line ${index + 1}: ${problem}`
+    style[name] = value
+  }
+  const checked = checkAttrs({ style })
+  if (typeof checked === 'string') return checked
+  return checked?.style
 }
 
 /** `attrs.data` as text for the inspector: one `name=value` per line. */

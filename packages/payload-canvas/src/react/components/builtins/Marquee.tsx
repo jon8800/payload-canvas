@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { MARQUEE_CSS, MARQUEE_SECONDS, type MarqueeSpeed } from '../../../blocks/client/marquee'
 import type { BlockComponentProps } from '../../render/types'
+import { mergeStyle } from '../../render/style'
 
 const speedOf = (value: unknown): MarqueeSpeed => (typeof value === 'string' && value in MARQUEE_SECONDS ? (value as MarqueeSpeed) : 'normal')
 
@@ -21,7 +22,7 @@ export function Marquee({ props, className, attributes, partAttributes, slots, m
       data-marquee={props.direction === 'right' ? 'right' : 'left'}
       data-marquee-pause={!still && props.pauseOnHover !== false ? '' : undefined}
       data-marquee-still={still ? '' : undefined}
-      style={style}
+      style={mergeStyle(attributes.style, style)}
     >
       {/* React puts this once in the page's head, however many marquees the page has. */}
       <style href="builder-marquee" precedence="default">

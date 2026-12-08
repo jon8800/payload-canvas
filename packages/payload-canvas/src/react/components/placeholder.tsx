@@ -1,4 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
+import type { BlockElementAttributes } from '../../core'
+import { mergeStyle } from '../render/style'
 
 // Canvas-only stand-ins for empty blocks, so they have a size and can be selected.
 // Inline styles only: the site's CSS never sees them, and the site renders nothing instead.
@@ -71,13 +73,13 @@ export function PlaceholderBox({
   label,
   style,
 }: {
-  attributes: Record<string, string>
+  attributes: BlockElementAttributes
   className?: string
   label: string
   style?: CSSProperties
 }) {
   return (
-    <div {...attributes} data-builder-placeholder="" className={className} style={placeholderStyle(className, style)}>
+    <div {...attributes} data-builder-placeholder="" className={className} style={mergeStyle(attributes.style, placeholderStyle(className, style))}>
       {label}
     </div>
   )

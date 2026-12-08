@@ -1,10 +1,12 @@
 'use client'
 
 import { Fragment, useLayoutEffect, useRef, useState, version, type FragmentInstance, type ReactNode } from 'react'
+import type { BlockElementAttributes } from '../../core'
+import { mergeStyle } from './style'
 
 type Props = {
   /** The editor attributes (`data-block-id`, …) for the component's root element. */
-  readonly attributes: Record<string, string>
+  readonly attributes: BlockElementAttributes
   /** Shown when the component renders no element, so the block stays selectable. */
   readonly label: string
   /** Show `label` in a box when the component renders no element. Default true (the canvas). */
@@ -21,6 +23,24 @@ const FRAGMENT_REFS = major > 19 || (major === 19 && minor >= 3)
 
 /** What a fragment instance calls for each element directly in it (React's `observeUsing`). */
 type ChildObserver = { observe(element: Element): void; unobserve(element: Element): void }
+
+/** Puts the attributes on an element the component rendered; CSS variables go on its style. */
+function setAttributes(element: Element, attributes: BlockElementAttributes): void {
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name !== 'style') element.setAttribute(name, value as string)
+  }
+  const style = (element as HTMLElement).style
+  if (style) for (const [name, value] of Object.entries(attributes.style ?? {})) style.setProperty(name, value)
+}
+
+/** Takes the attributes setAttributes put on the element off again. */
+function unsetAttributes(element: Element, attributes: BlockElementAttributes): void {
+  for (const name of Object.keys(attributes)) {
+    if (name !== 'style') element.removeAttribute(name)
+  }
+  const style = (element as HTMLElement).style
+  if (style) for (const name of Object.keys(attributes.style ?? {})) style.removeProperty(name)
+}
 
 /** The first of the elements in document order. */
 function firstOf(elements: Iterable<Element>): Element | null {
@@ -57,9 +77,9 @@ export function PayloadRoot({ attributes, label, placeholder = true, children }:
       if (disposed) return
       const next = FRAGMENT_REFS ? firstOf(elements) : (host.current?.firstElementChild ?? null)
       if (next === root) return
-      if (root) for (const name of Object.keys(attributes)) root.removeAttribute(name)
+      if (root) unsetAttributes(root, attributes)
       root = next
-      if (root) for (const [name, value] of Object.entries(attributes)) root.setAttribute(name, value)
+      if (root) setAttributes(root, attributes)
       setEmpty(!root)
     }
     let stop: () => void
@@ -99,7 +119,7 @@ export function PayloadRoot({ attributes, label, placeholder = true, children }:
     return () => {
       stop()
       disposed = true
-      if (root) for (const name of Object.keys(attributes)) root.removeAttribute(name)
+      if (root) unsetAttributes(root, attributes)
     }
   }, [attributes])
 
@@ -113,7 +133,7 @@ export function PayloadRoot({ attributes, label, placeholder = true, children }:
         </span>
       )}
       {empty && placeholder && (
-        <div {...attributes} style={EMPTY_STYLE}>
+        <div {...attributes} style={mergeStyle(attributes.style, EMPTY_STYLE)}>
           {label}
         </div>
       )}

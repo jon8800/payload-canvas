@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useCanvasMode } from '../render/canvasMode'
 import { PHONE_MEDIA, REDUCED_MOTION, startsPlaying, videoSourceFor } from './videoPlayback'
+import { mergeStyle } from '../render/style'
 
 /** Plain data only: the server component `Video` renders this one. */
 export type AutoplayVideoProps = {
-  attributes: Record<string, string | number>
+  attributes: Record<string, string | number> & { style?: Record<string, string> }
   className?: string
   src: string
   /** A smaller copy for phones (`PHONE_MEDIA`). */
@@ -135,7 +136,7 @@ export function AutoplayVideo({ attributes, className, src, phoneSrc, poster, lo
       playsInline
       // Nothing to load before the file is set. Playing loads what it needs.
       preload={source ? 'metadata' : 'none'}
-      style={style}
+      style={mergeStyle(attributes.style, style)}
     />
   )
 }

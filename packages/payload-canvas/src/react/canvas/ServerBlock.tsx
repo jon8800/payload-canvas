@@ -4,7 +4,7 @@
 // the server's output with the editor attributes on its first element, and the canvas's own
 // children in the slot outlets.
 
-import { findBlock, type Block, type Layout } from '../../core'
+import { findBlock, type Block, type BlockElementAttributes, type Layout } from '../../core'
 import {
   Component,
   createContext,
@@ -130,7 +130,7 @@ function ServerBlockView({ block, attributes, slots, boundProps }: BlockComponen
   if (!store) return box(`${label}: no preview in the editor`, 'none')
   if (view.error !== null) return box(`${label}: the preview failed. ${view.error}`, 'error')
   const placeholder = box(label, 'loading')
-  const rootAttributes = { ...attributes, [SERVER_BLOCK_ATTRIBUTE]: '', ...(view.pending ? { 'data-builder-loading': '' } : {}) }
+  const rootAttributes: BlockElementAttributes = Object.assign({}, attributes, { [SERVER_BLOCK_ATTRIBUTE]: '' }, view.pending ? { 'data-builder-loading': '' } : {})
   return (
     // Always mounted, so a transition keeps the shown content while new content suspends.
     <Suspense fallback={placeholder}>

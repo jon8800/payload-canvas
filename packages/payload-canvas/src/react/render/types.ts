@@ -1,7 +1,7 @@
 // Types shared by the renderer and the default components.
 
 import type { AnchorHTMLAttributes, ComponentType, ReactNode } from 'react'
-import type { BindingRelations, Block, BlockDefinition, Layout, TemplateContext } from '../../core'
+import type { BindingRelations, Block, BlockDefinition, BlockElementAttributes, Layout, TemplateContext } from '../../core'
 
 /**
  * "site" renders the public page. "canvas" adds editor attributes and empty-slot placeholders.
@@ -56,8 +56,12 @@ export type BlockComponentProps = {
   className?: string
   /** Rendered children per slot name. */
   slots: Record<string, ReactNode>
-  /** Spread on the component's root element. In canvas mode it holds `data-block-id`. */
-  attributes: Record<string, string>
+  /**
+   * Spread on the component's root element. In canvas mode it holds `data-block-id`. The block's
+   * CSS variables (`attrs.style`, `$attrs.style.--<name>` bindings) come as a `style` object: a
+   * component that sets its own `style` merges `attributes.style` into it.
+   */
+  attributes: BlockElementAttributes
   /**
    * By slot or part name. Spread a slot's entry on the element that directly contains the slot's
    * children (in the canvas it marks the drop zone). A part's entry (a slot with `styles: true`

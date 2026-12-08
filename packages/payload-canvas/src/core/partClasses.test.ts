@@ -56,6 +56,6 @@ describe('part classes', () => {
     const html = renderToStaticMarkup(createElement(RenderLayout, { layout: list(), blocks }))
     assert.match(html, /<div class="col-span-full text-center builder-css"><p>Nothing yet<\/p><\/div>/)
     const schema = blockJsonSchema(blocks.find((b) => b.type === 'collectionList')!, blocks) as { properties: Record<string, { properties?: object }> }
-    assert.deepEqual(Object.keys(schema.properties.partClassName?.properties ?? {}), ['empty', 'pager', 'pageLink'])
+    assert.deepEqual(Object.keys(schema.properties.partClassName?.properties ?? {}), ['empty', 'pager', 'pageLink', 'pagePrev', 'pageNext'])
   })
 })

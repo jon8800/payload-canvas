@@ -1,6 +1,7 @@
 import { editableImage } from '../render/editable'
 import type { BlockComponentProps } from '../render/types'
 import { PlaceholderBox } from './placeholder'
+import { mergeStyle } from '../render/style'
 
 export function isDoc(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && typeof (value as { url?: unknown }).url === 'string'
@@ -86,10 +87,11 @@ export function Image({ props, className, attributes, mode }: BlockComponentProp
       src={doc.url as string}
       // `sizes="auto"` lets the browser use the rendered width (lazy images only); 100vw elsewhere.
       {...(srcSet ? { srcSet, sizes: sizes || (priority ? '100vw' : 'auto, 100vw') } : {})}
-      alt={asString(props.alt) ?? asString(doc.alt) ?? ''}
+      // Decorative: screen readers skip it, whatever the alt texts say (the link around it has a name).
+      alt={props.decorative === true ? '' : (asString(props.alt) ?? asString(doc.alt) ?? '')}
       width={asNumber(doc.width)}
       height={asNumber(doc.height)}
-      style={focalStyle(doc, props.focal)}
+      style={mergeStyle(attributes.style, focalStyle(doc, props.focal))}
       loading={priority ? 'eager' : 'lazy'}
       {...(priority ? { fetchPriority: 'high' as const } : {})}
     />

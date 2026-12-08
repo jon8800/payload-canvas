@@ -6,8 +6,9 @@
 // literal prop.
 
 import { isLinkField } from '../blocks/link'
+import { attrsBindingTarget, isAttrsBinding, withBoundAttr } from './attrs'
 import { COLLECTION_LIST_BLOCK, PAGE_PARAM, REPEAT_BLOCK } from './blockNames'
-import { dataFields, type DataField } from './fields'
+import { dataFields, optionList, type DataField } from './fields'
 import { isPlainObject, walkBlocks } from './tree'
 import type { Block, BindingField, BlockDefinition, BlockProps, Layout, TemplateContext } from './types'
 import type { LayoutError } from './validate'
@@ -144,17 +145,25 @@ export function repeatRows(context: TemplateContext, props: BlockProps | undefin
  * The context one repeat row binds to: the row's own fields (an array row, or the related document
  * of a relationship or upload), `$item` (the row value), `$index` (from 1), `$parent` (the
  * enclosing document) and `$page`. `collection` is the related collection for `$url`; a
- * `{ relationTo, value }` row names its own.
+ * `{ relationTo, value }` row names its own. `rowPath` is the repeat's `path`: for an array row it
+ * says where the row's fields are defined (`fieldsOf`), for the `label` formatter.
  */
-export function repeatRowContext(row: unknown, index: number, around: TemplateContext | null, collection = ''): TemplateContext {
+export function repeatRowContext(row: unknown, index: number, around: TemplateContext | null, collection = '', rowPath = ''): TemplateContext {
   const pair = isRelationPair(row)
   const value = pair ? row.value : row
-  return {
+  const out: TemplateContext = {
     ...itemContext(around, index),
     collection: pair ? row.relationTo : collection,
     doc: isPlainObject(value) ? value : {},
     item: value,
   }
+  // An array row (not a related document): its fields belong to the enclosing document's collection.
+  const path = rowPath.trim()
+  if (!pair && !collection && around && path && !path.startsWith('$')) {
+    const owner = around.fieldsOf ?? { collection: around.collection, prefix: '' }
+    out.fieldsOf = { collection: owner.collection, prefix: owner.prefix ? `${owner.prefix}.${path}` : path }
+  }
+  return out
 }
 
 /** The context of one collection list item (a listed document). */
@@ -371,13 +380,22 @@ export type BindingOptions = {
   relations?: BindingRelations
 }
 
-/** Collection slug -> field path (no row numbers, e.g. "gallery.photo") -> the related collection. */
+/**
+ * Collection slug -> field path (no row numbers, e.g. "gallery.photo") -> the related collection.
+ * Keys `$labels:<slug>` hold the option labels of the collection's select and radio fields, as
+ * `"<path>=<value>"` -> label (`optionLabelOf`), for the `label` formatter.
+ */
 export type BindingRelations = Record<string, Record<string, string>>
+
+/** The key of a collection's option labels in `BindingRelations`. A slug never starts with "$". */
+const LABELS_KEY = '$labels:'
 
 /**
  * The related collection of every relationship and upload field with one `relationTo`, at any
- * depth of groups, named tabs and arrays (blocks fields are left out). Plain JSON: pass it to
- * `RenderLayout` and `loadLayoutData` as `relations`. The plugin sends it to the canvas itself.
+ * depth of groups, named tabs and arrays (blocks fields are left out), and the option labels of
+ * every select and radio field (under `$labels:<slug>`). Plain JSON: pass it to `RenderLayout`
+ * and `loadLayoutData` as `relations`. `loadLayoutData` reads it from the Payload config itself,
+ * and the plugin sends it to the canvas.
  */
 export function bindingRelations(collections: ReadonlyArray<{ slug: string; fields: readonly unknown[] }>): BindingRelations {
   const out: BindingRelations = {}
@@ -385,8 +403,65 @@ export function bindingRelations(collections: ReadonlyArray<{ slug: string; fiel
     const into: Record<string, string> = {}
     walkRelations(collection.fields, '', into)
     if (Object.keys(into).length > 0) out[collection.slug] = into
+    const labels: Record<string, string> = {}
+    walkLabels(collection.fields, '', labels)
+    if (Object.keys(labels).length > 0) out[`${LABELS_KEY}${collection.slug}`] = labels
   }
   return out
+}
+
+function walkLabels(fields: readonly unknown[], prefix: string, into: Record<string, string>): void {
+  for (const field of dataFields(fields, { withVirtual: true })) {
+    const path = prefix ? `${prefix}.${field.name}` : field.name
+    if (field.type === 'select' || field.type === 'radio') {
+      for (const option of optionList(field)) {
+        if (option.label !== option.value) into[`${path}=${option.value}`] = option.label
+      }
+    } else if (field.type === 'group' || field.type === 'array') walkLabels(field.fields ?? [], path, into)
+  }
+}
+
+/**
+ * The label of a select or radio option: the collection's field at `path` (no row numbers) and the
+ * stored value. Undefined when the field has no such option, or its label is the value itself.
+ */
+export function optionLabelOf(relations: BindingRelations | undefined, collection: string, path: string, value: string): string | undefined {
+  return relations?.[`${LABELS_KEY}${collection}`]?.[`${path}=${value}`]
+}
+
+/**
+ * Where the field at `path` of the context document is defined: its collection and its path there
+ * (row numbers dropped). A path through a relationship moves to the related collection. An array
+ * row's fields belong to the enclosing collection (`fieldsOf`). `$page.` works at the top level.
+ */
+function fieldOwner(context: TemplateContext, path: string, relations: BindingRelations | undefined): { collection: string; path: string } | null {
+  let own = path
+  if (own.startsWith(`${PAGE_PATH}.`)) {
+    if (context.page) return null
+    own = own.slice(PAGE_PATH.length + 1)
+  }
+  if (own.startsWith('$')) return null
+  const scope = context.fieldsOf ?? { collection: context.collection, prefix: '' }
+  let collection = scope.collection
+  let local = scope.prefix
+  for (const part of own.split('.')) {
+    if (/^\d+$/.test(part)) continue
+    local = local ? `${local}.${part}` : part
+    const next = relations?.[collection]?.[local]
+    if (next) {
+      collection = next
+      local = ''
+    }
+  }
+  return collection && local ? { collection, path: local } : null
+}
+
+/** The `label` formatter: each value's option label (or the value), joined by `separator` (", "). */
+function labelText(value: unknown, owner: { collection: string; path: string } | null, relations: BindingRelations | undefined, separator: string): string | undefined {
+  const values = (Array.isArray(value) ? value : [value]).filter((item) => typeof item === 'string' || typeof item === 'number')
+  if (values.length === 0) return undefined
+  const labels = values.map((item) => (owner ? optionLabelOf(relations, owner.collection, owner.path, String(item)) : undefined) ?? String(item))
+  return labels.join(separator)
 }
 
 function walkRelations(fields: readonly unknown[], prefix: string, into: Record<string, string>): void {
@@ -459,6 +534,9 @@ function pathValue(context: TemplateContext, path: string, options?: BindingOpti
   }
   return rest ? getByPath(root, rest) : root
 }
+
+/** The formatter that shows a select's option labels (`label[:separator]`). */
+export const LABEL_FORMATTER = 'label'
 
 const currencyFormats = new Map<string, Intl.NumberFormat>()
 
@@ -536,6 +614,16 @@ export const BINDING_FORMATTERS: Record<string, (value: unknown, args: string[])
       return String(n)
     }
   },
+  /**
+   * `label[:separator]`: a select or radio field's option labels instead of the stored values,
+   * joined by the separator (default ", ") for hasMany fields. In a binding it reads the options
+   * of the field the value came from (`bindingRelations` carries them); without them (the Field
+   * block's `format`, an unknown field) it shows the values.
+   */
+  label(value, [separator]) {
+    const values = (Array.isArray(value) ? value : [value]).filter((item) => typeof item === 'string' || typeof item === 'number')
+    return values.length > 0 ? values.map(String).join(separator || ', ') : undefined
+  },
   /** `uppercase`: the plain text in capitals. */
   uppercase(value) {
     return toPlainText(value)?.toUpperCase()
@@ -595,6 +683,7 @@ export const BINDING_FORMATTER_INFO: Record<string, { label: string; args: Bindi
       { label: 'Language', placeholder: 'en' },
     ],
   },
+  label: { label: 'Option label', args: [{ label: 'Between values', placeholder: ', ' }] },
   uppercase: { label: 'Uppercase', args: [] },
   lowercase: { label: 'Lowercase', args: [] },
   truncate: {
@@ -671,14 +760,24 @@ function splitExpression(expression: string): { paths: string[]; formatters: For
 function expressionValue(context: TemplateContext, expression: string, options?: BindingOptions): unknown {
   const { paths, formatters } = splitExpression(expression)
   let value: unknown
+  let found: string | undefined
   for (const path of paths) {
     value = pathValue(context, path, options)
+    found = path
     if (!isMissing(value)) break
   }
-  for (const formatter of formatters) {
-    if (isMissing(value)) return undefined
+  formatters.forEach((formatter, i) => {
+    if (isMissing(value)) {
+      value = undefined
+      return
+    }
+    // `label` reads the select's options of the field the value came from (first formatter only).
+    if (formatter.name === LABEL_FORMATTER && i === 0 && found) {
+      value = labelText(value, fieldOwner(context, found, options?.relations), options?.relations, formatter.args[0] || ', ')
+      return
+    }
     value = BINDING_FORMATTERS[formatter.name]!(value, formatter.args)
-  }
+  })
   return value
 }
 
@@ -880,6 +979,11 @@ export function bindProps(
   let changed = false
   const left: Record<string, string> = {}
   for (const [propPath, fieldPath] of Object.entries(bindings)) {
+    // `$attrs.` bindings set the element's attributes, not props (`resolveBlockBindings`).
+    if (isAttrsBinding(propPath)) {
+      left[propPath] = fieldPath
+      continue
+    }
     const field = definition ? propField(definition.fields as unknown[], propPath) : undefined
     const value = coerceValue(bindingValue(context, fieldPath, options), field)
     if (value === undefined) {
@@ -915,6 +1019,17 @@ export function resolveBlockBindings(
   let props = bound.props
   let changed = hidden || bound.changed
   const left = bound.left
+  // `$attrs.` bindings: the element's id, ARIA label, data attributes and CSS variables, as text.
+  let attrs = block.attrs
+  for (const [key, binding] of Object.entries(left)) {
+    if (!isAttrsBinding(key)) continue
+    const text = toPlainText(bindingValue(context, binding, options))
+    const next = text === undefined ? undefined : withBoundAttr(attrs, key, text)
+    if (!next) continue
+    attrs = next
+    delete left[key]
+    changed = true
+  }
 
   if (block.type === FIELD_BLOCK && typeof props.path === 'string' && props.path) {
     const value = bindingValue(context, props.path, options)
@@ -931,6 +1046,7 @@ export function resolveBlockBindings(
 
   if (!changed) return block
   const next: Block = { ...block, props }
+  if (attrs) next.attrs = attrs
   if (hidden) next.hidden = true
   if (Object.keys(left).length > 0) next.bindings = left
   else delete next.bindings
@@ -1157,6 +1273,11 @@ export function validateBindings(
       const definition = definitions.get(block.type)
       if (definition && fields) {
         for (const [propPath, fieldPath] of Object.entries(block.bindings ?? {})) {
+          if (isAttrsBinding(propPath)) {
+            const target = attrsBindingTarget(propPath)
+            if ('problem' in target) errors.push({ blockId: block.id, path: `${at}.bindings.${propPath}`, message: target.problem, code: 'binding' })
+            continue
+          }
           // Expressions (templates, fallbacks, formatters) and the row's own value are not checked.
           if (isBindingExpression(fieldPath)) continue
           if (fieldPath.split('.')[0] === ITEM_PATH || fieldPath === INDEX_PATH) continue

@@ -4,6 +4,7 @@ import { RUNWAY_CSS, RUNWAY_LENGTHS, RUNWAY_TOP } from '../../../blocks/client/r
 import { MOTION_ATTR, parseMotionAttribute } from '../../../core/motion'
 import { MotionRuntime } from '../../motion/MotionRuntime'
 import type { BlockComponentProps } from '../../render/types'
+import { mergeStyle } from '../../render/style'
 
 /** The runway's progress when the block sets none of its own: while it is pinned. */
 const PINNED = { preset: 'contain' } as const
@@ -23,7 +24,7 @@ export function Runway({ block, props, className, attributes, partAttributes, sl
   const withProgress = motion.progress ? motion : { ...motion, progress: PINNED }
   const pin = partAttributes.children ?? {}
   return (
-    <div {...attributes} {...{ [MOTION_ATTR]: JSON.stringify(withProgress) }} data-runway="" className={className} style={style}>
+    <div {...attributes} {...{ [MOTION_ATTR]: JSON.stringify(withProgress) }} data-runway="" className={className} style={mergeStyle(attributes.style, style)}>
       <style href="builder-runway" precedence="default">
         {RUNWAY_CSS}
       </style>

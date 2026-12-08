@@ -1,3 +1,4 @@
+import type { BlockElementAttributes } from '../../core'
 import type { CSSProperties } from 'react'
 import { preload } from 'react-dom'
 import type { BlockComponentProps } from '../render/types'
@@ -8,6 +9,7 @@ import { AutoplayVideo, DialogVideo, HoverVideo } from './lazy'
 import { PlaceholderBox } from './placeholder'
 import { decorativeAttributes, playbackOf, VIDEO_CSS, videoPreload, videoSettingsOf, videoSources } from './videoPlayback'
 import { isPlayableVideoUrl, parseVideoUrl } from './videoUrl'
+import { mergeStyle } from '../render/style'
 
 /** Classes that already give the element a height. Without one, an embed gets a 16:9 ratio. */
 const SIZE_CLASS = /(^|\s|:)(aspect-|h-|size-|min-h-)/
@@ -109,7 +111,7 @@ export function Video({ props, className, attributes, partAttributes, mode, canv
           allowFullScreen
           loading={settings.priority ? 'eager' : 'lazy'}
           referrerPolicy="strict-origin-when-cross-origin"
-          style={style}
+          style={mergeStyle(attributes.style, style)}
         />
       )
     }
@@ -131,7 +133,8 @@ export function Video({ props, className, attributes, partAttributes, mode, canv
   if (playback === 'hover') return renderHover(modes, previewSrcOf(props) ?? src)
   if (playback === 'dialog') return renderDialog(modes, { kind: 'file', src, phoneSrc })
   const video = {
-    attributes: { ...attributes, ...hidden },
+    // A spread loses the `style` part of the type; the value keeps it.
+    attributes: { ...attributes, ...hidden } as BlockElementAttributes,
     className,
     src,
     phoneSrc,
@@ -155,7 +158,7 @@ export function Video({ props, className, attributes, partAttributes, mode, canv
       controls={video.controls}
       playsInline
       preload={videoPreload(settings.priority)}
-      style={video.style}
+      style={mergeStyle(attributes.style, video.style)}
     >
       {sources.map((source) => (
         <source key={source.src} media={source.media} src={source.src} />

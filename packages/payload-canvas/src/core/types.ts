@@ -98,7 +98,21 @@ export type BlockAttrs = {
    * can read them, for example to start a shared-element transition.
    */
   data?: Record<string, string>
+  /**
+   * CSS custom properties on the element's `style`, by name with the two dashes
+   * (`{ '--paint': '#c2410c' }`). Classes read them (`bg-(--paint)`). Names: `--` and letters,
+   * digits, "-" and "_". Values: no `;`, `{`, `}`, `<`, `>` or line breaks.
+   */
+  style?: Record<string, string>
 }
+
+/**
+ * The attributes a block's root element gets (`BlockComponentProps.attributes`): HTML attributes as
+ * text, and `style` with the block's CSS custom properties (`attrs.style`, bound ones too). React
+ * takes `style` as an object, so spreading the attributes on an element applies it. A component
+ * that sets its own `style` merges `attributes.style` into it.
+ */
+export type BlockElementAttributes = Record<string, string> & { style?: Record<string, string> }
 
 /** An update of `attrs`: a key replaces that key, `null` removes it, keys left out stay. */
 export type BlockAttrsPatch = { [K in keyof BlockAttrs]?: BlockAttrs[K] | null }
@@ -374,6 +388,11 @@ export type TemplateContext = {
   /** Inside a collection list or repeat item: the page's own document (`$page.`). Else `doc` is the page. */
   // oxlint-disable-next-line typescript/no-explicit-any
   page?: Record<string, any>
+  /**
+   * Inside an array row: where the row's fields are defined, the collection and the array's path
+   * (`chapters`), so the `label` formatter finds a select's options. Else `collection` at the root.
+   */
+  fieldsOf?: { collection: string; prefix: string }
 }
 
 // ---------------------------------------------------------------------------
