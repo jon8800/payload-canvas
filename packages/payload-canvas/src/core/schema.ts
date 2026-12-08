@@ -165,12 +165,14 @@ function blockSchema(def: BlockDefinition, all: BlockDefinition[]): Schema {
     description:
       'HTML attributes of the block element. id: an anchor for "#id" links, unique in the layout (letters, digits, "-" and "_", starting with a letter). ' +
       'ariaLabel: the name screen readers read (aria-label). ariaHidden: true hides a decorative block from screen readers (aria-hidden). ' +
-      'data: data-* attributes by name without "data-" ({ "morph": "case-1" } renders data-morph="case-1"); not block-*, builder-*, motion* or slot*.',
+      'data: data-* attributes by name without "data-" ({ "morph": "case-1" } renders data-morph="case-1"); not block-*, builder-*, motion* or slot*. ' +
+      'style: CSS variables by name with the two dashes ({ "--paint": "#c2410c" }) that the block\'s classes read (bg-(--paint)); values without ;, {, }, < or >.',
     properties: {
       id: { type: 'string', pattern: '^[A-Za-z][\\w-]*$' },
       ariaLabel: { type: 'string' },
       ariaHidden: { type: 'boolean' },
       data: { type: 'object', propertyNames: { pattern: '^[a-z][a-z0-9-]*$' }, additionalProperties: { type: 'string' } },
+      style: { type: 'object', propertyNames: { pattern: '^--[A-Za-z0-9_-]+$' }, additionalProperties: { type: 'string', pattern: '^[^;{}<>\\n\\r]*$' } },
     },
     additionalProperties: false,
   }

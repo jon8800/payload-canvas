@@ -218,6 +218,13 @@ function normalizeAttrs(value: unknown): BlockAttrs | undefined {
       if (one && typeof one !== 'string' && one.data) kept.data = { ...kept.data, ...one.data }
     }
   }
+  // CSS variables one by one too: a bad name or value drops only that variable.
+  if (isPlainObject(value.style)) {
+    for (const [name, text] of Object.entries(value.style)) {
+      const one = checkAttrs({ style: { [name]: text } })
+      if (one && typeof one !== 'string' && one.style) kept.style = { ...kept.style, ...one.style }
+    }
+  }
   return Object.keys(kept).length > 0 ? kept : undefined
 }
 

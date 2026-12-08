@@ -286,6 +286,11 @@ function blockDetails(ctx: Context, from: Block, to: Block): LayoutChangeDetail[
     const after = to.attrs?.data?.[name]
     if (before !== after) out.push({ kind: 'value', label: `data-${name}`, from: before ?? '', to: after ?? '' })
   }
+  for (const name of new Set([...Object.keys(from.attrs?.style ?? {}), ...Object.keys(to.attrs?.style ?? {})])) {
+    const before = from.attrs?.style?.[name]
+    const after = to.attrs?.style?.[name]
+    if (before !== after) out.push({ kind: 'value', label: name, from: before ?? '', to: after ?? '' })
+  }
   return out
 }
 

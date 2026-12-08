@@ -158,10 +158,14 @@ export function repeatRowContext(row: unknown, index: number, around: TemplateCo
     item: value,
   }
   // An array row (not a related document): its fields belong to the enclosing document's collection.
-  const path = rowPath.trim()
+  let path = rowPath.trim()
+  // At a template's top level `$page.` is the document itself.
+  if (around && !around.page && path.startsWith(`${PAGE_PATH}.`)) path = path.slice(PAGE_PATH.length + 1)
   if (!pair && !collection && around && path && !path.startsWith('$')) {
     const owner = around.fieldsOf ?? { collection: around.collection, prefix: '' }
-    out.fieldsOf = { collection: owner.collection, prefix: owner.prefix ? `${owner.prefix}.${path}` : path }
+    // Field paths have no row numbers: `chapters.0.images` is defined at `chapters.images`.
+    const fieldPath = path.split('.').filter((part) => !/^\d+$/.test(part)).join('.')
+    out.fieldsOf = { collection: owner.collection, prefix: owner.prefix ? `${owner.prefix}.${fieldPath}` : fieldPath }
   }
   return out
 }
@@ -440,8 +444,15 @@ function fieldOwner(context: TemplateContext, path: string, relations: BindingRe
     if (context.page) return null
     own = own.slice(PAGE_PATH.length + 1)
   }
-  if (own.startsWith('$')) return null
   const scope = context.fieldsOf ?? { collection: context.collection, prefix: '' }
+  // `$item` in a repeat row is the value of the repeat's field itself (a hasMany select's option),
+  // and `$item.<field>` a field of an array row: both are defined at the row's path.
+  if (own === ITEM_PATH || own.startsWith(`${ITEM_PATH}.`)) {
+    if (!context.fieldsOf) return null
+    own = own.slice(ITEM_PATH.length + 1)
+    if (!own) return scope.prefix ? { collection: scope.collection, path: scope.prefix } : null
+  }
+  if (own.startsWith('$')) return null
   let collection = scope.collection
   let local = scope.prefix
   for (const part of own.split('.')) {

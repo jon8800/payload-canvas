@@ -4,6 +4,16 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.36] - 2026-12-08
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.36`.
+
+### Fixed
+
+- **`$item|label` in a repeat over a hasMany select shows the option label.** The `label` formatter skipped every path that starts with `$`, so `$item` gave the stored value. `$item` (and `$item.<field>` of an array row) now takes its options from the repeat's `path` field, on the site and on the canvas; a repeat path with row numbers, or with `$page.` at a template's top level, finds the same field.
+- **A fixed `attrs.style` value is kept.** Normalising a layout (every save and load) kept only `id`, `ariaLabel`, `ariaHidden` and `data` of `attrs`, so a stored CSS variable such as `{ "--m": "1" }` was dropped, while `$attrs.style.*` bindings still rendered. Normalising keeps `style` now (a bad variable drops only itself). The block JSON schema, the MCP `attrs` argument and the AI assistant's tools take `style` too, and the version diff lists changed variables.
+- **Page links land at the list after a new route.** With `pagePath`, a click from `/blog` to `/blog/page/2` could end at the top of the page: the pager scrolled only when the list's top was above the screen. It now always scrolls the list's top to the top of the screen (minding `scroll-margin-top` and `scroll-padding-top`), checks again after the router and page transitions, and keeps the request in `sessionStorage` for 10 seconds, so a router fallback that loads the whole page still lands at the list.
+
 ## [0.6.35] - 2026-12-08
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.35`.

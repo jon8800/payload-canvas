@@ -233,7 +233,7 @@ const MOTION_TEXT =
   '. Example: { "enter": { "preset": "fade-up", "stagger": 80 } }.'
 
 const ATTRS_TEXT =
-  'HTML attributes { id?, ariaLabel?, ariaHidden?, data? }: id is an anchor for "#id" links, unique in the layout (letters, digits, - and _, starting with a letter); ariaLabel is the name screen readers read; ariaHidden true hides a decorative block from screen readers; data holds data-* attributes by name without "data-" ({ "morph": "case-1" }), and a data patch replaces them all.'
+  'HTML attributes { id?, ariaLabel?, ariaHidden?, data?, style? }: style holds CSS variables by name with the two dashes ({ "--paint": "#c2410c" }) that classes read (bg-(--paint)), and a style patch replaces them all; id is an anchor for "#id" links, unique in the layout (letters, digits, - and _, starting with a letter); ariaLabel is the name screen readers read; ariaHidden true hides a decorative block from screen readers; data holds data-* attributes by name without "data-" ({ "morph": "case-1" }), and a data patch replaces them all.'
 
 const VISIBILITY_TEXT =
   'Visibility conditions (templates and list or repeat items only; on a normal page they do nothing) { match?: "all" | "any", conditions: [{ field, operator, value?, valueField?, count? }] }: the block shows only when they match the document. Operators: is_set, is_empty, equals, not_equals, in, not_in (list value), greater_than, greater_than_equal, less_than, less_than_equal, like, contains. valueField compares with another field instead of value. count: true compares the number of items. With match "any", an entry may be a group { all: [conditions] } ("or" of "and" groups). Example: { "conditions": [{ "field": "price", "operator": "greater_than", "value": 100 }] }.'

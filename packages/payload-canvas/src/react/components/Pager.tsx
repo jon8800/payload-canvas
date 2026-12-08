@@ -26,30 +26,88 @@ export type PagerProps = {
   next?: { label: string; className?: string }
 }
 
+/** The list whose page link was clicked, and the page it asked for. */
+type PendingScroll = { listId: string; page: number }
+
 /**
  * The list whose page link was clicked. The new page may be another route (`/blog` to
- * `/blog/page/2`), so the pager that scrolls can be a new one: module state survives that.
+ * `/blog/page/2`), so the pager that scrolls can be a new one: module state survives that. A
+ * copy waits in `sessionStorage` for a navigation that loads the whole page (a router fallback).
  */
-let pendingScroll: { listId: string; page: number } | null = null
+let pendingScroll: PendingScroll | null = null
+
+const STORAGE_KEY = 'payload-canvas:pager-scroll'
+/** How long a stored request counts, in ms: only a page load right after the click. */
+const STORAGE_TTL = 10_000
+
+function rememberScroll(pending: PendingScroll): void {
+  pendingScroll = pending
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...pending, at: Date.now() }))
+  } catch {
+    // Storage off (private mode, a full quota): client navigation still scrolls.
+  }
+}
+
+/** The pending request for this list and page, taken (it scrolls once). */
+function takeScroll(listId: string, page: number): boolean {
+  let stored: (PendingScroll & { at?: number }) | null = null
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY)
+    stored = raw ? (JSON.parse(raw) as PendingScroll & { at?: number }) : null
+  } catch {
+    stored = null
+  }
+  const fresh = stored && typeof stored.at === 'number' && Date.now() - stored.at < STORAGE_TTL ? stored : null
+  const pending = pendingScroll ?? fresh
+  if (pending?.listId !== listId || pending.page !== page) return false
+  pendingScroll = null
+  try {
+    sessionStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Nothing to clean.
+  }
+  return true
+}
+
+/**
+ * Where `scrollIntoView` puts the element's top, in pixels from the top of the screen: its
+ * `scroll-margin-top` plus the page's `scroll-padding-top` (room for a sticky header).
+ */
+const scrollOffsetOf = (element: Element) =>
+  (Number.parseFloat(getComputedStyle(element).scrollMarginTop) || 0) + (Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0)
+
+/** Scrolls the list's top to the top of the screen, and again if the page moved it meanwhile. */
+function scrollToList(list: HTMLElement): void {
+  const again = () => {
+    if (list.isConnected && Math.abs(list.getBoundingClientRect().top - scrollOffsetOf(list)) > 1) list.scrollIntoView({ block: 'start' })
+  }
+  list.scrollIntoView({ block: 'start' })
+  // After the router and page transitions are done with the scroll position. A timer too: a tab
+  // in the background gets no animation frames.
+  requestAnimationFrame(again)
+  setTimeout(again, 150)
+}
 
 /**
  * The page links under a paginated collection list. Plain `<a href>` links, so they work without
  * JavaScript and search engines follow them. With `clientLinks` they are next/link links that
- * keep the scroll position; when the new page shows, the top of the list scrolls into view if it
- * is above the screen. A sticky header can keep its room with `scroll-margin-top` on the list.
- * With `prevNext`, a Newer link (`rel="prev"`) comes before the numbers and an Older link
- * (`rel="next"`) after them; at the ends they are left out (`hide`) or a `<span aria-disabled="true">`.
+ * keep the scroll position; when the new page shows, the top of the list scrolls to the top of the
+ * screen, also when the address is another route (`pagePath`) or the router loads the whole page.
+ * A sticky header keeps its room with `scroll-margin-top` on the list or `scroll-padding-top` on the page. With `prevNext`, a Newer
+ * link (`rel="prev"`) comes before the numbers and an Older link (`rel="next"`) after them; at the
+ * ends they are left out (`hide`) or a `<span aria-disabled="true">`.
  */
 export function Pager({ pages, label, className, linkClassName, listId, clientLinks, prevNext = 'none', prev, next }: PagerProps) {
   const ref = useRef<HTMLElement>(null)
   // After every render: the new page may reuse this pager (same route) or mount a new one. It
   // scrolls once the clicked page shows.
   useEffect(() => {
-    if (pendingScroll?.listId !== listId || pendingScroll.page !== pages.current) return
-    pendingScroll = null
+    if (!pendingScroll && typeof sessionStorage === 'undefined') return
+    if (!takeScroll(listId, pages.current)) return
     // The list: the wrapper around the items and this pager (the parent block with `as: none`).
     const list = ref.current?.parentElement
-    if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start' })
+    if (list) scrollToList(list)
   })
   const A = clientLinks ? NextLink : 'a'
   // A plain click on another page: the browser opens nothing new, next/link navigates.
@@ -58,7 +116,7 @@ export function Pager({ pages, label, className, linkClassName, listId, clientLi
       ? {
           scroll: false,
           onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-            if (!current && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) pendingScroll = { listId, page }
+            if (!current && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) rememberScroll({ listId, page })
           },
         }
       : {}

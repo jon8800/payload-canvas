@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { defaultBlocks } from '../../blocks'
 import {
+  applyOperation,
   bindingRelations,
+  normalizeLayout,
+  validateLayout,
   bindingValue,
   checkAttrs,
   parseStyleText,
@@ -61,6 +64,23 @@ describe('$attrs bindings', () => {
     assert.equal(toHtmlId('Brand & Strategy'), 'brand-strategy')
     assert.equal(toHtmlId('Café crème'), 'cafe-creme')
     assert.equal(toHtmlId('42'), null)
+  })
+
+  it('keeps a fixed CSS variable beside a bound one: stored, saved, validated and rendered', () => {
+    const block: Block = { id: 'b', type: 'stack', attrs: { style: { '--m': '1' } }, bindings: { '$attrs.style.--r': 'region' } }
+    // The save normalises the layout: the fixed variable stays (it was dropped before 0.6.36).
+    const saved = normalizeLayout({ version: 1, blocks: [block] })
+    assert.deepEqual(saved.blocks[0]!.attrs, { style: { '--m': '1' } })
+    // A bad variable drops only itself.
+    assert.deepEqual(normalizeLayout({ version: 1, blocks: [{ ...block, attrs: { style: { '--m': '1', bad: 'x', '--n': 'a;b' } } }] }).blocks[0]!.attrs, { style: { '--m': '1' } })
+    // The inspector's write: an update operation keeps both the variable and the binding.
+    const updated = applyOperation({ version: 1, blocks: [{ id: 'b', type: 'stack', bindings: { '$attrs.style.--r': 'region' } }] }, { type: 'update', id: 'b', attrs: { style: { '--m': '1' } } })
+    assert.ok(updated.ok)
+    assert.deepEqual(updated.layout.blocks[0]!.attrs, { style: { '--m': '1' } })
+    assert.deepEqual(updated.layout.blocks[0]!.bindings, { '$attrs.style.--r': 'region' })
+    assert.equal(validateLayout(saved, blocks).filter((e) => e.path.includes('attrs')).length, 0)
+    const html = render({ version: 1, blocks: [{ ...block, slots: { children: [{ id: 't', type: 'text', props: { text: 'x' } }] } }] }, guide)
+    assert.match(html, /style="--m:1;--r:north-coast"/)
   })
 
   it('checks static CSS variables and reads them from the inspector text', () => {
@@ -130,6 +150,22 @@ describe('the label formatter', () => {
     // An option without its own label, and no relations: the stored values.
     assert.equal(bindingValue({ ...guide, doc: { ...guide.doc, region: 'inland' } }, 'region|label', { relations }), 'inland')
     assert.equal(bindingValue(guide, 'tags|label'), 'easy, family')
+  })
+
+  it('$item in a repeat over a hasMany select takes the options of the repeat path, on the site and the canvas', () => {
+    const row = repeatRowContext('family', 1, guide, '', 'tags')
+    assert.equal(bindingValue(row, '$item|label', { relations }), 'Family')
+    // A path with row numbers and $page. at the top level find the same field.
+    assert.equal(bindingValue(repeatRowContext('easy', 0, guide, '', '$page.tags'), '$item|label', { relations }), 'Easy walk')
+    const layout: Layout = {
+      version: 1,
+      blocks: [{ id: 'r', type: 'repeat', props: { path: 'tags' }, slots: { item: [{ id: 't', type: 'text', props: { text: 'Tag' }, bindings: { text: '$item|label' } }] } }],
+    }
+    for (const mode of ['site', 'canvas'] as const) {
+      const html = renderToStaticMarkup(createElement(RenderLayout, { layout, blocks, context: guide, mode, relations }))
+      assert.match(html, /Easy walk.*Family/s, mode)
+      assert.doesNotMatch(html, />easy</, mode)
+    }
   })
 
   it('reads the options of an array row field inside a repeat', () => {

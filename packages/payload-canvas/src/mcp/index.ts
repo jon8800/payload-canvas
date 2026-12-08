@@ -174,6 +174,11 @@ const attrsArg = z
       .nullable()
       .optional()
       .describe('data-* attributes by name without "data-": { "morph": "case-1" } renders data-morph="case-1". Lower-case letters, digits and -. Replaces all data attributes; null removes them.'),
+    style: z
+      .record(z.string(), z.string())
+      .nullable()
+      .optional()
+      .describe('CSS variables by name with the two dashes: { "--paint": "#c2410c" }, read by classes such as bg-(--paint). Values without ;, {, }, < or >. Replaces all variables; null removes them.'),
   })
   .describe('HTML attributes of the block element.')
 
