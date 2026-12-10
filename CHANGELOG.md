@@ -4,6 +4,15 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.37] - 2026-12-10
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.37`.
+
+### Added
+
+- **The page CSS as a cached file: `pageCssLink`** (`payload-canvas/react/server`). A `<style>` tag sends its CSS twice: once in the HTML and again in the React Server Components payload that Next.js puts in the same HTML. On a real site that was about 100 KB of CSS sent twice on every page. `pageCssLink(payload, css)` stores the CSS in Payload's key-value store (`payload.kv`) under a hash and returns `{ cssHref }` for `RenderLayout`; the plugin serves it at `{api}/builder/page-css/<hash>.css`, cached by the browser for a year. `RenderLayout` renders it as a `<link>` that React puts in the `<head>` after the other stylesheets, and switches it off while Next.js keeps its page hidden (as `ActiveStyle` does). When the store fails, it returns `{ css }`, so the page keeps a `<style>` tag. A sheet that no page rendered and no browser asked for in 30 days is deleted. Use it for published pages; keep `css` for drafts. Needs the `payload-kv` table, which Payload's own migrations create.
+- **`withBlockShape(Component)`** (`payload-canvas/react`): a client block component marked with it gets `blockShape(block)` on the site, with only the outline of the blocks inside it (ids, types, `hidden`, the item count of a list) instead of their text, classes and loaded documents. Those blocks render on the server into `slots` anyway, but the full block went into the page's payload too: a carousel of profiles carried every profile (96 KB on one page). The built-in accordion, carousel, popup, tabs, tab, filter link and menu are marked.
+
 ## [0.6.36] - 2026-12-08
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.36`.

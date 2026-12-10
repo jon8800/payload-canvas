@@ -936,6 +936,21 @@ The loader also gets `user`, `document` (the document open in the builder, `{ co
 
 Only components that ask for the page data get it: every `fromPayloadComponent` component, and components marked with `withPageData(Component)` (they get it as `pageData`). So a client component does not carry the page data in the page's payload.
 
+A client component's props travel in the page's payload, `block` too. The stored block holds every block inside it, with their text and the documents a collection list loaded. A client component that reads from `block` only its own data and the ids, types and `hidden` flags of its inner blocks (to count or name them) can be marked with `withBlockShape(Component)`: on the site it gets `blockShape(block)`, an outline without the inner blocks' text, classes and documents. The built-in interactive blocks are marked. On the canvas every component gets the stored block.
+
+## Page CSS as a file
+
+Pass `cssHref` instead of `css` to `RenderLayout` on published pages. A `<style>` tag sends its CSS twice: once in the HTML and again in the React Server Components payload that Next.js puts in the same HTML. A file sends it once, and the browser keeps it across pages and visits.
+
+```tsx
+import { pageCssLink } from 'payload-canvas/react/server'
+
+const cssProps = draft ? { css } : await pageCssLink(payload, css)
+return <RenderLayout layout={layout} {...cssProps} />
+```
+
+`pageCssLink` stores the CSS in Payload's key-value store (`payload.kv`, the `payload-kv` table that Payload's migrations create) under a hash of the CSS, and returns `{ cssHref: '/api/builder/page-css/<hash>.css' }`. The plugin serves that file with a one-year cache. React puts the `<link>` in the `<head>` after the other stylesheets, and on a navigation waits for the file before it shows the page. The link switches itself off while Next.js keeps its page hidden after a navigation. When the store fails, `pageCssLink` logs a warning and returns `{ css }`, so the page keeps a `<style>` tag. A sheet that no page rendered and no browser asked for in 30 days is deleted. Keep `css` for drafts and live preview: their CSS changes with each edit.
+
 ## Whole-page editing: regions outside the layout
 
 Many pages show more than their layout. A header shows the page's `title` and `coverImage` fields; a post shows its author above the body. These fields are ordinary Payload fields, rendered by your own component before or after the layout. Without regions, the canvas shows the layout alone, so these parts are missing in the editor.

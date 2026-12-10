@@ -11,6 +11,7 @@ import { builderConfigOf } from '../live/document'
 import { savedFormIds, savedFormsClasses } from '../forms/pageSync'
 import { savedSectionsSlugOf } from '../blocks/builtins/sectionRef'
 import { attachSections } from './render/sections'
+import { pageCssPath, storePageCss } from '../css/pageSheet'
 
 export { loadLayoutData, resolveFormRedirect, type LoadLayoutOptions, type ResolveFormRedirectOptions } from './render/resolve'
 export { loadTemplate, type LoadedTemplate, type LoadTemplateArgs } from './render/templates'
@@ -23,6 +24,40 @@ export { MAX_BATCH_REQUESTS } from './render/canvasServerTypes'
 export { loadTheme, ThemeStyle, ThemeTags, type LoadedTheme, type ThemeStyleProps } from './theme/ThemeStyle'
 export { ClassesStyle, ClassesTags, classesCacheTag, CLASSES_PRECEDENCE, loadClassesSheet, type ClassesStyleProps } from './classes/ClassesStyle'
 export { DEFAULT_CLASSES_CACHE_TAG } from '../classes/config'
+
+export { pageCssHash, prunePageCss, PAGE_CSS_KEEP_MS, PAGE_CSS_PATH } from '../css/pageSheet'
+export { PAGE_CSS_PRECEDENCE } from './render/ActiveStylesheet'
+
+/** The page CSS props for `RenderLayout`: a file address (`cssHref`), or the CSS itself (`css`). */
+export type PageCssProps = { css?: string | null; cssHref?: string | null }
+
+export type PageCssLinkOptions = {
+  /** Origin to put before the API path, for a site on another host than Payload. Default: none (same origin). */
+  origin?: string
+}
+
+/**
+ * The page's generated CSS as a cached file, for `RenderLayout`: `{ cssHref }`, spread into it.
+ *
+ * A `<style>` tag sends its CSS twice: in the HTML and again in the React Server Components payload
+ * that Next.js puts in the same HTML. The file sends the CSS once, and the browser keeps it for the
+ * next visit. It is stored in Payload's key-value store (`payload.kv`) under a hash of the CSS, and
+ * served by the plugin at `{api}/builder/page-css/<hash>.css`.
+ *
+ * Use it for published pages. A draft or live preview changes its CSS with each edit, so keep
+ * `css` there. When the store fails, it logs a warning and returns `{ css }`, so the page still
+ * has its styles. `{}` without CSS.
+ */
+export async function pageCssLink(payload: Payload, css: string | null | undefined, options: PageCssLinkOptions = {}): Promise<PageCssProps> {
+  if (!css) return {}
+  try {
+    const hash = await storePageCss(payload, css)
+    return { cssHref: `${options.origin ?? ''}${pageCssPath(payload, hash)}` }
+  } catch (error) {
+    payload.logger.warn({ err: error, msg: '[builder] Could not store the page CSS as a file. The page has it in a <style> tag.' })
+    return { css }
+  }
+}
 
 /** One layout rendered on a page, with the CSS stored for it (used when the compile is not possible). */
 export type PageCssPart = { layout: Layout; css?: string | null } | null | undefined

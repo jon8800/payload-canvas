@@ -93,6 +93,7 @@ import {
 } from './templates'
 import { templateEndpoint } from './templateEndpoint'
 import { CLASSES_CONFIG_KEY, resolveClasses, type ClassesOptions } from '../classes'
+import { pageCssEndpoint } from '../css/pageSheet'
 import { resolveComments, type CommentsOptions } from '../comments'
 import { blocksWithBuilderConditions, withBuilderConditions } from '../core/conditions'
 import { resolveForms, type FormsOptions } from './forms'
@@ -848,6 +849,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         // "Move into this page": the Form block takes over a saved form that no other page uses.
         ...(pageForms && forms ? [formClaimEndpoint({ forms: forms.slug, settings: forms.settings, collections: liveCollections, runtime: live })] : []),
         ...(classes ? classes.endpoints : []),
+        // The page stylesheets of `pageCssLink` (`payload-canvas/react/server`).
+        pageCssEndpoint(),
         ...(options.ai
           ? aiEndpoints({
               ai: options.ai,

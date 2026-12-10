@@ -121,8 +121,17 @@ export type RenderLayoutProps = {
   layout: Layout
   /** Overrides or additions, merged over `defaultComponents`. */
   components?: BlockComponents
-  /** Generated CSS for the layout's classes (from the plugin's save hook). Rendered in a <style> tag. */
+  /**
+   * Generated CSS for the layout's classes (from the plugin's save hook). Rendered in a <style> tag.
+   * The tag sends the CSS twice (in the HTML and in the React Server Components payload): for a
+   * published page, pass `cssHref` instead.
+   */
   css?: string | null
+  /**
+   * Address of the generated CSS as a file, from `pageCssLink` (`payload-canvas/react/server`).
+   * Rendered as a `<link rel="stylesheet">` that React puts in the `<head>`. Use it instead of `css`.
+   */
+  cssHref?: string | null
   mode?: RenderMode
   /**
    * The block definitions, the same list as the plugin config. They tell the renderer which props

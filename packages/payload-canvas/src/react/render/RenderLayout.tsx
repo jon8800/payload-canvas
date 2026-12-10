@@ -31,9 +31,11 @@ import { defaultResolveLink, resolveLinkValue } from './link'
 import { listItemsOf } from './lists'
 import { MotionRuntime } from '../motion/MotionRuntime'
 import { ActiveStyle } from './ActiveStyle'
+import { ActiveStylesheet } from './ActiveStylesheet'
 import { STYLE_PART_ATTRIBUTE } from '../../protocol'
 import { MotionStyle } from '../motion/style'
-import { readsBoundProps, readsClientLinks, readsLinkComponent, readsPageData } from './marks'
+import { readsBlockShape, readsBoundProps, readsClientLinks, readsLinkComponent, readsPageData } from './marks'
+import { blockShape } from './blockShape'
 import { relationsIn, RELATIONS_PROP } from './relations'
 import { urlResolver } from './resolve'
 import type { BlockComponents, BlockComponentProps, LinkComponent, PageData, RenderLayoutProps, RenderMode, ResolveLink } from './types'
@@ -311,7 +313,8 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
   const props = componentPropsOf(block, ctx)
   // Plain data only: a component may be a client component rendered from the server.
   const componentProps: BlockComponentProps = {
-    block: stored,
+    // A marked client component gets only the outline of the blocks inside it (`withBlockShape`).
+    block: !editor && !preview && readsBlockShape(Component) ? blockShape(stored) : stored,
     props: priority && props.priority !== true ? { ...props, priority: true } : props,
     // The marker class: the generated CSS styles only elements that have it.
     className: withBuilderCssClass(block.className),
@@ -408,6 +411,7 @@ export function RenderLayout({
   layout,
   components,
   css,
+  cssHref,
   mode = 'site',
   blocks,
   resolveLink = defaultResolveLink,
@@ -427,6 +431,8 @@ export function RenderLayout({
       {mode === 'site' && priorityImages > 0 ? renderSections(layout.blocks, ctx, priorityImages) : renderBlocks(layout.blocks, ctx)}
       {motion && <MotionRuntime />}
       {mode === 'site' && faqMarkup && <FaqJsonLd layout={layout} definitions={[...ctx.definitions.values()]} context={ctx.context} binding={ctx.binding} />}
+      {/* Last, so its precedence group comes after the groups of the blocks' own styles. */}
+      {cssHref ? <ActiveStylesheet href={cssHref} /> : null}
     </>
   )
 }
@@ -477,7 +483,9 @@ export function renderBlockPreview(block: Block, options: PreviewBlockOptions, s
 }
 
 /**
- * The generated CSS in a `<style data-builder-css>` tag (nothing without CSS). When a page renders
+ * The generated CSS in a `<style data-builder-css>` tag (nothing without CSS). A published page
+ * should pass `cssHref` to `RenderLayout` instead (`pageCssLink` in `/server`): the `<style>` tag
+ * sends its CSS twice, in the HTML and in the React Server Components payload. When a page renders
  * several layouts (header, page, footer), output it once with `compilePageCss` (`/server`) and
  * give those `RenderLayout`s no `css`: one stylesheet keeps Tailwind's variant order. The tag
  * switches itself off while Next.js keeps its page hidden after a navigation (`ActiveStyle`).

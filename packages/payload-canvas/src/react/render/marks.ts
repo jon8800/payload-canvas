@@ -52,6 +52,23 @@ export function withClientLinks<C extends ComponentType<BlockComponentProps>>(co
 export const readsClientLinks = (component: unknown): boolean =>
   typeof component === 'function' && clientLinkComponents.has(component)
 
+const blockShapeComponents = new WeakSet<object>()
+
+/**
+ * Marks a client block component that reads from `block` only its id, type, `hidden`, own props,
+ * part classes and the outline of its slots (ids, types, `hidden`, the item count of a list), not
+ * the text, classes or loaded documents of the blocks inside it. On the site it gets `blockShape`
+ * of the block: a client component's props travel in the page's payload, and the server renders
+ * those inner blocks into `slots` anyway. The built-in interactive blocks are marked.
+ */
+export function withBlockShape<C extends ComponentType<BlockComponentProps>>(component: C): C {
+  blockShapeComponents.add(component)
+  return component
+}
+
+export const readsBlockShape = (component: unknown): boolean =>
+  typeof component === 'function' && blockShapeComponents.has(component)
+
 const boundPropsComponents = new WeakSet<object>()
 
 /**

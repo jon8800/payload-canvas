@@ -2,7 +2,7 @@
 // Client-safe: the site and the canvas use the same map.
 
 import { createElement, type ComponentType } from 'react'
-import { readsClientLinks, readsLinkComponent, withClientLinks, withLinkComponent } from '../../render/marks'
+import { readsBlockShape, readsClientLinks, readsLinkComponent, withBlockShape, withClientLinks, withLinkComponent } from '../../render/marks'
 import type { BlockComponentProps, BlockComponents } from '../../render/types'
 // The interactive blocks load their JavaScript only on pages that render them (see `../lazy`).
 import { Accordion, Carousel, FilterLink, Menu, Popup, Tab, Tabs } from '../lazy'
@@ -68,6 +68,7 @@ function withLabels<L extends object>(component: Labelled<L>, labels: L | undefi
   }
   if (readsLinkComponent(component)) withLinkComponent(WithLabels)
   if (readsClientLinks(component)) withClientLinks(WithLabels)
+  if (readsBlockShape(component)) withBlockShape(WithLabels)
   byLabels.set(labels, WithLabels)
   return WithLabels
 }
@@ -78,6 +79,7 @@ function withPause(component: ComponentType<BlockComponentProps>, pause: TabsPau
   function WithPause(props: BlockComponentProps) {
     return createElement(component as ComponentType<BlockComponentProps & { pause?: TabsPauseComponent }>, { ...props, pause })
   }
+  if (readsBlockShape(component)) withBlockShape(WithPause)
   return WithPause
 }
 
@@ -92,15 +94,15 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
   const labels = options.labels ?? {}
   const components: BlockComponents = {
     disclosure: Disclosure,
-    accordion: Accordion,
-    popup: withLabels(Popup, labels.popup),
-    tabs: withPause(withLabels(Tabs, labels.tabs), options.tabsPause),
-    tab: Tab,
-    carousel: withLabels(Carousel, labels.carousel),
+    accordion: withBlockShape(Accordion),
+    popup: withLabels(withBlockShape(Popup), labels.popup),
+    tabs: withPause(withLabels(withBlockShape(Tabs), labels.tabs), options.tabsPause),
+    tab: withBlockShape(Tab),
+    carousel: withLabels(withBlockShape(Carousel), labels.carousel),
     marquee: Marquee,
     tableOfContents: withLabels(TableOfContents, labels.tableOfContents),
     // A client component: it gets `clientLinks` and renders next/link itself.
-    filterLink: withClientLinks(FilterLink),
+    filterLink: withBlockShape(withClientLinks(FilterLink)),
     adjacentLinks: withLabels(AdjacentLinks, labels.adjacentLinks),
     embed: withLabels(Embed, labels.embed),
     stickyRunway: Runway,
@@ -110,7 +112,7 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     components.button = buttonComponent(options.icons)
   }
   // The menu is a default block: it joins the map only when the site gives it labels.
-  if (labels.menu && Object.keys(labels.menu).length > 0) components.menu = withLabels(withClientLinks(Menu), labels.menu)
+  if (labels.menu && Object.keys(labels.menu).length > 0) components.menu = withLabels(withBlockShape(withClientLinks(Menu)), labels.menu)
   return components
 }
 

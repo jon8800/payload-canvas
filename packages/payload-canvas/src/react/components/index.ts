@@ -1,4 +1,4 @@
-import { withClientLinks, withLinkComponent } from '../render/marks'
+import { withBlockShape, withClientLinks, withLinkComponent } from '../render/marks'
 import type { BlockComponents } from '../render/types'
 import { SectionRef } from './builtins/SectionRef'
 import { Button } from './Button'
@@ -28,7 +28,7 @@ export const defaultComponents: BlockComponents = {
   // `next/link` themselves.
   button: withLinkComponent(Button),
   link: withLinkComponent(Link),
-  menu: withClientLinks(Menu),
+  menu: withBlockShape(withClientLinks(Menu)),
   list: List,
   listItem: ListItem,
   divider: Divider,

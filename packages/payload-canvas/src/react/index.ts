@@ -45,7 +45,8 @@ export {
   type PayloadBlockProps,
   type PayloadBuilderProps,
 } from './render/payload'
-export { renderOnServer, withClientLinks, withLinkComponent, withPageData } from './render/marks'
+export { renderOnServer, withBlockShape, withClientLinks, withLinkComponent, withPageData } from './render/marks'
+export { blockShape } from './render/blockShape'
 export { mergeStyle } from './render/style'
 export { LAYOUT_ROOT_ATTRIBUTE, PART_ATTRIBUTE, REGION_ATTRIBUTE, sitePart, siteRegion, type FramePart, type PartMark, type RegionMark } from './render/regions'
 export { LayoutOutlet } from './render/LayoutOutlet'
