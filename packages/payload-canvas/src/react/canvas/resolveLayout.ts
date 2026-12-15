@@ -1,7 +1,7 @@
 import { resolveBindings, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
 
 import { attachListItems, listQueries, resolveLayoutData, urlResolver, type ResolveLink } from '../index'
-import { pageLinks, withPageParams } from '../render/lists'
+import { listTotalPages, pageHref, pageLinks, withMore, withPageParams } from '../render/lists'
 import { attachSections } from '../render/sections'
 import { createRestFetchDocs, fetchListPage } from './fetchDocs'
 
@@ -49,8 +49,15 @@ export async function resolveCanvasLayouts(
   // The canvas shows hidden blocks dimmed, so their lists load too.
   const queries = listQueries(bound, context, null, { includeHidden: true })
   const lists = await Promise.all(queries.map((query) => fetchListPage(api, query, locale, CANVAS_SEED)))
-  // A paginated list shows page 1 with its page links.
-  const pages = new Map(queries.flatMap((query, i) => (query.page ? [[query.blockId, pageLinks(null, query.page, lists[i]!.totalPages, query.pageParam)] as const] : [])))
+  // A paginated list shows page 1 with its page links (a "Load more" list its first batch).
+  const pages = new Map(
+    queries.flatMap((query, i) => {
+      if (!query.page) return []
+      const loaded = lists[i]!.docs.length
+      const links = pageLinks(null, query.page, listTotalPages(query, loaded, lists[i]!.totalPages), query.pageParam)
+      return [[query.blockId, withMore(links, query, loaded, pageHref(null, query.pageParam))] as const]
+    }),
+  )
   const withItems = withPageParams(attachListItems(bound, new Map(queries.map((query, i) => [query.blockId, lists[i]!.docs])), pages), queries)
   return { sections: withSections, resolved: await resolveLayoutData(withItems, definitions, fetchDocs) }
 }

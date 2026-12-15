@@ -872,14 +872,22 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         options: [
           { label: 'None', value: 'none' },
           { label: 'Under the list', value: 'pages' },
+          { label: 'Load more button', value: 'more' },
         ],
         admin: { custom: { builderHeading: 'Pages' } },
+        custom: {
+          ai: {
+            description:
+              '"pages": page links under the list, "limit" items a page. "more": a "Load more" button that shows "limit" more items in place each time ' +
+              '(every match up to 200 is in the page, the rest hidden; without JavaScript it links to ?page=N+1, which shows one batch more).',
+          },
+        },
       },
       {
         name: 'pageParam',
         type: 'text',
         label: 'URL parameter',
-        admin: { placeholder: 'page', custom: { ...when('paginate', 'pages').custom, builderContent: false } },
+        admin: { placeholder: 'page', custom: { ...when('paginate', ['pages', 'more']).custom, builderContent: false } },
         custom: {
           ai: {
             description: 'Empty: "page". Give each paginated list on one page its own, for example "reviewsPage". Letters, digits, _ and -.',
@@ -914,15 +922,28 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       },
       { name: 'prevLabel', type: 'text', label: 'Newer link', localized: true, admin: { placeholder: 'Newer', ...when('paginate', 'pages') } },
       { name: 'nextLabel', type: 'text', label: 'Older link', localized: true, admin: { placeholder: 'Older', ...when('paginate', 'pages') } },
+      { name: 'moreLabel', type: 'text', label: 'Button text', localized: true, admin: { placeholder: 'Load more', ...when('paginate', 'more') } },
+      {
+        name: 'moreStatus',
+        type: 'text',
+        label: 'Read out after loading',
+        localized: true,
+        admin: {
+          placeholder: '{count} more shown, {shown} of {total}',
+          description: 'For screen readers. {count}: the items just shown; {shown}: shown in all; {total}: in the list.',
+          ...when('paginate', 'more'),
+        },
+      },
     ],
     slots: { [LIST_ITEM_SLOT]: { label: 'Item' }, [LIST_EMPTY_SLOT]: { label: 'When empty', styles: true } },
     // The page links: the <nav> that holds them (a gap "…" is a span with data-page-gap), each
     // link, and the Newer and Older links (`prevNext`).
     parts: {
-      pager: { label: 'Page links', defaultClassName: 'flex flex-wrap gap-2' },
+      pager: { label: 'Page links (or the Load more box)', defaultClassName: 'flex flex-wrap gap-2' },
       pageLink: { label: 'Each page link' },
       pagePrev: { label: 'Newer link' },
       pageNext: { label: 'Older link' },
+      loadMore: { label: 'Load more button' },
     },
     defaultClassName: 'grid grid-cols-1 gap-6 md:grid-cols-3',
     ai: {
@@ -959,6 +980,9 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         '(/blog/page/2, the "pagePath" option of loadLayoutData); that is the route\'s choice, not a prop. "pagerLabel" names the page links for screen readers (default "Pages"). ' +
         '"prevNext" ("hide" or "disable") adds Newer and Older links before and after the numbers (labels "prevLabel" and ' +
         '"nextLabel", default "Newer" and "Older"; parts "pagePrev" and "pageNext"; rel="prev" and rel="next"). ' +
+        '"paginate": "more" shows "limit" items and a "Load more" button ("moreLabel", default "Load more"; part "loadMore", in a box styled ' +
+        'by the part "pager") that shows "limit" more in place: focus moves to the first new item and "moreStatus" is read out. Every match ' +
+        '(up to 200) is in the page; the rest is hidden. Make the item ONE block, so each item is one element. ' +
         'The "empty" slot shows instead of the ' +
         'items when no document matches (e.g. a text "No posts yet"); it renders in its own div, styled ' +
         'with "partClassName": { "empty": "col-span-full ..." }.',

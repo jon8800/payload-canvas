@@ -40,8 +40,13 @@ export type ListQuery = {
   ids?: Id[]
   /** `sort: "$random"`: a shuffle of the newest 100 matches, then `offset` and `limit`. */
   random?: true
-  /** `paginate: "pages"`: the page to show, from 1 (the URL's `?page=`). */
+  /** `paginate: "pages"` or `"more"`: the page to show, from 1 (the URL's `?page=`). */
   page?: number
+  /**
+   * `paginate: "more"` (a "Load more" button): the list loads every match (at most
+   * `MAX_MORE_ITEMS`) and shows the first `page` times `limit`; the button shows `limit` more.
+   */
+  more?: true
   /** The list's own page parameter (`pageParam`), when it is not `page`. */
   pageParam?: string
 }
@@ -65,6 +70,48 @@ export type ListPages = {
   previous?: string
   /** The address of the page after the current one. None on the last page. */
   next?: string
+  /**
+   * A "Load more" list (`paginate: "more"`): `total` items are loaded, the first `shown` show,
+   * and each press of the button shows `batch` more (the list's `limit`). `next` is the address
+   * that shows one batch more, for browsers without JavaScript.
+   */
+  more?: ListMore
+}
+
+/**
+ * The counts of a "Load more" list (`ListPages.more`). `hrefs[i]` is the address that shows
+ * `i + 1` batches: the button puts it in the address bar, so a reload keeps the items shown.
+ */
+export type ListMore = { shown: number; batch: number; total: number; hrefs: string[] }
+
+/** The most documents a "Load more" list loads (it loads them all, and shows them in batches). */
+export const MAX_MORE_ITEMS = 200
+
+/**
+ * The page count of a list's links: Payload's `totalPages`, except for a "Load more" list, which
+ * loads every match at once and counts batches of `limit` among the `loaded` documents.
+ */
+export function listTotalPages(query: ListQuery, loaded: number, totalPages: number): number {
+  return query.more ? Math.ceil(loaded / query.limit) : totalPages
+}
+
+/**
+ * The page links of a list, with the counts of a "Load more" list (`more`): the first `page`
+ * times `limit` of the `loaded` documents show. Other lists get the links as they are.
+ */
+export function withMore(pages: ListPages, query: ListQuery, loaded: number, hrefOf: (page: number) => string): ListPages {
+  if (!query.more) return pages
+  const page = Math.max(query.page ?? 1, 1)
+  const batches = Math.ceil(loaded / query.limit)
+  return {
+    ...pages,
+    more: {
+      shown: Math.min(page * query.limit, loaded),
+      batch: query.limit,
+      total: loaded,
+      hrefs: Array.from({ length: batches }, (_, i) => hrefOf(i + 1)),
+    },
+  }
 }
 
 /** The runtime prop of filter links that holds the page parameters of the layout's lists (`withPageParams`). */
@@ -317,18 +364,7 @@ export function pageLinks(
 ): ListPages {
   const links: ListPages['links'] = []
   if (totalPages <= 1) return { current, totalPages, links }
-  const base = new URLSearchParams()
-  if (query instanceof URLSearchParams) for (const [key, value] of query) base.append(key, value)
-  else if (query) for (const [key, value] of Object.entries(query)) for (const one of ([] as string[]).concat(value ?? [])) base.append(key, one)
-  base.delete(param)
-  const inPath = isPagePath(pagePath)
-  const hrefOf = (page: number) => {
-    const params = new URLSearchParams(base)
-    if (page > 1 && !inPath) params.set(param, String(page))
-    const text = params.toString()
-    const at = !inPath ? path : page > 1 || !path ? pagePath.replaceAll(PAGE_TOKEN, String(page)) : path
-    return text ? `${at}?${text}` : at || '?'
-  }
+  const hrefOf = pageHref(query, param, path, pagePath)
   let previous = 0
   for (const page of pageWindow(current, totalPages)) {
     links.push({ page, href: hrefOf(page), current: page === current, ...(page > previous + 1 ? { gapBefore: true as const } : {}) })
@@ -341,10 +377,31 @@ export function pageLinks(
   return out
 }
 
+/**
+ * The address of one page of a list, as `pageLinks` writes it: the query without `param`, then
+ * `param=N` for pages after the first, or the page number in `pagePath`.
+ */
+export function pageHref(query: ListQueryParams | null | undefined, param = PAGE_PARAM, path = '', pagePath?: string): (page: number) => string {
+  const base = new URLSearchParams()
+  if (query instanceof URLSearchParams) for (const [key, value] of query) base.append(key, value)
+  else if (query) for (const [key, value] of Object.entries(query)) for (const one of ([] as string[]).concat(value ?? [])) base.append(key, one)
+  base.delete(param)
+  const inPath = isPagePath(pagePath)
+  return (page: number) => {
+    const params = new URLSearchParams(base)
+    if (page > 1 && !inPath) params.set(param, String(page))
+    const text = params.toString()
+    const at = !inPath ? path : page > 1 || !path ? pagePath.replaceAll(PAGE_TOKEN, String(page)) : path
+    return text ? `${at}?${text}` : at || '?'
+  }
+}
+
 /** What to ask Payload for: the number of documents, the sort and the page. */
 export function listRequest(query: ListQuery): { limit: number; sort: string; page?: number } {
   if (query.ids) return { limit: Math.max(query.ids.length, 1), sort: DEFAULT_SORT }
   if (query.random) return { limit: MAX_LIMIT, sort: DEFAULT_SORT }
+  // "Load more": every match in one request; the list shows them in batches.
+  if (query.more) return { limit: MAX_MORE_ITEMS, sort: query.sort }
   if (query.page) return { limit: query.limit, sort: query.sort, page: query.page }
   return { limit: query.limit + (query.offset ?? 0), sort: query.sort }
 }
@@ -376,6 +433,7 @@ export function arrangeListDocs(docs: Doc[], query: ListQuery, seed = 0): Doc[] 
     const byId = new Map(docs.map((doc) => [String(doc.id), doc]))
     return query.ids.map((id) => byId.get(String(id))).filter((doc): doc is Doc => doc !== undefined)
   }
+  if (query.more) return docs.slice(0, MAX_MORE_ITEMS)
   if (query.page) return docs.slice(0, query.limit)
   const offset = query.offset ?? 0
   if (!query.random) return docs.slice(offset, offset + query.limit)
@@ -433,11 +491,12 @@ export function listQueries(
     const ids = pickedIds(props.ids, collection).slice(0, MAX_LIMIT)
     if (ids.length > 0) list.ids = ids
     else if (sort === RANDOM_SORT) list.random = true
-    else if (props.paginate === 'pages') {
+    else if (props.paginate === 'pages' || props.paginate === 'more') {
       const param = pageParamOf(props)
       const fromPath = param === PAGE_PARAM && Number.isInteger(options.currentPage) && options.currentPage! >= 1
       list.page = fromPath ? options.currentPage! : pageOf(query, param)
       if (param !== PAGE_PARAM) list.pageParam = param
+      if (props.paginate === 'more') list.more = true
     }
     const id = context?.doc.id
     const exclude = props.excludeCurrent !== false && context?.collection === collection

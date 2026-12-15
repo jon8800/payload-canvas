@@ -3101,6 +3101,9 @@ Lists load with the visitor's access (`overrideAccess: false`). The site (`loadL
 | `pagerLabel` | The name of the page links for screen readers (`aria-label` of the `<nav>`). Localized, default "Pages". |
 | `prevNext` | Newer and Older links before and after the numbers (0.6.35): `none` (default), `hide` (left out on the first and last page) or `disable` (a `<span aria-disabled="true">` there, so the row keeps its shape). They link to the page before (`rel="prev"`) and after (`rel="next"`), with `pageParam` and with `pagePath` alike, and carry `data-page-step="prev"` or `"next"`. |
 | `prevLabel`, `nextLabel` | Their texts. Localized, default "Newer" and "Older". |
+| `paginate: "more"` | A **Load more** button under the items instead of page links (0.6.38). The list shows `limit` items, and each press shows `limit` more in place, with no page load. See **Load more** below. |
+| `moreLabel` | The button's text. Localized, default "Load more". |
+| `moreStatus` | What screen readers hear after a press. `{count}` is the number just shown, `{shown}` the number shown in all, `{total}` the number in the list. Localized, default "{count} more shown, {shown} of {total}". |
 
 - Style the links as parts (`partClassName`, the **Style target** select): `pager` is the `<nav>` around the links (a new list starts with `flex flex-wrap gap-2`), `pageLink` is each link, `pagePrev` and `pageNext` the Newer and Older links (`aria-disabled:opacity-40` styles a disabled one). `ListPages` carries their addresses as `previous` and `next`. The current page has `aria-current="page"`, so `aria-[current=page]:font-bold` styles it. A gap is `<span data-page-gap aria-hidden="true">…</span>`: style it with `[&_[data-page-gap]]:` classes on `pager`.
 - With page links, the list renders a wrapper without classes that holds the items (with the block's classes) and then the `<nav>`, so a grid of items never takes the pager as a cell.
@@ -3110,7 +3113,6 @@ Lists load with the visitor's access (`overrideAccess: false`). The site (`loadL
 - On the canvas a paginated list shows page 1 with its links.
 - Lists inside hidden blocks (hidden by hand or by visibility conditions) send no query on the site. The canvas shows hidden blocks dimmed, so it loads their lists.
 - After `loadLayoutData`, a paginated list carries its links as the runtime `$pages` prop (`LIST_PAGES_PROP`, type `ListPages`: `current`, `totalPages` and `links`). A custom collection list component can render them its own way.
-- Not built: a "Load more" button. Use the page links.
 
 **Page numbers in the path** (0.6.33). For addresses such as `/blog/page/2`, with page 1 at `/blog`, give `loadLayoutData` the pattern and the page number the route read from its path:
 
@@ -3146,6 +3148,17 @@ export default async function BlogPage({ params, searchParams }: { params: Promi
 - Filter links go to `path` (page 1) when a filter changes.
 - The canvas has no address: it shows page 1 with `?page=N` links.
 - `loadedLists(layout)` gives each paginated list's `pages` (`current`, `totalPages`), so the route can send a 404 for a page past the last.
+
+**Load more** (0.6.38). `paginate: "more"` (**Page links** > **Load more button** in the inspector) shows the first `limit` items and a button under them. Each press shows the next `limit` items in the same list:
+
+- Every matching document (up to `MAX_MORE_ITEMS`, 200) is in the page. The ones not shown yet are hidden with a scoped `display: none`, so search engines read them all, and lazy pictures in them load only when they show. A press needs no request, and the items' client components stay as they are. For longer lists, use page links.
+- Focus moves to the first new item (it gets `tabindex="-1"` when it cannot take focus), and a polite status line (`<output>`, visually hidden) reads `moreStatus`. The button goes once every item shows.
+- The address follows: after a press it reads `?page=3` (the list's `pageParam`, or the page in the path with `pagePath`), through `history.replaceState`, so a reload or a shared link shows the same items. On the canvas the address never changes.
+- Without JavaScript the button is an `<a href>` to the address with one batch more (`?page=2`), and the server renders that many. After hydration it is a `<button type="button" aria-controls>`. Both carry `data-load-more`.
+- Parts: `loadMore` is the button; `pager` is the box around it (the same part as the page links' `<nav>`).
+- The list hides items by element, `limit` times the number of blocks in the item slot. Make the item one block (a stack), so each item is one element. With `as: "none"` there is no element to hide in: the list renders only the shown items and the button is a link.
+- After `loadLayoutData` the list's `$pages` carries `more` (`ListMore`: `shown`, `batch`, `total`, and `hrefs`, the address for each number of batches). A custom component (a grid that places its items itself) reads the counts there. `loadedLists` gives every loaded document, shown or not.
+- Give `?page=N` addresses of a "Load more" list the page's own canonical URL (without the page): they hold the same items.
 
 **ItemList JSON-LD.** `loadedLists(layout)` reads the collection lists of a layout after `loadLayoutData`, with the documents each one shows, in order: `{ blockId, collection, docs }[]`. It sends no query. Hidden lists are left out. Build your structured data from it:
 

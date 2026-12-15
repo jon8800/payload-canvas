@@ -4,6 +4,14 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.38] - 2026-12-15
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.38`.
+
+### Added
+
+- **Load more on collection lists:** `paginate: "more"` shows the first `limit` items and a "Load more" button that shows `limit` more in place, without a page load. Every match (up to `MAX_MORE_ITEMS`, 200) is in the page and the rest is hidden, so search engines read every item and a press needs no request. Focus moves to the first new item, a polite status line reads `moreStatus` (`{count}`, `{shown}`, `{total}`), and the address takes the new page (`?page=N`, or the page in the path with `pagePath`), so a reload keeps the items. Without JavaScript the button is a link to one batch more, which the server renders. Props `moreLabel` and `moreStatus` (localized), part `loadMore` (the box is the `pager` part). `ListPages.more` (`ListMore`) carries the counts and the addresses for components that place items themselves; `pageHref`, `listTotalPages` and `withMore` are exported.
+
 ## [0.6.37] - 2026-12-10
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.37`.

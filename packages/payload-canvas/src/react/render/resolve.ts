@@ -15,7 +15,10 @@ import {
   listRequest,
   PAGE_PARAM,
   PAGE_TOKEN,
+  pageHref,
   pageLinks,
+  listTotalPages,
+  withMore,
   withPageParams,
   type ListPages,
   type ListQuery,
@@ -260,17 +263,23 @@ export async function loadLayoutData(
   await Promise.all(
     queries.map(async (query) => {
       const result = await findListItems(payload, query, draft, options?.user ?? null, locale)
-      items.set(query.blockId, arrangeListDocs(result.docs, query, seed))
+      const docs = arrangeListDocs(result.docs, query, seed)
+      items.set(query.blockId, docs)
       if (!query.page) return
+      // A "Load more" list counts its batches among the loaded documents.
+      const totalPages = listTotalPages(query, docs.length, result.totalPages)
       if (!pagePath) {
-        pages.set(query.blockId, pageLinks(options?.query, query.page, result.totalPages, query.pageParam, options?.path))
+        const links = pageLinks(options?.query, query.page, totalPages, query.pageParam, options?.path)
+        pages.set(query.blockId, withMore(links, query, docs.length, pageHref(options?.query, query.pageParam, options?.path)))
         return
       }
       // Only lists that use `page` take the path addresses: the path holds one page number. The
       // other lists stay on the current address (`/blog/page/3?reviewsPage=2`), and `?page=` is never kept.
       const here = currentPage! > 1 ? pagePath.replaceAll(PAGE_TOKEN, String(currentPage)) : options?.path
       const own = query.pageParam ? undefined : pagePath
-      pages.set(query.blockId, pageLinks(withoutParam(options?.query, PAGE_PARAM), query.page, result.totalPages, query.pageParam, query.pageParam ? here : options?.path, own))
+      const rest = withoutParam(options?.query, PAGE_PARAM)
+      const at = query.pageParam ? here : options?.path
+      pages.set(query.blockId, withMore(pageLinks(rest, query.page, totalPages, query.pageParam, at, own), query, docs.length, pageHref(rest, query.pageParam, at, own)))
     }),
   )
   const withItems = withPageParams(attachListItems(bound, items, pages), queries, pagePath ? options?.path || pagePath.replaceAll(PAGE_TOKEN, '1') : undefined)
