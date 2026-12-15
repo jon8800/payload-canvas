@@ -27,6 +27,7 @@ export { editableImage, editableText, EDITABLE_IMAGE_ATTRIBUTE, EDITABLE_TEXT_AT
 export { defaultComponents } from './components'
 export { buttonComponent } from './components/Button'
 export { lazyBlock } from './components/lazyBlock'
+export { MORE_ENTERING_ATTRIBUTE, moreRevealOf, revealTiming, type MoreReveal } from './components/moreReveal'
 export * from './components/builtins'
 export { BuilderStyle, RenderLayout } from './render/RenderLayout'
 export { useCanvasMode, type CanvasMode } from './render/canvasMode'

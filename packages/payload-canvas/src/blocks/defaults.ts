@@ -924,6 +924,28 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       { name: 'nextLabel', type: 'text', label: 'Older link', localized: true, admin: { placeholder: 'Older', ...when('paginate', 'pages') } },
       { name: 'moreLabel', type: 'text', label: 'Button text', localized: true, admin: { placeholder: 'Load more', ...when('paginate', 'more') } },
       {
+        name: 'moreReveal',
+        type: 'select',
+        label: 'New items come in',
+        defaultValue: 'rise',
+        options: [
+          { label: 'Rise and fade', value: 'rise' },
+          { label: 'Fade', value: 'fade' },
+          { label: 'At once', value: 'none' },
+        ],
+        admin: {
+          description: 'Reduced motion: always at once. Tune with the CSS variables --more-duration, --more-stagger and --more-distance.',
+          ...when('paginate', 'more'),
+        },
+        custom: {
+          ai: {
+            description:
+              '"rise" (default): the new items fade in and rise a little in reading order, a short stagger apart, while the list\'s bottom edge sweeps down ' +
+              'and the button rides it. "fade": the same without the rise. "none": at once. Each entering item carries data-entering and --more-index.',
+          },
+        },
+      },
+      {
         name: 'moreStatus',
         type: 'text',
         label: 'Read out after loading',
@@ -981,7 +1003,8 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
         '"prevNext" ("hide" or "disable") adds Newer and Older links before and after the numbers (labels "prevLabel" and ' +
         '"nextLabel", default "Newer" and "Older"; parts "pagePrev" and "pageNext"; rel="prev" and rel="next"). ' +
         '"paginate": "more" shows "limit" items and a "Load more" button ("moreLabel", default "Load more"; part "loadMore", in a box styled ' +
-        'by the part "pager") that shows "limit" more in place: focus moves to the first new item and "moreStatus" is read out. Every match ' +
+        'by the part "pager") that shows "limit" more in place: focus moves to the first new item and "moreStatus" is read out; "moreReveal" ' +
+        '("rise", "fade" or "none") is how the new items come in. Every match ' +
         '(up to 200) is in the page; the rest is hidden. Make the item ONE block, so each item is one element. ' +
         'The "empty" slot shows instead of the ' +
         'items when no document matches (e.g. a text "No posts yet"); it renders in its own div, styled ' +

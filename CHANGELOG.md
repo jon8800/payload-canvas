@@ -4,6 +4,18 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.6.39] - 2026-12-15
+
+`create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.39`.
+
+### Added
+
+- **Load more comes in smoothly.** A press of a "Load more" button (`paginate: "more"`) no longer drops the next batch in at once. By the new `moreReveal` prop (**New items come in**): `rise` (default) fades each new item in and lifts it 1rem, staggered 40 ms in reading order (capped at eight steps; items below the screen do not hold up the rest), while the list's bottom edge sweeps down to its new height and the button rides it from where it was; `fade` does the same without the lift; `none` keeps the instant reveal. Reduced motion is always instant. The motion runs on the Web Animations API on top of the item's own styles (the lift adds to its `translate`), and reads the CSS variables `--more-duration`, `--more-stagger`, `--more-distance` and `--more-ease` from the list. Entering items carry `data-entering` and `--more-index`. Exports `moreRevealOf`, `revealTiming`, `MORE_ENTERING_ATTRIBUTE` and the `MoreReveal` type.
+
+### Fixed
+
+- **The page no longer follows the Load more button down.** The button box has `overflow-anchor: none`, so scroll anchoring cannot pick it and scroll the page as the list grows. When the first new item is wholly below the screen, the page scrolls it into view (smoothly, or at once under reduced motion).
+
 ## [0.6.38] - 2026-12-15
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.38`.

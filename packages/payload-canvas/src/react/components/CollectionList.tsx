@@ -3,6 +3,7 @@ import { LIST_EMPTY_SLOT, LIST_ITEM_SLOT } from '../../core'
 import { LIST_PAGES_PROP, type ListPages } from '../render/lists'
 import type { BlockComponentProps } from '../render/types'
 import { DEFAULT_MORE_STATUS, MoreList } from './MoreList'
+import { moreRevealOf } from './moreReveal'
 import { Pager } from './Pager'
 import { asText } from './placeholder'
 import { CONTENTS_ATTRIBUTE } from '../render/listChildren'
@@ -75,6 +76,7 @@ export function CollectionList({ block, props, className, attributes, slots, par
           buttonClassName={buttonClassName}
           boxProps={partAttributes.pager}
           canvas={mode === 'canvas'}
+          reveal={moreRevealOf(props.moreReveal)}
         >
           {items}
         </MoreList>
