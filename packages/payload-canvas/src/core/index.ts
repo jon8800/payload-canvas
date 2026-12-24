@@ -32,7 +32,7 @@ export { layerAt, reachableAt } from './layers'
 export { acceptingSlots, type AcceptingSlot, deepestBlockAt, canvasDropTarget, outlineDropTarget } from './dropTarget'
 export { blockParts, type BlockPart, collectClasses, defaultPartClassNames, partClassNameOf } from './classes'
 export { accentAt, headingId, richTextHeadings, type RichTextHeading } from './headings'
-export { blockJsonSchema, layoutJsonSchema } from './schema'
+export { blockJsonSchema, layoutJsonSchema, singleBlockJsonSchema } from './schema'
 export { validateLayout, isBlockingError, isLayoutWarning, PUBLISH_ONLY_CODES, type LayoutError, type LayoutErrorCode, type ValidateOptions } from './validate'
 export {
   blockInLocale,

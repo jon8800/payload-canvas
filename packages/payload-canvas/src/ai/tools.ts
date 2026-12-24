@@ -7,7 +7,7 @@ import { isRichText, richTextToPlain, withoutBoundRequired } from '../core/bindi
 import { contentModeProblem } from '../core/contentMode'
 import { createId } from '../core/ids'
 import { MOTION_KINDS, MOTION_SPECS, type MotionKind } from '../core/motion'
-import { blockJsonSchema } from '../core/schema'
+import { singleBlockJsonSchema } from '../core/schema'
 import { indexLayout, isPlainObject, subtreeIds } from '../core/tree'
 import { resolveLayoutLocale, stampLocale, untranslatedKeys } from '../core/locale'
 import type { BindingField, Block, BlockDefinition, Layout, LocaleSettings, Operation, SectionDefinition } from '../core/types'
@@ -933,7 +933,7 @@ export async function runTool(name: string, rawInput: unknown, workspace: Worksp
     case 'getBlockSchema': {
       const def = env.blocks.find((b) => b.type === input.type)
       if (!def) return fail(`Unknown block type "${String(input.type)}"`, 'Block schema', { known: env.blocks.map((b) => b.type) })
-      return ok(blockJsonSchema(def, env.blocks), `Read the ${def.label} schema`)
+      return ok(singleBlockJsonSchema(def, env.blocks), `Read the ${def.label} schema`)
     }
 
     case 'listSections': {

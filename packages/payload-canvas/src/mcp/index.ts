@@ -33,7 +33,8 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
     routing: { kind: 'collection', action: 'read' },
     description:
       'How to rebuild a page from another platform (Webflow, Framer, WordPress, Shopify, Figma, any URL or a screenshot) on this site: what to read from the source, how it maps to blocks, how to compare. Call it first when the user asks to copy, move, import or recreate a page or a design.',
-    parameters: { collection: collectionArg },
+    // The guide is the same for every collection, so an agent may leave the argument out.
+    parameters: { collection: collectionArg.default(Object.keys(options.collections)[0]!) },
     handler: async () => text(TRANSFER_GUIDE),
   }
 

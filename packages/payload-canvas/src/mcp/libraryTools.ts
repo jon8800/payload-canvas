@@ -7,14 +7,14 @@ import { imageServiceOf } from '../ai/images/service'
 import { SECTION_REF_BLOCK } from '../blocks/builtins/sectionRef'
 import { classesConfigOf, loadClasses, mergeSiteClasses } from '../classes'
 import { COLLECTION_LIST_BLOCK, FIELD_BLOCK, REPEAT_BLOCK } from '../core/bindings'
-import { blockJsonSchema } from '../core/schema'
+import { singleBlockJsonSchema } from '../core/schema'
 import { findSectionVersion } from '../core/sections'
 import { subtreeIds } from '../core/tree'
 import { getStyleTokens } from '../css'
 import { FORM_BLOCK, FORM_SLOT, FORM_SUBMIT_BLOCK } from '../forms/pageForms'
 import { siteCssConfigOf } from '../plugin/siteCss'
 import { SCHEMES_NOTE } from '../theme/schemes'
-import { themeSchemesOf, themeVariablesOf, withThemeVariables } from '../theme/server'
+import { themeLookOf, themeSchemesOf, themeVariablesOf, withThemeVariables } from '../theme/server'
 import { describeVariables, VARIABLES_NOTE, variableTokens } from '../theme/variables'
 import { fail, type McpContext, sectionProblem, sectionsFor, storageOf, text } from './context'
 import { BINDINGS_GUIDE, componentListing, describeBlock, layoutGuide, missingContent, missingContentHint, outline, sectionInsertOps, sectionToInsert, variantsListing } from './shared'
@@ -22,6 +22,9 @@ import type { BuilderMcpTool } from './types'
 
 /** The long format guide. listBlocks returns it (`guide`), so tool descriptions stay short. */
 export const LAYOUT_GUIDE = layoutGuide('listBlocks')
+
+const THEME_NOTE =
+  'The site\'s look. Use it through classes: bg-background, text-foreground, bg-primary text-primary-foreground, bg-muted, text-muted-foreground, border-border; font-sans for text, font-heading for headings (when set).'
 
 /** The site's own `@utility` classes for `listBlocks`, or nothing without the plugin's CSS config. */
 async function siteClassesOf(req: PayloadRequest | undefined): Promise<Record<string, unknown>> {
@@ -42,12 +45,13 @@ async function siteClassesOf(req: PayloadRequest | undefined): Promise<Record<st
   }
 }
 
-/** The theme's design variables for `listBlocks`, or nothing without them. */
+/** The theme's look, design variables and colour schemes for `listBlocks`, or nothing without a theme. */
 async function variablesOf(req: PayloadRequest | undefined): Promise<Record<string, unknown>> {
   if (!req?.payload?.config) return {}
   const list = variableTokens(await themeVariablesOf(req.payload))
-  const schemes = await themeSchemesOf(req.payload)
+  const [schemes, look] = await Promise.all([themeSchemesOf(req.payload), themeLookOf(req.payload)])
   return {
+    ...(look ? { theme: { ...look, note: THEME_NOTE } } : {}),
     ...(list.length > 0 ? { variables: describeVariables(list), variablesNote: VARIABLES_NOTE } : {}),
     ...(schemes.length > 0 ? { schemes: schemes.map(({ id, label }) => ({ id, label })), schemesNote: SCHEMES_NOTE } : {}),
   }
@@ -61,7 +65,7 @@ export function libraryTools(context: McpContext): BuilderMcpTool[] {
     name: 'listBlocks',
     routing: { kind: 'collection', action: 'read' },
     description: [
-      'Lists every block type you can use in the layouts of `collection`: label, description, props, slots (which child types they accept), parts and an example, plus the site\'s own classes and design variables (named colors, sizes and fonts). Call it once before you build or edit a layout: its `guide` is the layout format (block keys, ids, positions, classes, motion presets, HTML attrs, canonical form) and `bindings` the binding and VISIBILITY format.',
+      'Lists every block type you can use in the layouts of `collection`: label, description, props, slots (which child types they accept), parts and an example, plus the site\'s theme (colors, fonts), own classes and design variables (named colors, sizes and fonts). Call it once before you build or edit a layout: its `guide` is the layout format (block keys, ids, positions, classes, motion presets, HTML attrs, canonical form) and `bindings` the binding and VISIBILITY format.',
       'For whole page parts (hero, features, pricing, call to action, footer), PREFER ready-made sections: listSections, then insertSection. Use single blocks for small additions and edits.',
       'A collection whose layout is its own Payload blocks field holds only the block types listed for it: `rootTypes` go at the page root, the others only in the slots that accept them. Other collections differ: call it again for each collection.',
       `Dynamic blocks: "${FIELD_BLOCK}" shows one field of the current document (templates), "${COLLECTION_LIST_BLOCK}" lists documents of a collection and repeats its "item" slot per document, "${REPEAT_BLOCK}" repeats its "item" slot per row of an array or hasMany field of the current document.`,
@@ -92,13 +96,13 @@ export function libraryTools(context: McpContext): BuilderMcpTool[] {
     name: 'getBlockSchema',
     routing: { kind: 'collection', action: 'read' },
     description:
-      'Returns the JSON Schema (draft 2020-12) of one block type: its props, className, slots and motion (animations, under $defs.$motion), with nested child block schemas under $defs. Use it to write valid props.',
+      'Returns the JSON Schema (draft 2020-12) of one block type: its props, className, slots and motion (animations, under $defs.$motion). A slot names the block types it takes: ask again for those you use. Use it to write valid props.',
     parameters: { collection: collectionArg, type: z.string().min(1).describe('Block type from listBlocks.') },
     handler: async (args, req) => {
       const blocks = blocksFor(req, String(args.collection))
       const def = blocks.find((b) => b.type === args.type)
       if (!def) return fail(`Unknown block type "${String(args.type)}". Known types: ${blocks.map((b) => b.type).join(', ')}.`)
-      return text(blockJsonSchema(def, blocks))
+      return text(singleBlockJsonSchema(def, blocks))
     },
   }
 

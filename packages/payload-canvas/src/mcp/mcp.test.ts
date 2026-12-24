@@ -818,4 +818,8 @@ describe('the transfer guide', () => {
     for (const [, type] of mapped.matchAll(/-> (?:the )?([a-zA-Z]+)/g)) assert.ok(types.has(type!), type)
     assert.match(TRANSFER_SKILL, /^---\nname: transfer-page\n/)
   })
+  it('comes without arguments', () => {
+    const guide = builderMcpTools({ blocks: defaultBlocks(), collections: { pages: {}, posts: {} } }).find((t) => t.name === 'getTransferGuide')!
+    assert.equal(guide.parameters.collection!.parse(undefined), 'pages')
+  })
 })

@@ -26,6 +26,15 @@ export function blockJsonSchema(def: BlockDefinition, all: BlockDefinition[]): R
   }
 }
 
+/**
+ * `blockJsonSchema` without the schemas of the child blocks: a slot only names the types it takes.
+ * For AI tools, which ask for one block at a time: a container takes every block type, and all their
+ * schemas together are about 400 KB.
+ */
+export function singleBlockJsonSchema(def: BlockDefinition, all: BlockDefinition[]): Record<string, unknown> {
+  return { $schema: DRAFT, ...blockSchema(def, all, childOfType), $defs: { [MOTION_DEF]: motionJsonSchema() } }
+}
+
 /** JSON Schema for a whole Layout with the given blocks. */
 export function layoutJsonSchema(blocks: BlockDefinition[]): Record<string, unknown> {
   return {
@@ -65,6 +74,11 @@ function blockRefs(types: string[]): Schema {
   return { oneOf: types.map(ref) }
 }
 
+/** A child block by its type alone: its own schema says the rest. */
+function childOfType(types: string[]): Schema {
+  return { type: 'object', description: 'A child block. Its props are in the schema of its type.', properties: { type: { enum: types } }, required: ['id', 'type'] }
+}
+
 /** Types a slot of `owner` accepts as direct children: its `allow`/`disallow` and each type's `parents`. */
 function allowedTypes(owner: string, slot: SlotDefinition, all: BlockDefinition[]): string[] {
   return all.filter((b) => slotAccepts(slot, b.type) && (!b.parents || b.parents.includes(owner))).map((b) => b.type)
@@ -100,7 +114,7 @@ function defsFor(types: string[], all: BlockDefinition[]): Schema {
   return defs
 }
 
-function blockSchema(def: BlockDefinition, all: BlockDefinition[]): Schema {
+function blockSchema(def: BlockDefinition, all: BlockDefinition[], children: (types: string[]) => Schema = blockRefs): Schema {
   const properties: Schema = {
     id: { type: 'string', minLength: 1, description: 'Unique block id, e.g. "b_8f2k9x".' },
     type: { const: def.type },
@@ -126,7 +140,7 @@ function blockSchema(def: BlockDefinition, all: BlockDefinition[]): Schema {
       const countText = counts.length > 0 ? ` Holds ${counts.join(' and ')} ${slot.max === 1 && !slot.min ? 'block' : 'blocks'}.` : ''
       slots[name] =
         types.length > 0
-          ? { type: 'array', description: `${label}Accepts: ${types.join(', ')}.${countText}${refused}`, items: blockRefs(types), ...limits }
+          ? { type: 'array', description: `${label}Accepts: ${types.join(', ')}.${countText}${refused}`, items: children(types), ...limits }
           : { type: 'array', description: `${label}Accepts no known block types.`, maxItems: 0 }
     }
     properties.slots = {

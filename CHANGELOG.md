@@ -20,6 +20,7 @@ The big one: several blocks at once, page checks that fix what they find, A/B te
 
 - **Public pages load less JavaScript.** In the starter, the part a page adds on top of Next.js and React is a third smaller with animations (183 to 169 KB in total, 142 KB of it Next.js and React), and the contact form page went from 298 to 250 KB. The motion runtime no longer brings checks and labels, and `payload-canvas/forms/react` has every helper a form renderer needs (`formPicks`, `isLabelShown`, `acceptPatterns`, `formRichText`, …), so a renderer never imports `payload-canvas/forms` in the browser.
 - **Theme fonts no longer hold back the first paint.** The page holds Google's font rules itself instead of linking a stylesheet on another site: text shows 0.6 to 0.7 seconds sooner on a slow phone. The starter no longer preloads Geist, which every visitor downloaded (68 KB) even when the theme had another font.
+- **AI agents read far less.** `getBlockSchema` (MCP and the assistant) names the child blocks of a container instead of sending all their schemas: a Form block went from 406 to 19 KB. `listBlocks` now holds the theme's colours and fonts.
 - **Publish checks the page first** and offers to fix problems. `editor.checkBeforePublish: false` turns it off.
 - **Two servers never edit the same document at once.** The server that opens a page takes a lease on it; another one says so and takes over within 30 seconds after it stops. Rolling deploys are safe.
 - The admin styles are plain CSS. The package ships no `.scss` files.

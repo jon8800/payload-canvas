@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import type { Field } from 'payload'
 
-import { blockJsonSchema, layoutJsonSchema, objectSchema } from './schema'
+import { blockJsonSchema, layoutJsonSchema, singleBlockJsonSchema, objectSchema } from './schema'
 import type { BlockDefinition } from './types'
 
 type S = Record<string, any>
@@ -159,6 +159,12 @@ describe('schema: blocks and layouts', () => {
     const stack = blockJsonSchema(blocks[0], blocks) as S
     assert.equal(stack.properties.slots.properties.children.items.oneOf.length, 4)
     assert.deepEqual(Object.keys(stack.$defs), ['stack', 'row', 'heading', 'text', '$motion'])
+  })
+
+  it('singleBlockJsonSchema names the child types without their schemas', () => {
+    const stack = singleBlockJsonSchema(blocks[0], blocks) as S
+    assert.deepEqual(stack.properties.slots.properties.children.items.properties.type, { enum: ['stack', 'row', 'heading', 'text'] })
+    assert.deepEqual(Object.keys(stack.$defs), ['$motion'])
   })
 
   it('omits className when styles is false', () => {

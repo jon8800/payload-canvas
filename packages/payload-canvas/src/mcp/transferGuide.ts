@@ -13,14 +13,15 @@ Only transfer pages the user owns or may copy. Say so once if it is unclear.
 - Write a list of the page's sections in order, each with its purpose, its layout at both widths, and its exact text, pictures and links. Never invent, shorten or improve copy. Missing text stays missing: ask.
 
 ## 2. Look at this site
-- Call listBlocks for the collection once, and listSections. Read the \`guide\`, the theme colours, variables, schemes and classes in the result.
+- Call listBlocks for the collection once, and listSections. Read the \`guide\`, the theme (colours, fonts), variables, schemes and classes in the result.
 - Decide with the user how the design arrives:
   - The site is new: set the theme first (the theme global: colours, fonts, corner radius, colour schemes for dark sections), then use theme classes such as bg-background and text-primary everywhere.
   - The site has a design already: keep its theme and take over only layout and content. Do not change the theme of a live site without a yes: it changes every page.
 
 ## 3. Bring the pictures
 - Upload each picture once with uploadMedia, from its largest version (take the biggest candidate of srcset, and drop resize parameters). Write real alt text: what the picture shows. Reuse the returned id.
-- Inline SVG icons become icon blocks with the closest icon. A logo is a picture. A background picture is an image block placed first in a stack with "relative isolate", "absolute inset-0 -z-10 size-full object-cover".
+- Inline SVG icons become icon blocks with the closest icon of the list. uploadMedia takes no SVG: an SVG logo or illustration, and an icon without a close match, go into an embed block with their code when the site has that block; say that editors cannot swap them like a picture. Otherwise ask the user for a PNG. A background picture is an image block placed first in a stack with "relative isolate", "absolute inset-0 -z-10 size-full object-cover". A colour over it is an empty stack between the two, "absolute inset-0 -z-10 bg-black/50".
+- Decorative shapes (waves, blobs, gradient lines) are empty blocks with attrs.ariaHidden, a height and a background: a gradient class, or an SVG data address in a CSS variable (attrs.style {"--wave": "url(...)"}) with "bg-(image:--wave) bg-cover".
 
 ## 4. Build one section at a time
 - Use a section from listSections when it fits, and replace its content. Otherwise insert one tree per section with applyOperations: a stack with props.as "section" and a label ("Hero", "Pricing"), an inner stack for the container width, then the content.
@@ -29,13 +30,15 @@ Only transfer pages the user owns or may copy. Say so once if it is unclear.
 - Styles are Tailwind classes, mobile first: write the 390 px layout, then md: and lg: for the wider one. Use grid or flex with gap, never margins to line things up. Use scale steps (py-20, text-4xl, max-w-6xl); an arbitrary value ([37px]) only when the design depends on it.
 - Three or more equal cards: build one, check it, then copy it, so they match.
 - Hover effects: hover: classes, group and group-hover: for a card that changes as a whole, with "transition duration-200". Entrance animations: the block's motion. Skip effects that only decorate.
-- The header and footer belong to the site, not to the page. Tell the user if they differ.
+- The header and footer belong to the site, not to the page. Tell the user if they differ. A hero of 100vh in the source sits under the site's own header here: take the header's height off (min-h-[calc(100svh-5rem)]).
+- Blocks and parts start without classes over MCP: copy defaultClassName from listBlocks where you want the usual look (a popup's close button, a form's fields). On a form field, a part's classes replace the ones the form gives that part: send the full list.
 - Links to other pages of the old site: point them at the matching page here (a reference, not a URL). List the ones that have no page yet.
 
 ## 5. Compare and correct
 - After each section, look at the draft (getPreviewUrl) at 1440 px and 390 px next to the source. Check in this order: missing content, order, widths and columns, spacing, type sizes and line breaks, colours, then small things. Correct, look again. Two rounds per section are normal.
 - Nothing may scroll sideways at 390 px.
-- Call validateLayout at the end and fix what it lists.
+- Call validateLayout at the end and fix what it lists. It does not list links that still go to "#": name them yourself.
+- To read the page's other fields again, pass draft: true to findDocument. Without it you get the published values, which are empty on a new page.
 
 ## 6. Finish
 - Take over the page title, description and share picture (the document's meta fields) and the address (slug). If the address changes, say that a redirect is needed.

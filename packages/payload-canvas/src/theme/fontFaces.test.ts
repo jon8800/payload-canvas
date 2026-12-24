@@ -28,14 +28,15 @@ describe('compactFontFaces', () => {
   })
 })
 
+const site = () => {
+  const kv = new Map<string, unknown>()
+  const warnings: unknown[] = []
+  const payload = { kv: { get: async (key: string) => kv.get(key) ?? null, set: async (key: string, value: unknown) => void kv.set(key, value) }, logger: { warn: (entry: unknown) => warnings.push(entry) } }
+  return { payload: payload as unknown as Payload, kv, warnings }
+}
+
 describe('googleFontFaces', () => {
   afterEach(() => mock.restoreAll())
-  const site = () => {
-    const kv = new Map<string, unknown>()
-    const warnings: unknown[] = []
-    const payload = { kv: { get: async (key: string) => kv.get(key) ?? null, set: async (key: string, value: unknown) => void kv.set(key, value) }, logger: { warn: (entry: unknown) => warnings.push(entry) } }
-    return { payload: payload as unknown as Payload, kv, warnings }
-  }
   it('asks Google once, and not again after a restart', async () => {
     const answer = mock.method(globalThis, 'fetch', async () => new Response(face(400, 'a')))
     const { payload, kv } = site()
