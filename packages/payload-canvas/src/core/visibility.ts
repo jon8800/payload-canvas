@@ -7,6 +7,8 @@
  * The operators of a condition. The names and meanings follow Payload's `where` operators
  * (`equals`, `in`, `greater_than`, `like`, …), plus `is_set` and `is_empty`, which need no value.
  */
+import { isRecord } from './plainObject'
+
 export const VISIBILITY_OPERATORS = [
   'is_set',
   'is_empty',
@@ -60,10 +62,6 @@ export const VALUELESS_OPERATORS: ReadonlySet<VisibilityOperator> = new Set(['is
 /** Operators that take a list of values. */
 export const LIST_OPERATORS: ReadonlySet<VisibilityOperator> = new Set(['in', 'not_in'])
 
-// Local: tree.ts imports this module (normalizeLayout), so it cannot import tree.ts back.
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) || typeof value === 'boolean'
 
@@ -75,7 +73,7 @@ export const isVisibilityGroup = (entry: VisibilityCondition | VisibilityGroup):
 
 /** One condition in canonical form, or the error message. */
 function checkCondition(value: unknown, at: string): VisibilityCondition | string {
-  if (!isPlainObject(value)) return `${at} must be an object`
+  if (!isRecord(value)) return `${at} must be an object`
   for (const key of Object.keys(value)) {
     if (!['field', 'operator', 'value', 'valueField', 'count'].includes(key)) {
       return `${at}: unknown key "${key}". Use field, operator, value (or valueField) and count.`
@@ -115,7 +113,7 @@ function checkCondition(value: unknown, at: string): VisibilityCondition | strin
  * conditions are dropped. Null: an empty group, which is dropped.
  */
 function checkEntry(value: unknown, at: string, strict: boolean): VisibilityCondition | VisibilityGroup | null | string {
-  if (!isPlainObject(value) || !('all' in value)) return checkCondition(value, at)
+  if (!isRecord(value) || !('all' in value)) return checkCondition(value, at)
   if (Object.keys(value).length !== 1) return `${at}: a group has only the key "all"`
   if (!Array.isArray(value.all)) return `${at}.all must be a list of conditions`
   const all: VisibilityCondition[] = []
@@ -145,7 +143,7 @@ function canonical(entries: Array<VisibilityCondition | VisibilityGroup>, match:
  */
 export function checkVisibility(value: unknown): BlockVisibility | undefined | string {
   if (value === undefined || value === null) return undefined
-  if (!isPlainObject(value)) return 'visibility must be an object: { match?, conditions }'
+  if (!isRecord(value)) return 'visibility must be an object: { match?, conditions }'
   for (const key of Object.keys(value)) {
     if (key !== 'match' && key !== 'conditions') return `Unknown visibility key "${key}". Use match and conditions.`
   }
@@ -163,7 +161,7 @@ export function checkVisibility(value: unknown): BlockVisibility | undefined | s
 
 /** `visibility` as stored, with bad conditions dropped one by one: a stored layout never fails to load. */
 export function normalizeVisibility(value: unknown): BlockVisibility | undefined {
-  if (!isPlainObject(value) || !Array.isArray(value.conditions)) return undefined
+  if (!isRecord(value) || !Array.isArray(value.conditions)) return undefined
   const entries = value.conditions.flatMap((raw, i) => {
     const checked = checkEntry(raw, `conditions[${i}]`, false)
     return checked && typeof checked !== 'string' ? [checked] : []

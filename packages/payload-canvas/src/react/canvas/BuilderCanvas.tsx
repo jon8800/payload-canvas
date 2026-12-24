@@ -10,28 +10,18 @@ import {
   joinListItem,
   TEXT_LIST_ITEM_BLOCK,
   type BlockDefinition,
-  type CanvasMeasurement,
   type Layout,
   type TemplateContext,
 } from '../../core'
-import type { CanvasCssInput, TailwindPlugins } from '../../css'
-import { responseErrorMessage } from '../../core/responseError'
+import type { TailwindPlugins } from '../../css'
 import { uniqueBlocks } from '../../core/uniqueBlocks'
-import { createCanvasCompiler, type CanvasCompiler } from '../../css/browser'
 import { BUILDER_CSS_CLASS } from '../../css/marker'
-import { THEME_CHANNEL } from '../../theme/config'
-import { classNamesOf, withoutClassNames } from '../../classes/shared'
-import { useCanvasClasses, useClassSheet } from './classes'
+import { withoutClassNames } from '../../classes/shared'
 import {
-  keyAction,
-  post,
   setPropPath,
   unwrap,
   type AdminToCanvas,
-  type CanvasImageTarget,
   type CanvasInit,
-  type CanvasToAdmin,
-  type PointerKind,
 } from '../../protocol'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -42,24 +32,29 @@ import type { CanvasScope, CanvasServer } from '../render/canvasServerTypes'
 import { LayoutOutlet, LayoutOutletContext, LayoutOutletPresence } from '../render/LayoutOutlet'
 import { LAYOUT_ROOT_ATTRIBUTE, REGION_ATTRIBUTE } from '../render/regions'
 import { revealBlock } from '../render/reveal'
-import { blockElement, controlAt, onBackdrop, revealInCanvas, summaryOwner } from './controls'
+import { blockElement, revealInCanvas } from './controls'
 import { createCanvasDrag } from './drag'
+import { EDITOR_CSS } from './editorCss'
 import { forgetDoc } from './fetchDocs'
-import { editableAt, firstEditable, type EditableTarget } from './inline/dom'
+import { firstEditable, type EditableTarget } from './inline/dom'
 import { FrameBoundary, FrameProblem, NO_OUTLET, NO_SERVER, regionData, requestFrame, type FrameView } from './frame'
 import { readCanvasGround } from './ground'
-import { createCanvasMapper, ownerOf } from './inline/mapper'
+import { createCanvasMapper } from './inline/mapper'
 import { bindingFor, inlineKind, valueAtPath, withPropValue } from './inline/model'
 import { startPlainSession, type InlineSession, type SessionOptions } from './inline/session'
-import { measure, onlyPropsChanged, sameMeasurement, scrollsWithPage } from './measure'
+import { listenToInput } from './input'
+import { onlyPropsChanged } from './measure'
 import { createCanvasMotion } from './motion'
 import { resolveCanvasLayouts } from './resolveLayout'
+import { send } from './send'
 import { ServerBlocksContext } from './ServerBlock'
 import { batchedServer } from './serverBatch'
 import { createServerBlocks } from './serverBlocks'
 import { withServerBlocks } from './serverComponents'
 import { shareStructure } from './share'
 import { ThumbnailCanvas } from './thumbnail/ThumbnailCanvas'
+import { useCanvasCompiler } from './useCanvasCompiler'
+import { useMeasuring } from './useMeasuring'
 
 export type BuilderCanvasProps = {
   /**
@@ -81,99 +76,6 @@ export type BuilderCanvasProps = {
    * show a placeholder.
    */
   server?: CanvasServer
-}
-
-/**
- * Editor-only styles: visible empty slots and dimmed hidden blocks. Never part of the site CSS.
- * Placeholders mix `currentColor` (the text colour where they sit), so they read on a light and on
- * a dark ground.
- */
-export const EDITOR_CSS = `
-[data-builder-root] { min-height: 100vh; display: flow-root; user-select: none; }
-[data-slot-empty] {
-  min-height: 48px;
-  min-width: 48px;
-  border: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 4px;
-  background: repeating-linear-gradient(45deg, color-mix(in srgb, currentColor 5%, transparent) 0 6px, transparent 6px 12px);
-}
-/* An empty slot with a description: the description, centered. */
-[data-slot-empty][data-slot-hint] { display: grid; place-items: center; padding: 8px; }
-[data-slot-empty][data-slot-hint]::before {
-  content: attr(data-slot-hint);
-  font: 12px/1.4 system-ui, sans-serif;
-  color: color-mix(in srgb, currentColor 70%, transparent);
-  text-align: center;
-  pointer-events: none;
-}
-[data-builder-hidden] { opacity: 0.35; }
-/* Repeated collection list items (2nd, 3rd, …): shown dimmed, never selectable. A component's
-   blocks are not selectable either (the component is), but they show as on the site. */
-[data-builder-repeat] { pointer-events: none; }
-[data-builder-repeat]:not([data-builder-component]):not([data-builder-repeat] [data-builder-repeat]) { opacity: 0.6; }
-[data-builder-empty-page] { min-height: 240px; }
-/* The layout inside the page frame: the same box the canvas root gives a layout without a frame.
-   A frame that gives the box its own classes (\`<LayoutOutlet className>\`) styles it itself. */
-[data-builder-layout]:not([class]) { display: flow-root; }
-/* Fixed regions of the page frame: text and images edit in place, but they never drag. */
-[data-builder-region] { user-select: none; }
-/* Inline text editing. The admin overlay draws the editing outline. */
-[data-builder-editing] { user-select: text; -webkit-user-select: text; cursor: text; outline: none; }
-[data-builder-editing='lines'] { white-space: pre-wrap; }
-[data-builder-editing][data-builder-blank]::before { content: attr(data-builder-hint); opacity: 0.4; pointer-events: none; }
-/* Text that a double-click edits in place: a text cursor and a faint outline on hover. */
-:is([data-builder-text], [data-builder-text-auto]):not([data-builder-editing]):hover {
-  cursor: text;
-  outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
-  outline-offset: 2px;
-}
-.builder-lx-underline { text-decoration: underline; }
-.builder-lx-strike { text-decoration: line-through; }
-.builder-lx-underline-strike { text-decoration: underline line-through; }
-[data-builder-passthrough] {
-  display: block;
-  margin: 0.5em 0;
-  padding: 6px 10px;
-  border: 1px dashed color-mix(in srgb, currentColor 35%, transparent);
-  border-radius: 4px;
-  font: 12px/1.4 system-ui, sans-serif;
-  opacity: 0.7;
-  user-select: none;
-}
-span[data-builder-passthrough] { display: inline-block; margin: 0 2px; padding: 0 6px; }
-/* Smooth drag mode: the dragged block hides while a lifted copy follows the pointer. */
-[data-builder-drag-source] { opacity: 0 !important; }
-/* Blocks rendered on the server: a placeholder while the first render loads, and a short dim
-   (only when an update takes longer than 300 ms) while a newer one loads. */
-[data-builder-server] {
-  font: 12px/1.4 system-ui, sans-serif;
-  color: color-mix(in srgb, currentColor 70%, transparent);
-  border: 1px dashed color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 4px;
-}
-[data-builder-server='loading'] {
-  min-height: 96px;
-  background: linear-gradient(90deg, color-mix(in srgb, currentColor 4%, transparent) 25%, color-mix(in srgb, currentColor 10%, transparent) 50%, color-mix(in srgb, currentColor 4%, transparent) 75%) 0 0 / 200% 100%;
-  animation: builder-server-loading 1.4s linear infinite;
-}
-[data-builder-server='error'] { color: rgb(180 30 30); border-color: rgb(180 30 30 / 0.5); }
-[data-builder-loading] { opacity: 0.7; transition: opacity 0.2s ease 0.3s; }
-@keyframes builder-server-loading { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { [data-builder-server='loading'] { animation: none; } }
-`
-
-/**
- * The elements whose size changes the canvas measures again: every block and slot element. A box
- * with `display: contents` (a live saved section, a repeat without a tag) has no size of its own,
- * and ResizeObserver never reports it, so its children count instead.
- */
-export function observedElements(root: ParentNode): Element[] {
-  const out: Element[] = []
-  for (const el of root.querySelectorAll<HTMLElement>('[data-block-id], [data-slot-owner]')) {
-    if (el.style.display === 'contents') out.push(...el.children)
-    else out.push(el)
-  }
-  return out
 }
 
 /** True when the element sits in the layout's own box inside the page frame. */
@@ -199,16 +101,6 @@ export function frameStyles(root: ParentNode): HTMLStyleElement[] {
 
 /** Room kept above and below a block scrolled into view (the toolbar sits above it). */
 const SCROLL_MARGIN = 48
-/**
- * A click on a summary that edits in place opens or closes its item this long after the click,
- * unless a double-click (which edits the text) follows. Other summary clicks act at once.
- */
-const SUMMARY_TOGGLE_DELAY_MS = 260
-/** This long after the last scroll event, the canvas measures everything again. */
-const SCROLL_END_MS = 120
-/** After an edit that changes content only, measure once typing pauses for this long. */
-const CONTENT_SETTLE_MS = 200
-
 /** The app's definitions plus the admin's for types the app lacks. `own` alone when nothing is missing. */
 export function withAdminDefinitions(own: BlockDefinition[] | undefined, admin: BlockDefinition[] | undefined): BlockDefinition[] | undefined {
   if (!own) return admin
@@ -217,12 +109,6 @@ export function withAdminDefinitions(own: BlockDefinition[] | undefined, admin: 
   const missing = admin.filter((d) => !types.has(d.type))
   return missing.length > 0 ? [...own, ...missing] : own
 }
-
-function send(message: CanvasToAdmin) {
-  post(window.parent, message)
-}
-
-type Compiler = { status: 'loading' } | { status: 'ready'; compiler: CanvasCompiler } | { status: 'failed' }
 
 /**
  * A prop the canvas renders with a fixed value: while it is edited (so React never touches the
@@ -302,13 +188,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   // The stored layout with its live saved sections put in, from the same resolve as `resolved`.
   // Server blocks are sent from it (a block inside a saved section is not in `layout`).
   const [withSections, setWithSections] = useState<Layout | null>(null)
-  const [compiler, setCompiler] = useState<Compiler>({ status: 'loading' })
   const rootRef = useRef<HTMLDivElement>(null)
-  const frameRequest = useRef(0)
-  const observer = useRef<ResizeObserver | null>(null)
-  /** What `observer` watches, so a render only adds and removes the difference. */
-  const observed = useRef(new Set<Element>())
-  const pluginsRef = useRef(plugins)
   // Read once, so a new array on every parent render does not reload the layout data.
   const [ownBlocks] = useState(() => blocks && uniqueBlocks(blocks))
   const selectedRef = useRef<string | null>(null)
@@ -379,44 +259,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   const keptRegionValues = useRef(new Map<string, unknown>())
   const regionsRef = useRef(regionData(undefined, null))
 
-  // Coalesce every trigger (render, resize, scroll) into one measurement per frame. An unchanged
-  // measurement is not sent: the admin would redraw the overlay for nothing.
-  const lastMeasure = useRef<CanvasMeasurement | null>(null)
-  const scheduleMeasure = useCallback(() => {
-    if (frameRequest.current) return
-    frameRequest.current = requestAnimationFrame(() => {
-      frameRequest.current = 0
-      if (!rootRef.current) return
-      const measurement = measure(rootRef.current)
-      if (sameMeasurement(lastMeasure.current, measurement)) return
-      lastMeasure.current = measurement
-      send({ type: 'measure', measurement })
-    })
-  }, [])
-  // A scroll of the page moves every rect by the same distance, so the editor only gets the new
-  // scroll position: measuring hundreds of blocks per frame made scrolling a large page stutter.
-  // A full measurement follows when the scroll ends.
-  const scrollFrame = useRef(0)
-  const scrollEnd = useRef(0)
-  const contentSettle = useRef(0)
-  const followScroll = useCallback(
-    (page: boolean) => {
-      const last = lastMeasure.current
-      if (!page || !last || !scrollsWithPage(last)) {
-        scheduleMeasure()
-        return
-      }
-      window.clearTimeout(scrollEnd.current)
-      scrollEnd.current = window.setTimeout(scheduleMeasure, SCROLL_END_MS)
-      if (scrollFrame.current) return
-      scrollFrame.current = requestAnimationFrame(() => {
-        scrollFrame.current = 0
-        // A measurement planned for this frame has the new positions already.
-        if (!frameRequest.current) send({ type: 'scrolled', scroll: { x: window.scrollX, y: window.scrollY } })
-      })
-    },
-    [scheduleMeasure],
-  )
+  const { scheduleMeasure, followScroll, observeBlocks, observeInside } = useMeasuring(rootRef)
 
   // Smooth drag mode: blocks move out of the way, a lifted copy follows the pointer (see ./drag).
   const [drag] = useState(() =>
@@ -628,13 +471,6 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     if (window.parent === window) return
     let hasInit = false
     let hasLayout = false
-    let lastPointer: { x: number; y: number } | null = null
-    // `control`: the pointer is over a canvas control (a carousel arrow): no hover, no "+".
-    const sendPointer = (kind: PointerKind, x: number, y: number, control = false) =>
-      send({ type: 'pointer', kind, x, y, ...(control ? { control: true } : {}) })
-    // A canvas control, or the backdrop of an open popup: it acts as on the site.
-    const isControl = (target: EventTarget | null, x: number, y: number) => Boolean(controlAt(target)) || onBackdrop(target, x, y)
-
     // Either side may load first, so repeat `ready` until the init data and a layout arrive.
     const readyTimer = window.setInterval(() => send({ type: 'ready', load: performance.timeOrigin }), 250)
     const stopReady = () => {
@@ -658,14 +494,10 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     // `revealInCanvas`), then scrolls to it once the reveal has rendered (two frames: React's
     // update, then its layout).
     let revealFrame = 0
-    // The item a summary click just toggled: the selection that the same click makes (the
-    // disclosure) must not open it again.
-    let toggled: { details: HTMLDetailsElement; at: number } | null = null
-    const justToggled = (details: HTMLDetailsElement) => toggled?.details === details && Date.now() - toggled.at < 300
     const revealAndScroll = (id: string) => {
       const el = blockElement(id)
       if (!el) return
-      revealInCanvas(el, justToggled)
+      revealInCanvas(el, input.justToggled)
       cancelAnimationFrame(revealFrame)
       revealFrame = requestAnimationFrame(() => {
         revealFrame = requestAnimationFrame(() => {
@@ -674,6 +506,23 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
         })
       })
     }
+
+    const input = listenToInput({
+      editing: () => activeRef.current?.inline.element ?? null,
+      // An editing start waits for its block (a new list item).
+      typeAhead: (key) => {
+        const pending = pendingStartRef.current
+        if (!pending || activeRef.current || Date.now() > pending.until) return false
+        if (key.length === 1) typedRef.current += key
+        return true
+      },
+      mapper,
+      startInline,
+      stopInline,
+      scheduleMeasure,
+      followScroll,
+      observeInside,
+    })
 
     const onMessage = (event: MessageEvent) => {
       const message = unwrap<AdminToCanvas>(event, window.parent)
@@ -777,290 +626,20 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
           motion.scrub(message.id, message.progress)
       }
     }
-    const isEditing = (target: EventTarget | null) =>
-      Boolean(activeRef.current && target instanceof Node && activeRef.current.inline.element.contains(target))
-
-    // Images: the upload props under the pointer. Sent only when they change.
-    let lastImage = ''
-    let imageFrame = 0
-    // No image under the backdrop of an open popup: the page behind it is out of reach.
-    const imageAt = (x: number, y: number) =>
-      activeRef.current || onBackdrop(document.elementFromPoint(x, y), x, y) ? null : mapper.imageTarget(x, y)
-    const sendImageHover = (target: CanvasImageTarget | null, dropping = false) => {
-      const key = target ? JSON.stringify([target, dropping]) : ''
-      if (key === lastImage) return
-      lastImage = key
-      send({ type: 'imageHover', target, ...(dropping ? { dropping } : {}) })
-    }
-    const scheduleImageHover = () => {
-      if (imageFrame) return
-      imageFrame = requestAnimationFrame(() => {
-        imageFrame = 0
-        sendImageHover(lastPointer ? imageAt(lastPointer.x, lastPointer.y) : null)
-      })
-    }
-
-    // Double-click on text: edit it in place. On an image: the editor opens the media popover.
-    const onDoubleClick = (e: MouseEvent) => {
-      if (isEditing(e.target) || !(e.target instanceof Element)) return
-      const ownerEl = ownerOf(e.target)?.element
-      if (ownerEl) mapper.ensure(ownerEl)
-      const target = editableAt(e.target)
-      if (target) {
-        e.preventDefault()
-        void startInline(target, { x: e.clientX, y: e.clientY })
-        return
-      }
-      const image = imageAt(e.clientX, e.clientY)
-      if (!image) return
-      e.preventDefault()
-      send({ type: 'imageEdit', target: image })
-    }
-
-    // A file dragged over the canvas: an image under it shows "drop to replace". Dropping anywhere
-    // else does nothing (the browser would open the file in the canvas).
-    const hasFiles = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'))
-    const onDragOver = (e: DragEvent) => {
-      if (!hasFiles(e)) return
-      e.preventDefault()
-      const target = imageAt(e.clientX, e.clientY)
-      if (e.dataTransfer) e.dataTransfer.dropEffect = target ? 'copy' : 'none'
-      sendImageHover(target, Boolean(target))
-    }
-    const onDragLeave = (e: DragEvent) => {
-      if (hasFiles(e) && !e.relatedTarget) sendImageHover(null)
-    }
-    const onDrop = (e: DragEvent) => {
-      if (!hasFiles(e)) return
-      e.preventDefault()
-      const target = imageAt(e.clientX, e.clientY)
-      sendImageHover(null)
-      const file = e.dataTransfer?.files[0]
-      if (target && file) send({ type: 'imageDrop', target, file })
-    }
-    // A press anywhere else ends editing (the click then selects as usual). Every press also
-    // tells the editor, which closes its open menus (iframe events never reach the admin).
-    const onPointerDown = (e: PointerEvent) => {
-      send({ type: 'pointerDown' })
-      if (activeRef.current && !isEditing(e.target)) stopInline()
-    }
-    // A right-click on a block opens the editor's block menu instead of the browser's. Text being
-    // edited keeps the browser's menu (spelling, copy). `defaultPrevented`: the editor's shortcut
-    // handler already opened the menu from the keyboard (ContextMenu key, Shift+F10).
-    const onContextMenu = (e: MouseEvent) => {
-      if (e.defaultPrevented || isEditing(e.target)) return
-      if (!(e.target instanceof Element) || !e.target.closest('[data-block-id]')) return
-      if (onBackdrop(e.target, e.clientX, e.clientY)) return
-      e.preventDefault()
-      send({ type: 'contextMenu', x: e.clientX, y: e.clientY })
-    }
-    // The page or an element in it scrolled (a carousel sends `scroll` from its viewport too).
-    const onScroll = (e: Event) => {
-      followScroll(e.target === document)
-      // The block under a still pointer changes when the page scrolls.
-      if (lastPointer) sendPointer('move', lastPointer.x, lastPointer.y, isControl(document.elementFromPoint(lastPointer.x, lastPointer.y), lastPointer.x, lastPointer.y))
-      scheduleImageHover()
-    }
-    // One pointer message per animation frame, with the latest position: the editor hit-tests
-    // every block on each one, and a large page has hundreds.
-    let pointerFrame = 0
-    let pointerEvent: PointerEvent | null = null
-    const flushPointer = () => {
-      pointerFrame = 0
-      const e = pointerEvent
-      pointerEvent = null
-      if (!e) return
-      sendPointer('move', e.clientX, e.clientY, isControl(e.target, e.clientX, e.clientY))
-      scheduleImageHover()
-    }
-    const onPointerMove = (e: PointerEvent) => {
-      lastPointer = { x: e.clientX, y: e.clientY }
-      pointerEvent = e
-      if (!pointerFrame) pointerFrame = requestAnimationFrame(flushPointer)
-    }
-    const onPointerLeave = () => {
-      cancelAnimationFrame(pointerFrame)
-      pointerFrame = 0
-      pointerEvent = null
-      lastPointer = null
-      sendPointer('leave', 0, 0)
-      sendImageHover(null)
-    }
-    // A popup or a `<details>` opened or closed (`toggle` does not bubble: captured). An open popup
-    // changes no size on the page, so measure here, and watch the blocks that now show.
-    const onToggle = (e: Event) => {
-      const ro = observer.current
-      if (ro && e.target instanceof Element) for (const el of e.target.querySelectorAll('[data-block-id], [data-slot-owner]')) {
-        ro.observe(el)
-        observed.current.add(el)
-      }
-      scheduleMeasure()
-    }
-    // Another canvas width: other elements may show (responsive copies), so map again.
-    const onResize = () => {
-      scheduleMeasure()
-      mapper.invalidate()
-    }
-    // A click on a summary opens or closes its item, as on the site, and selects as usual. On text
-    // that a double-click edits, it waits: the double-click edits the text and toggles nothing.
-    let summaryTimer = 0
-    const toggleSummary = (e: MouseEvent) => {
-      const details = summaryOwner(e.target)
-      if (!details || isEditing(e.target)) return
-      window.clearTimeout(summaryTimer)
-      if (e.detail > 1) return
-      const toggle = () => {
-        details.open = !details.open
-        toggled = { details, at: Date.now() }
-      }
-      const ownerEl = e.target instanceof Element ? ownerOf(e.target)?.element : null
-      if (ownerEl) mapper.ensure(ownerEl)
-      if (e.target instanceof Element && editableAt(e.target)) summaryTimer = window.setTimeout(toggle, SUMMARY_TOGGLE_DELAY_MS)
-      else toggle()
-    }
-    // Edit mode: links, buttons and forms inside blocks must not act. Canvas controls (a
-    // carousel's arrows, a popup's backdrop) act as on the site and select nothing.
-    const onClick = (e: MouseEvent) => {
-      if (isControl(e.target, e.clientX, e.clientY) && !isEditing(e.target)) return
-      e.preventDefault()
-      e.stopPropagation()
-      const add = e.shiftKey || e.ctrlKey || e.metaKey
-      if (!add) toggleSummary(e)
-      send({ type: 'pointer', kind: 'click', x: e.clientX, y: e.clientY, ...(add ? { add } : {}) })
-    }
-    const block = (e: Event) => e.preventDefault()
-    // While an editing start waits for its block (a new list item), letters are kept for it, and
-    // keys that would act on the block (Backspace deletes it) do nothing.
-    const onPendingKey = (e: KeyboardEvent) => {
-      const pending = pendingStartRef.current
-      if (!pending || activeRef.current || Date.now() > pending.until || e.isComposing) return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key.length === 1) typedRef.current += e.key
-      else if (e.key !== 'Backspace' && e.key !== 'Delete' && e.key !== 'Enter') return
-      e.preventDefault()
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Keys typed into an edited text belong to the text (Backspace deletes a letter, not the block).
-      if (e.defaultPrevented || isEditing(e.target)) return
-      const key = keyAction(e)
-      if (!key) return
-      e.preventDefault()
-      send({ type: 'key', key })
-    }
-
     window.addEventListener('message', onMessage)
-    // Capture: element scrolls (a scrolling list, a carousel) do not bubble.
-    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    window.addEventListener('resize', onResize)
-    document.addEventListener('toggle', onToggle, true)
-    document.addEventListener('pointermove', onPointerMove)
-    document.documentElement.addEventListener('pointerleave', onPointerLeave)
-    document.addEventListener('click', onClick, true)
-    document.addEventListener('auxclick', block, true)
-    document.addEventListener('submit', block, true)
-    document.addEventListener('keydown', onPendingKey, true)
-    document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('dblclick', onDoubleClick)
-    document.addEventListener('pointerdown', onPointerDown, true)
-    document.addEventListener('contextmenu', onContextMenu)
-    document.addEventListener('dragover', onDragOver)
-    document.addEventListener('dragleave', onDragLeave)
-    document.addEventListener('drop', onDrop)
-    observer.current = new ResizeObserver(scheduleMeasure)
-    observed.current = new Set()
     send({ type: 'ready', load: performance.timeOrigin })
 
     return () => {
       window.clearInterval(readyTimer)
       window.removeEventListener('message', onMessage)
-      document.removeEventListener('scroll', onScroll, { capture: true })
-      window.clearTimeout(summaryTimer)
       cancelAnimationFrame(revealFrame)
-      window.removeEventListener('resize', onResize)
-      document.removeEventListener('pointermove', onPointerMove)
-      document.documentElement.removeEventListener('pointerleave', onPointerLeave)
-      document.removeEventListener('toggle', onToggle, true)
-      document.removeEventListener('click', onClick, true)
-      document.removeEventListener('auxclick', block, true)
-      document.removeEventListener('submit', block, true)
-      document.removeEventListener('keydown', onPendingKey, true)
-      document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('dblclick', onDoubleClick)
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      document.removeEventListener('contextmenu', onContextMenu)
-      document.removeEventListener('dragover', onDragOver)
-      document.removeEventListener('dragleave', onDragLeave)
-      document.removeEventListener('drop', onDrop)
-      cancelAnimationFrame(imageFrame)
-      cancelAnimationFrame(pointerFrame)
+      input.stop()
       stopInline(false)
       drag.dispose()
-      observer.current?.disconnect()
-      cancelAnimationFrame(frameRequest.current)
-      cancelAnimationFrame(scrollFrame.current)
-      scrollFrame.current = 0
-      window.clearTimeout(scrollEnd.current)
-      window.clearTimeout(contentSettle.current)
     }
-  }, [scheduleMeasure, followScroll, startInline, stopInline, drag, motion, mapper, serverBlocks])
+  }, [scheduleMeasure, followScroll, observeInside, startInline, stopInline, drag, motion, mapper, serverBlocks])
 
-  // The CSS endpoint comes from the admin, or from `?cssEndpoint=` when the page is opened alone.
-  const cssEndpoint = init?.cssEndpoint ?? null
-  const [cssInput, setCssInput] = useState<CanvasCssInput | null>(null)
-  // A theme save can add or rename design variables (`bg-brand`): load the CSS input again.
-  const [themeSaves, setThemeSaves] = useState(0)
-  useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return
-    const channel = new BroadcastChannel(THEME_CHANNEL)
-    channel.addEventListener('message', () => setThemeSaves((n) => n + 1))
-    return () => channel.close()
-  }, [])
-  useEffect(() => {
-    const endpoint = cssEndpoint ?? new URLSearchParams(window.location.search).get('cssEndpoint')
-    if (!endpoint) return
-    let cancelled = false
-    fetch(endpoint, { credentials: 'include', cache: 'no-store' })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(await responseErrorMessage(res))
-        const input = (await res.json()) as CanvasCssInput
-        if (!cancelled) setCssInput(input)
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return
-        setCompiler({ status: 'failed' })
-        send({ type: 'error', message: `Canvas CSS failed to load: ${error instanceof Error ? error.message : String(error)}` })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [cssEndpoint, themeSaves])
-
-  // Editable classes: their own stylesheet, compiled from the latest drafts. The layout's CSS
-  // leaves their names out, as the site's page CSS does.
-  const dbClasses = useCanvasClasses(init ? (init.classesEndpoint ?? null) : null)
-  const classSheet = useClassSheet(cssInput, dbClasses, pluginsRef.current)
-  const classNames = useMemo(() => classNamesOf(dbClasses ?? []), [dbClasses])
-  const classesLoading = dbClasses === null
-  const namesKey = useMemo(() => [...classNames].toSorted().join(' '), [classNames])
-  // A fresh compiler for every new set of class names: a compiler outputs every class it ever
-  // built, and a class name may have been built as a code `@utility` before.
-  useEffect(() => {
-    // Not before the class names are known: the first compiler would be thrown away at once.
-    if (!cssInput || classesLoading) return
-    let cancelled = false
-    createCanvasCompiler(cssInput, pluginsRef.current)
-      .then((next) => {
-        if (!cancelled) setCompiler({ status: 'ready', compiler: next })
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return
-        setCompiler({ status: 'failed' })
-        send({ type: 'error', message: `Canvas CSS failed to load: ${error instanceof Error ? error.message : String(error)}` })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [cssInput, namesKey, classesLoading])
+  const { compiler, classSheet, classNames, ready: cssReady } = useCanvasCompiler(init, plugins)
 
   // Bind the template to the sample document, load collection lists, then replace upload and
   // relationship IDs with documents. The newest layout wins.
@@ -1219,9 +798,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   // With a frame (regions or the `frame` option) the first frame is awaited too (also in the render
   // before its request starts), so nothing moves when it arrives.
   const frameLoading = wantsFrame && (frame.status === 'loading' || frame.status === 'off')
-  // The classes' stylesheet first, so blocks never show without their classes.
-  const classesReady = !init?.classesEndpoint || compiler.status === 'failed' || classSheet !== null
-  const visible = shown && compiler.status !== 'loading' && pageData !== undefined && !frameLoading && classesReady
+  const visible = shown && cssReady && pageData !== undefined && !frameLoading
 
   // The first render with the layout since the canvas loaded: the editor ends its loading state
   // and keeps the page's colors for the next load. After the commit, so the layout is on the page.
@@ -1231,24 +808,6 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     painted.current = true
     send({ type: 'painted', ground: readCanvasGround(document) })
   }, [visible])
-
-  // Observes the current block and slot elements and measures.
-  const observeBlocks = useCallback((contentOnly = false) => {
-    const ro = observer.current
-    const root = rootRef.current
-    if (!ro || !root) return
-    // Only the difference: a newly observed element always reports once, so observing every block
-    // again made each edit measure the whole page twice.
-    const next = new Set<Element>([root, ...observedElements(root)])
-    for (const el of observed.current) if (!next.has(el)) ro.unobserve(el)
-    for (const el of next) if (!observed.current.has(el)) ro.observe(el)
-    observed.current = next
-    window.clearTimeout(contentSettle.current)
-    // Typing: every key would measure every block, and the text rarely moves one. A block that
-    // grows is measured at once anyway (the ResizeObserver).
-    if (contentOnly) contentSettle.current = window.setTimeout(scheduleMeasure, CONTENT_SETTLE_MS)
-    else scheduleMeasure()
-  }, [scheduleMeasure])
 
   // After the rendered blocks change, and after a server block shows new content.
   const lastRendered = useRef<{ visible: unknown; shown: Layout | null; css: unknown; frame: FrameView } | null>(null)

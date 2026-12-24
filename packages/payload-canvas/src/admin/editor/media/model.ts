@@ -2,11 +2,10 @@
 // picked media document becomes, the operation that sets or removes it, and where alt text lives.
 // No React and no DOM, so the tests run in Node.
 
+import { isRecord } from '../../../core/plainObject'
 import { fieldAtPropPath, type DataField } from '../../../core'
 import type { Block, BlockDefinition, Operation, Rect } from '../../../core/types'
 import { inlineUpdate } from '../inline'
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The upload field behind a canvas image path. */
 export type UploadSpotField = {

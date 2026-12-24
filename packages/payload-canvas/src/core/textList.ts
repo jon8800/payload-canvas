@@ -6,15 +6,13 @@
 // them into `listItem` blocks on load (`migrateTextList`), and the List component still renders
 // the old prop until the layout is saved in the new form.
 
+import { isRecord } from './plainObject'
 import type { Block, Layout, Operation } from './types'
 
 export const TEXT_LIST_BLOCK = 'list'
 export const TEXT_LIST_ITEM_BLOCK = 'listItem'
 /** The slot of a list that holds its items. */
 export const TEXT_LIST_SLOT = 'items'
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** True when a binding feeds the old `items` prop (then the old form stays). */
 const bindsItems = (block: Block) => Object.keys(block.bindings ?? {}).some((key) => key === 'items' || key.startsWith('items.'))
@@ -33,7 +31,7 @@ export function migrateTextList(block: Block, makeId: (raw: unknown) => string):
   if ((block.slots?.[TEXT_LIST_SLOT]?.length ?? 0) > 0 || !Array.isArray(items)) return
   const children: Block[] = []
   for (const row of items) {
-    if (!isObject(row) || typeof row.text !== 'string' || row.text === '') continue
+    if (!isRecord(row) || typeof row.text !== 'string' || row.text === '') continue
     children.push({ id: makeId(row.id), type: TEXT_LIST_ITEM_BLOCK, props: { text: row.text } })
   }
   if (children.length > 0) block.slots = { ...block.slots, [TEXT_LIST_SLOT]: children }

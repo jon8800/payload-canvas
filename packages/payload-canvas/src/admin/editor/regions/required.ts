@@ -3,7 +3,8 @@
 // the save otherwise: choosing "Redirect" shows a required "Document to link to".
 
 import { textOf } from '../../../core/fields'
-import { isEmptyValue, isFieldVisible, isRecord, type FieldShape } from '../fields/values'
+import { isEmptyValue, isFieldVisible, type FieldShape } from '../fields/values'
+import { isRecord } from '../../../core/plainObject'
 
 type LooseField = FieldShape & { required?: boolean; label?: unknown; fields?: LooseField[]; tabs?: Array<{ name?: string; fields: LooseField[] }> }
 

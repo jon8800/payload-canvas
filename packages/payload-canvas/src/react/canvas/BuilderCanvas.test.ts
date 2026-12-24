@@ -277,7 +277,7 @@ describe('observedElements', () => {
     const window = new DOMWindow()
     const root = window.document.createElement('div')
     root.innerHTML = '<div data-block-id="a"></div><div data-block-id="ref" style="display: contents"><section id="x"></section><p id="y"></p></div>'
-    const { observedElements } = await import('./BuilderCanvas')
+    const { observedElements } = await import('./useMeasuring')
     const ids = observedElements(root as unknown as ParentNode).map((el) => el.getAttribute('data-block-id') ?? el.id)
     assert.deepEqual(ids, ['a', 'x', 'y'])
     await window.happyDOM.abort()
@@ -286,7 +286,7 @@ describe('observedElements', () => {
 
 describe('editor placeholders on dark grounds', () => {
   it('mix currentColor instead of fixed black', async () => {
-    const { EDITOR_CSS } = await import('./BuilderCanvas')
+    const { EDITOR_CSS } = await import('./editorCss')
     assert.doesNotMatch(EDITOR_CSS, /rgb\(0 0 0/)
     const rule = (selector: string) => EDITOR_CSS.slice(EDITOR_CSS.indexOf(`${selector} {`), EDITOR_CSS.indexOf('}', EDITOR_CSS.indexOf(`${selector} {`)))
     assert.match(rule('[data-slot-empty]'), /currentColor 25%/)
