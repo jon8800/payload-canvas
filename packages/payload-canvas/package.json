@@ -72,6 +72,9 @@
   "types": "./src/index.ts",
   "publishConfig": {
     "access": "public",
+    "bin": {
+      "payload-canvas": "./dist/cli/index.js"
+    },
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "exports": {

@@ -87,7 +87,7 @@ Key places in `apps/starter/src/`:
 - `app/(builder-canvas)/` — the canvas iframe route
 - `globals/` — SiteSettings
 - `proxy.ts` — redirects and the `x-pathname` request header
-- `lib/siteCache.ts` — clears the static pages when published content changes (a new collection that pages show goes in its list). Public pages must stay static (`○`/`●` in the `next build` route list): never read the request in `not-found.tsx` or a layout, because Next puts `not-found.tsx` into every page
+- Static pages: `websiteBuilder({ staticPages })` clears them when published content changes (a new collection that pages show, and that no builder collection points to, goes in its list). Public pages must stay static (`○`/`●` in the `next build` route list): never read the request in `not-found.tsx` or a layout, because Next puts `not-found.tsx` into every page
 
 The editor opens full screen at `/admin/builder/:collection/:id` (a root admin view without Payload's nav; `packages/payload-canvas/src/admin/server/BuilderView.tsx`). The document's Builder tab and the layout field link there. Publish, unpublish and revert are live endpoints (`packages/payload-canvas/src/live/document.ts`); the top bar is `packages/payload-canvas/src/admin/editor/topbar/`.
 

@@ -48,7 +48,6 @@ import { fileURLToPath } from 'url'
 
 import { builderBlocks } from '@/builder'
 import { documentPath } from '@/lib/links'
-import { siteCache } from '@/lib/siteCache'
 import { Users } from '@/collections/Users'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
@@ -433,6 +432,16 @@ export default buildConfig({
       collections: builderCollections,
       blocks: builderBlocks,
       sections: sectionLibrary,
+      // The site's pages are static. Published changes clear them, drafts do not. List collections
+      // that show on pages and that no page or post points to.
+      staticPages: {
+        collections: [
+          // @feature:reviews
+          'reviews',
+          // @end:reviews
+        ],
+        tags: ['pages-sitemap', 'posts-sitemap'],
+      },
       // Opening a saved page or post goes straight to the visual builder. "All fields" in the builder's menu opens the form.
       // Users with the Editor role get content mode: they change text, images and links, not the design.
       editor: { openInBuilder: true, canEditDesign: ({ user }) => isDesigner(user) },
@@ -481,8 +490,6 @@ export default buildConfig({
       },
     }),
 
-    // Clears the cached pages of the site when published content changes (src/lib/siteCache.ts).
-    siteCache(),
     // @feature:look
     // List views: the Status column as a coloured badge. After websiteBuilder, so its Templates and
     // Classes get the badge too. It only adds a list cell (src/admin/list/statusBadges.ts).

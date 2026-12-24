@@ -72,12 +72,13 @@ describe('loadPage', () => {
   })
 })
 
+const render = async (slug: string, extra: Record<string, unknown> = {}) => {
+  const doc = await loadPage(payload, { collection: 'pages', slug })
+  const node = await BuilderPage({ payload, collection: 'pages', doc: doc!, ...extra })
+  return isValidElement(node) ? (node as ReactElement<RenderLayoutProps>).props : node
+}
+
 describe('BuilderPage', () => {
-  const render = async (slug: string, extra: Record<string, unknown> = {}) => {
-    const doc = await loadPage(payload, { collection: 'pages', slug })
-    const node = await BuilderPage({ payload, collection: 'pages', doc: doc!, ...extra })
-    return isValidElement(node) ? (node as ReactElement<RenderLayoutProps>).props : node
-  }
   it('loads the layout with the plugin’s blocks, links by the url option, and one stylesheet file', async () => {
     const props = (await render('about')) as RenderLayoutProps
     const reference = (props.layout.blocks[0]!.props!.link as ResolvedLink).reference

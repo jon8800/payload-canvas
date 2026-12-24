@@ -81,6 +81,7 @@ import { withSectionUsedIn } from './sectionsUsedIn'
 import { toJsonSafe } from './jsonSafe'
 import { collectionLabel } from './labels'
 import { listableCollections, prepareBlocks } from './listCollections'
+import { withStaticPages, type StaticPagesOptions } from './staticPages'
 import { addReferences, REFERENCES_CONFIG_KEY, resolveReferences, type ReferencesOptions } from './references'
 import {
   bindingSources,
@@ -297,6 +298,12 @@ export type WebsiteBuilderOptions = {
    * through the app's page frame (`createCanvasServer({ frame })`). See the README's "Form builder".
    */
   forms?: FormsOptions | boolean
+  /**
+   * Clears Next's cache of the site's pages when content they show is published, unpublished or
+   * deleted, so the pages can be static. Off by default: a site with cache hooks of its own does
+   * not need it. `context.disableRevalidate` skips it for a save. See "Keep pages static" in the docs.
+   */
+  staticPages?: StaticPagesOptions | boolean
 }
 
 const LAYOUT_FIELD_COMPONENT = 'payload-canvas/client#LayoutField'
@@ -704,7 +711,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
       ? createImageService(options.ai, { resolveKey: aiSettings ? (payload) => aiSettings.keyFor(payload, 'images') : null })
       : null
 
-    return {
+    const next: Config = {
       ...config,
       // `pnpm payload canvas:upgrade` and `canvas:css` (maintain/).
       bin: withMaintenanceCommands(config.bin),
@@ -946,6 +953,10 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         }
       },
     }
+    if (!options.staticPages) return next
+    const start = [...Object.keys(builderOptions), ...(options.listCollections ?? []), ...(forms ? [forms.slug] : [])]
+    const ownGlobals = [theme?.slug, classes?.global.slug, aiSettings?.slug].filter((slug): slug is string => Boolean(slug))
+    return withStaticPages(next, options.staticPages === true ? {} : options.staticPages, start, ownGlobals)
   }
 }
 

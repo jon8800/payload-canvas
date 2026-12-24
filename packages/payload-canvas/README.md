@@ -79,7 +79,7 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
 
 ## Requirements
 
-- `payload`, `@payloadcms/ui`, `@payloadcms/richtext-lexical` 3.90 or later (Payload 3 only, not the Payload 4 canary). Use 3.97 or later: 3.93 and 3.97 fix critical security problems. 3.97 needs Next.js 16.4.5 and React 19.3.1.
+- `payload`, `@payloadcms/ui`, `@payloadcms/richtext-lexical` 3.90 or later (Payload 3 only, not the Payload 4 canary). Use 3.97 or later: 3.93 and 3.97 fix critical security problems. 3.97 needs Next.js 16.4.5 or later, and React 19.2.9 or 19.3.1 and later.
 - `next` 16.3 or later, `react` and `react-dom` 19.2 or later
 - `tailwindcss` 4.3 or later (the plugin compiles your Tailwind entry CSS)
 - Node.js 20.9 or later
@@ -967,7 +967,17 @@ Pages built with the plugin can be static: Next renders them once, and visitors 
 - **A `not-found.tsx` that shows the site's header and footer.** Next puts its output into every page of the segment, also pages that exist. Each page then carries a second header and footer, and when the 404 page reads the request (`headers()`), every page renders on each visit. Keep it small and load the rest in the browser. The starter's `NotFoundPage.tsx` does this.
 - **`headers()`, `cookies()` or `searchParams` in a page or its layout.** Read them only on the pages that need them.
 
-Check the route list at the end of `next build`: public pages show `○` or `●`, not `ƒ`. Static pages also need their cache cleared when content changes. The starter's `src/lib/siteCache.ts` does it for every collection a page can show, and ignores draft saves.
+Check the route list at the end of `next build`: public pages show `○` or `●`, not `ƒ`. Static pages also need their cache cleared when content changes. `websiteBuilder({ staticPages: true })` does it: a publish, an unpublish or a delete marks the pages stale, and each renders again on its next visit. Draft saves clear nothing. It covers the builder collections, templates, saved sections, forms, uploads, every collection these point to with a relationship, and your globals.
+
+```ts
+staticPages: {
+  collections: ['reviews'],        // more collections that show on pages
+  ignoreGlobals: ['admin-notes'],  // globals that do not
+  tags: ['sitemap'],               // cache tags to clear too
+}
+```
+
+A scheduled publish and a script run outside a Next request, so the plugin asks the running site to clear its pages. It needs `serverURL` in the Payload config (or `NEXT_PUBLIC_SERVER_URL`) for that. `context: { disableRevalidate: true }` skips the clear for one save.
 
 ## Whole-page editing: regions outside the layout
 
