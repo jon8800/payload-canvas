@@ -226,6 +226,21 @@ function takesPriority(block: Block, ctx: Context): boolean {
   return true
 }
 
+const missingComponents = new Set<string>()
+
+/**
+ * A block type without a component renders nothing on the site, while the editor shows a box that
+ * says so. Say it once per type, so the block does not just go missing.
+ */
+function warnMissingComponent(type: string): void {
+  if (missingComponents.has(type)) return
+  missingComponents.add(type)
+  console.warn(
+    `[payload-canvas] The page has a "${type}" block, but RenderLayout has no component for it, so nothing shows. ` +
+      'Add it to the `components` prop (built-in extra blocks: `builtinComponents()`).',
+  )
+}
+
 /**
  * One block. `preview`: the block renders on the server for the canvas (`renderPreviewBlock`).
  * It gets no editor attributes (the canvas adds them to its first element), and each slot is
@@ -263,7 +278,10 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
 
   const Component = ctx.components[block.type]
   if (!Component) {
-    if (!editor || preview) return null
+    if (!editor || preview) {
+      if (ctx.mode === 'site') warnMissingComponent(block.type)
+      return null
+    }
     // A known block without a component in this map, e.g. a server-only component the canvas
     // cannot run: the editor still shows and selects it.
     const definition = ctx.definitions.get(block.type)
@@ -489,8 +507,11 @@ export function renderBlockPreview(block: Block, options: PreviewBlockOptions, s
  * several layouts (header, page, footer), output it once with `compilePageCss` (`/server`) and
  * give those `RenderLayout`s no `css`: one stylesheet keeps Tailwind's variant order. The tag
  * switches itself off while Next.js keeps its page hidden after a navigation (`ActiveStyle`).
+ * With `cssHref` (from `pageCssLink`) it outputs the stylesheet link instead:
+ * `<BuilderStyle {...(await pageCssLink(payload, css))} />`.
  */
-export function BuilderStyle({ css }: { css?: string | null }): ReactNode {
+export function BuilderStyle({ css, cssHref }: { css?: string | null; cssHref?: string | null }): ReactNode {
+  if (cssHref) return <ActiveStylesheet href={cssHref} />
   if (!css) return null
   // The CSS comes from the plugin's own compiler. Break any closing tag so it cannot end the element.
   return <ActiveStyle html={css.replaceAll('</style', '<\\/style')} />

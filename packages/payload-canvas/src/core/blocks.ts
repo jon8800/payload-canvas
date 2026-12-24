@@ -476,6 +476,11 @@ export function slotAcceptsAt(
   return placementError(blocks, layout, parentId, slot, block) === null
 }
 
+/** Name of the hidden field that stores the generated CSS (`{ hash, css }`) for a layout field. */
+export function cssFieldName(layoutField: string): string {
+  return `${layoutField}Css`
+}
+
 /**
  * Name of the hidden, virtual richText field the plugin adds next to a layout field. The block
  * inspector points Payload's Lexical editor (`RenderLexical`) at it, so rich text props use the

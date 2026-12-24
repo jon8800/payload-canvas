@@ -18,7 +18,7 @@ import { AI_IMAGES_KEY, createImageService } from '../ai/images/service'
 import { AI_SETTINGS_KEY, aiSettingsGlobal, aiSettingsRuntime, DEFAULT_AI_SETTINGS_SLUG } from '../ai/settings'
 import type { AiOptions } from '../ai/types'
 import { defaultBlocks } from '../blocks'
-import { checkSectionVariants, richTextFieldName, sectionsWithDefaultClassNames } from '../core/blocks'
+import { checkSectionVariants, cssFieldName, richTextFieldName, sectionsWithDefaultClassNames } from '../core/blocks'
 import { bindingRelations, DEFAULT_TEMPLATES_SLUG, DOCUMENT_TEMPLATE_FIELD, TEMPLATE_TARGET_FIELD } from '../core/bindings'
 import { localeSettingsOf } from '../core/locale'
 import { resolveRegions, type RegionOption } from '../core/regions'
@@ -325,10 +325,7 @@ export const BUILDER_VIEW_PATH = '/builder/:collection/:id'
 const CANVAS_CSS_PATH = '/builder/canvas-css'
 const STYLE_TOKENS_PATH = '/builder/style-tokens'
 
-/** Name of the hidden field that stores the generated CSS (`{ hash, css }`) for a layout field. */
-export function cssFieldName(field: string): string {
-  return `${field}Css`
-}
+export { cssFieldName }
 
 /**
  * The website builder plugin. Put it LAST in `plugins`: plugins such as SEO with `tabbedUI`
