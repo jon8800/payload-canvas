@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { getPayload, type Where } from 'payload'
 import configPromise from '@payload-config'
+import type { TemplatePart } from '@/payload-types'
 
 type PartType = 'header' | 'footer' | 'custom'
 
@@ -21,16 +22,33 @@ async function resolve(
     where._status = { equals: 'published' }
   }
 
+  // Only what the choice needs: the conditions, and the slugs of the pages in them.
   const { docs: parts } = await payload.find({
     collection: 'template-parts',
     where,
     limit: 0,
-    // Depth 1 loads the display condition pages (their slugs). The layout data loads separately.
     depth: 1,
     draft: draft || false,
+    select: { displayCondition: true },
+    populate: { pages: { slug: true } },
+  })
+  const match = pick(parts, currentPath, currentCollection)
+  if (!match) return null
+  // Then the one part that shows. Its layout's documents load separately (`loadLayoutData`).
+  return payload.findByID({
+    collection: 'template-parts',
+    id: match.id,
+    depth: 0,
+    draft: draft || false,
+    disableErrors: true,
     ...(locale ? { locale: locale as never } : {}),
   })
+}
 
+type Candidate = Pick<TemplatePart, 'id' | 'displayCondition'>
+
+/** The part whose display condition fits the path best. */
+function pick(parts: readonly Candidate[], currentPath: string, currentCollection?: string): Candidate | null {
   // Priority 1: Specific pages match
   const specificMatch = parts.find(
     (part) =>

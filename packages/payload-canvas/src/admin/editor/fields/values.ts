@@ -1,6 +1,7 @@
 // Pure helpers for the block inspector: field visibility and value adapters for Payload's inputs.
 // No React here, so they are unit tested.
 
+import { isRecord } from '../../../core/plainObject'
 import type { CollectionSlug, ValueWithRelation } from 'payload'
 
 import { conditionMet, readCondition } from '../../../core/conditions'
@@ -18,9 +19,6 @@ export type FieldShape = {
   virtual?: unknown
   admin?: { hidden?: boolean; disabled?: boolean; custom?: Record<string, unknown> }
 }
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 export function isId(value: unknown): value is Id {
   return (typeof value === 'string' && value !== '') || (typeof value === 'number' && Number.isFinite(value))

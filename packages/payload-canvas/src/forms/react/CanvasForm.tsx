@@ -13,7 +13,8 @@
 
 import { createContext, use, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type FormHTMLAttributes, type ReactNode, type RefObject } from 'react'
 
-import { formFieldSlug } from '../blocks'
+import { AB_FORM_EVENT } from '../../abtests/shared'
+import { formFieldSlug } from '../names'
 import { describeConditions, hiddenFormFields } from '../conditions'
 import type { FormPartClasses } from '../pageForms'
 import { safeRedirectUrl } from '../redirect'
@@ -207,6 +208,8 @@ export function useCanvasForm(options: UseCanvasFormOptions): CanvasFormState {
         return refuse(await formRefusal(response, messages.connection))
       }
       options.onSent?.(values)
+      // An A/B test with the goal "Send a form" counts it.
+      formRef.current?.dispatchEvent(new CustomEvent(AB_FORM_EVENT, { bubbles: true }))
       // Only a path on this site or an http(s) address: a `javascript:` address would run.
       const redirect = settings.confirmationType === 'redirect' ? safeRedirectUrl(settings.redirect?.url) : null
       if (redirect) {

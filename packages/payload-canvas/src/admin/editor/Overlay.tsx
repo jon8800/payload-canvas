@@ -27,7 +27,7 @@ import { toRect, useRuntime, type DragData, type DragState, type Runtime } from 
 import { useEditor } from './store'
 import { elementRects, partElements } from './styles/partElements'
 import { styleTarget } from './styles/styleTarget'
-import './overlay.scss'
+import './overlay.css'
 import { Tooltips } from './tooltip/Tooltips'
 import { useValue, useValueSelector } from './valueStore'
 
@@ -104,6 +104,8 @@ export function Overlay() {
   const live = useValue(runtime.live)
   const assistantFlash = useValue(runtime.assistantFlash)
   const selectedId = useEditor(runtime.store, (s) => s.selectedId)
+  const alsoSelected = useEditor(runtime.store, (s) => s.alsoSelected)
+  const several = alsoSelected.length + 1
   const hoveredId = useEditor(runtime.store, (s) => s.hoveredId)
   // Names and text previews in the editor's locale.
   const layout = useEditor(runtime.store, (s) => s.view)
@@ -113,7 +115,7 @@ export function Overlay() {
   const rectOf = (id: string | null) => blockRect(measurement, id)
   const target = useValue(styleTarget(runtime))
   const problems = useValue(runtime.problems)
-  const hovered = hoveredId && hoveredId !== selectedId && hoveredId !== inline?.id && !drag ? findBlock(layout, hoveredId) : null
+  const hovered = hoveredId && hoveredId !== selectedId && !alsoSelected.includes(hoveredId) && hoveredId !== inline?.id && !drag ? findBlock(layout, hoveredId) : null
   const hoverRect = rectOf(hovered?.id ?? null)
   // Parent hint: the container around the hovered block, so nesting is easy to read.
   const hoverParentId = hovered ? (findLocation(layout, hovered.id)?.parentId ?? null) : null
@@ -187,7 +189,7 @@ export function Overlay() {
               height: smooth.placeholder.height,
             }}
           >
-            {/* Always mounted: inserting nodes restyles the whole admin (Payload's `body:has(...)` rules). */}
+            {/* Always mounted: inserting nodes during a drag costs a frame. */}
             <span className="builder-editor__drop-label builder-dnd-gap__label" hidden={!smooth.into} data-label={smooth.into ? `Into ${smooth.into}` : ''}>
               <Icon name="plus" size={12} />
             </span>
@@ -203,6 +205,13 @@ export function Overlay() {
         </div>
       )}
       {sourceRect && <div className="builder-editor__source" style={box(sourceRect)} />}
+      {!drag &&
+        !smooth &&
+        alsoSelected.map((id) => {
+          const rect = rectOf(id)
+          const block = rect ? findBlock(layout, id) : null
+          return rect && block ? <div key={id} className="builder-editor__selection builder-editor__selection--also" style={box(rect)} {...componentMark(block)} /> : null
+        })}
       {selected && selectedRect && (
         <>
           <div
@@ -219,8 +228,8 @@ export function Overlay() {
             )}
             {!drag && !editing && (
               <span {...tagProps(selectedRect, undefined, selectedRect.width * zoom < NARROW_BLOCK)}>
-                <BlockIcon name={runtime.blockIcon(selected.type)} size={12} />
-                <span className="builder-editor__tag-name">{blockName(selected, runtime.blockLabel(selected.type))}</span>
+                <BlockIcon name={several > 1 ? 'stack' : runtime.blockIcon(selected.type)} size={12} />
+                <span className="builder-editor__tag-name">{several > 1 ? `${several} blocks` : blockName(selected, runtime.blockLabel(selected.type))}</span>
                 {selected.bindings && Object.keys(selected.bindings).length > 0 && (
                   <span className="builder-editor__tag-bound" data-tooltip="Shows data from a document">
                     <Icon name="bind" size={11} />
@@ -248,7 +257,7 @@ export function Overlay() {
           {/* Stays mounted while dragging: its grip may be the active draggable. */}
           <ActionBar
             id={selected.id}
-            label={runtime.blockLabel(selected.type)}
+            label={several > 1 ? `${several} blocks` : runtime.blockLabel(selected.type)}
             icon={runtime.blockIcon(selected.type)}
             parentId={findLocation(layout, selected.id)?.parentId ?? null}
             rect={selectedRect}

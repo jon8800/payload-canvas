@@ -13,16 +13,10 @@ import {
   type EnterMotion,
   type MotionEasing,
 } from '../../core'
+import { ENTER_ANIMATION_PREFIX, HIDE_ANIMATION } from './names'
 
-/**
- * The animation that hides a block until the runtime takes it over. When it ends (the runtime
- * never started: a script error, a blocked chunk), the block shows. The runtime reads the name.
- */
-export const HIDE_ANIMATION = 'builder-motion-hide'
 /** How long a block may stay hidden while the runtime loads. */
 const HIDE_MS = 1200
-/** Name prefix of the CSS entrances of blocks that appear on page load. The runtime reads it. */
-export const ENTER_ANIMATION_PREFIX = 'builder-motion-enter-'
 
 /**
  * Hides blocks with an entrance before the runtime takes them over, so they never flash.

@@ -1876,6 +1876,16 @@ describe('document session', () => {
     assert.equal(sessions.size(), 0)
   })
 
+  it('drops the session of an AI edit that was refused, with nobody connected', async () => {
+    for (const ops of [() => 'Nothing to change.', [{ type: 'remove', id: 'gone' }]]) {
+      const { sessions, db, clock } = setup()
+      assert.equal((await sessions.commit({ target, store: db.store, user: ana, actor: ai, ops, blocks })).ok, false)
+      assert.equal(sessions.size(), 1)
+      await clock.advance(60_000)
+      assert.equal(sessions.size(), 0)
+    }
+  })
+
   it('keeps a session alive while someone connects again', async () => {
     const { connect, clock, sessions } = setup()
     const a = await connect('tab-a')

@@ -3,10 +3,9 @@
 // value. A value with the full form (`{ [param]: { [value]: where } }`) returns null from
 // `queryFilterRows`, and the field shows JSON.
 
-export type QueryFilterRow = { param: string; field: string }
+import { isRecord } from '../../../core/plainObject'
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+export type QueryFilterRow = { param: string; field: string }
 
 /** The rows of stored `queryFilters`: empty for none, null when one param uses the full form. */
 export function queryFilterRows(value: unknown): QueryFilterRow[] | null {

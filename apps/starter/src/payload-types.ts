@@ -87,10 +87,15 @@ export interface Config {
     'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-mcp-oauth': PayloadMcpOauth;
     search: Search;
+    'builder-form-deliveries': BuilderFormDelivery;
+    'builder-form-delivery-attempts': BuilderFormDeliveryAttempt;
     'builder-templates': BuilderTemplate;
     'builder-sections': BuilderSection;
     'builder-classes': BuilderClass;
     'builder-comments': BuilderComment;
+    'builder-ab-tests': BuilderAbTest;
+    'builder-ab-counts': BuilderAbCount;
+    'builder-live-leases': BuilderLiveLease;
     'reference-index': ReferenceIndex;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -145,10 +150,15 @@ export interface Config {
     'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-mcp-oauth': PayloadMcpOauthSelect<false> | PayloadMcpOauthSelect<true>;
     search: SearchSelect<false> | SearchSelect<true>;
+    'builder-form-deliveries': BuilderFormDeliveriesSelect<false> | BuilderFormDeliveriesSelect<true>;
+    'builder-form-delivery-attempts': BuilderFormDeliveryAttemptsSelect<false> | BuilderFormDeliveryAttemptsSelect<true>;
     'builder-templates': BuilderTemplatesSelect<false> | BuilderTemplatesSelect<true>;
     'builder-sections': BuilderSectionsSelect<false> | BuilderSectionsSelect<true>;
     'builder-classes': BuilderClassesSelect<false> | BuilderClassesSelect<true>;
     'builder-comments': BuilderCommentsSelect<false> | BuilderCommentsSelect<true>;
+    'builder-ab-tests': BuilderAbTestsSelect<false> | BuilderAbTestsSelect<true>;
+    'builder-ab-counts': BuilderAbCountsSelect<false> | BuilderAbCountsSelect<true>;
+    'builder-live-leases': BuilderLiveLeasesSelect<false> | BuilderLiveLeasesSelect<true>;
     'reference-index': ReferenceIndexSelect<false> | ReferenceIndexSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -164,6 +174,7 @@ export interface Config {
   globals: {
     'site-settings': SiteSetting;
     'review-settings': ReviewSetting;
+    'builder-form-integrations': BuilderFormIntegration;
     'theme-settings': ThemeSetting;
     'builder-classes-sheet': BuilderClassesSheet;
     'builder-ai-settings': BuilderAiSetting;
@@ -172,6 +183,7 @@ export interface Config {
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'review-settings': ReviewSettingsSelect<false> | ReviewSettingsSelect<true>;
+    'builder-form-integrations': BuilderFormIntegrationsSelect<false> | BuilderFormIntegrationsSelect<true>;
     'theme-settings': ThemeSettingsSelect<false> | ThemeSettingsSelect<true>;
     'builder-classes-sheet': BuilderClassesSheetSelect<false> | BuilderClassesSheetSelect<true>;
     'builder-ai-settings': BuilderAiSettingsSelect<false> | BuilderAiSettingsSelect<true>;
@@ -1808,6 +1820,18 @@ export interface Form {
     };
     turnstileSiteKey?: string | null;
   };
+  /**
+   * Where the form sends each answer: [{ type, options, connection?, mapping?, onlyIf? }]. Types: slack, discord, mailchimp, brevo, hubspot, webhook. Never holds a key.
+   */
+  integrations?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   source?: {
     collection?: string | null;
     document?: string | null;
@@ -2371,16 +2395,21 @@ export interface PayloadMcpApiKey {
         | 'applyOperations'
         | 'validateLayout'
         | 'getPreviewUrl'
+        | 'getTransferGuide'
         | 'generateImage'
         | 'listClasses'
         | 'getClass'
         | 'upsertClass'
         | 'deleteClass'
+        | 'createAbTest'
+        | 'getAbTestResults'
+        | 'pickAbTestWinner'
         | 'listForms'
         | 'getForm'
         | 'createForm'
         | 'editFormFields'
         | 'updateFormSettings'
+        | 'listIntegrationChoices'
         | 'listTemplates'
         | 'getBindingSources'
       )[]
@@ -2413,16 +2442,21 @@ export interface PayloadMcpApiKey {
         | 'applyOperations'
         | 'validateLayout'
         | 'getPreviewUrl'
+        | 'getTransferGuide'
         | 'generateImage'
         | 'listClasses'
         | 'getClass'
         | 'upsertClass'
         | 'deleteClass'
+        | 'createAbTest'
+        | 'getAbTestResults'
+        | 'pickAbTestWinner'
         | 'listForms'
         | 'getForm'
         | 'createForm'
         | 'editFormFields'
         | 'updateFormSettings'
+        | 'listIntegrationChoices'
         | 'listTemplates'
         | 'getBindingSources'
       )[]
@@ -2506,6 +2540,47 @@ export interface Search {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-deliveries".
+ */
+export interface BuilderFormDelivery {
+  id: number;
+  key: string;
+  submission: string;
+  form?: string | null;
+  integration: string;
+  type: string;
+  label?: string | null;
+  status: string;
+  attempts: number;
+  tries: number;
+  round: number;
+  nextAt?: string | null;
+  detail?: string | null;
+  error?: string | null;
+  httpStatus?: number | null;
+  finishedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-delivery-attempts".
+ */
+export interface BuilderFormDeliveryAttempt {
+  id: number;
+  key: string;
+  delivery: string;
+  startedAt: string;
+  finishedAt?: string | null;
+  outcome?: string | null;
+  detail?: string | null;
+  httpStatus?: number | null;
+  nextAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Shared styles for blocks. Edit a class once and every block that uses it changes. The builder’s Styles panel edits them on the canvas.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2565,6 +2640,64 @@ export interface BuilderComment {
   editedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Every A/B test of the site. Make one in the builder: select a block, open its menu and choose “Test another version”.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-tests".
+ */
+export interface BuilderAbTest {
+  id: number;
+  name?: string | null;
+  pageTitle?: string | null;
+  /**
+   * What visitors get now, from the published page.
+   */
+  status?: ('draft' | 'running' | 'finished') | null;
+  goal?: ('click' | 'block' | 'form' | 'visit' | 'event') | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  resetAt?: string | null;
+  key: string;
+  blockId?: string | null;
+  pageCollection?: string | null;
+  pageId?: string | null;
+  versions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-counts".
+ */
+export interface BuilderAbCount {
+  id: number;
+  test: string;
+  version: string;
+  day: string;
+  visitors: number;
+  conversions: number;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-live-leases".
+ */
+export interface BuilderLiveLease {
+  id: number;
+  key: string;
+  doc: string;
+  generation: number;
+  server: string;
+  at: number;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2800,6 +2933,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'builder-comments';
         value: number | BuilderComment;
+      } | null)
+    | ({
+        relationTo: 'builder-ab-tests';
+        value: number | BuilderAbTest;
+      } | null)
+    | ({
+        relationTo: 'builder-ab-counts';
+        value: number | BuilderAbCount;
       } | null)
     | ({
         relationTo: 'reference-index';
@@ -3749,6 +3890,7 @@ export interface FormsSelect<T extends boolean = true> {
             };
         turnstileSiteKey?: T;
       };
+  integrations?: T;
   source?:
     | T
     | {
@@ -3924,6 +4066,45 @@ export interface SearchSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-deliveries_select".
+ */
+export interface BuilderFormDeliveriesSelect<T extends boolean = true> {
+  key?: T;
+  submission?: T;
+  form?: T;
+  integration?: T;
+  type?: T;
+  label?: T;
+  status?: T;
+  attempts?: T;
+  tries?: T;
+  round?: T;
+  nextAt?: T;
+  detail?: T;
+  error?: T;
+  httpStatus?: T;
+  finishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-delivery-attempts_select".
+ */
+export interface BuilderFormDeliveryAttemptsSelect<T extends boolean = true> {
+  key?: T;
+  delivery?: T;
+  startedAt?: T;
+  finishedAt?: T;
+  outcome?: T;
+  detail?: T;
+  httpStatus?: T;
+  nextAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "builder-templates_select".
  */
 export interface BuilderTemplatesSelect<T extends boolean = true> {
@@ -3997,6 +4178,48 @@ export interface BuilderCommentsSelect<T extends boolean = true> {
   editedAt?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-tests_select".
+ */
+export interface BuilderAbTestsSelect<T extends boolean = true> {
+  name?: T;
+  pageTitle?: T;
+  status?: T;
+  goal?: T;
+  startedAt?: T;
+  endedAt?: T;
+  resetAt?: T;
+  key?: T;
+  blockId?: T;
+  pageCollection?: T;
+  pageId?: T;
+  versions?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-counts_select".
+ */
+export interface BuilderAbCountsSelect<T extends boolean = true> {
+  test?: T;
+  version?: T;
+  day?: T;
+  visitors?: T;
+  conversions?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-live-leases_select".
+ */
+export interface BuilderLiveLeasesSelect<T extends boolean = true> {
+  key?: T;
+  doc?: T;
+  generation?: T;
+  server?: T;
+  at?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -4184,6 +4407,26 @@ export interface ReviewSetting {
   createdAt?: string | null;
 }
 /**
+ * Connect the services your forms send answers to. Then choose them in a form, under Integrations.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-integrations".
+ */
+export interface BuilderFormIntegration {
+  id: number;
+  connections?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "theme-settings".
  */
@@ -4246,6 +4489,45 @@ export interface ThemeSetting {
    * Base corner radius in rem (--radius). Empty: the default from your CSS.
    */
   borderRadius?: string | null;
+  /**
+   * Other sets of your colours, for example a dark one. In the builder, a section picks one under Styles > Background. Leave the colours empty and save: a dark version of your colours is made for you, and you can change it.
+   */
+  schemes?:
+    | {
+        name: string;
+        colors?: {
+          /**
+           * Empty: the colour above.
+           */
+          primary?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          secondary?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          accent?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          muted?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          destructive?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          background?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          foreground?: string | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
   /**
    * Named colors, sizes and fonts. Blocks and classes use them by name, so one change here updates every page.
    */
@@ -4375,6 +4657,16 @@ export interface ReviewSettingsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-integrations_select".
+ */
+export interface BuilderFormIntegrationsSelect<T extends boolean = true> {
+  connections?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "theme-settings_select".
  */
 export interface ThemeSettingsSelect<T extends boolean = true> {
@@ -4402,6 +4694,23 @@ export interface ThemeSettingsSelect<T extends boolean = true> {
         baseMultiplier?: T;
       };
   borderRadius?: T;
+  schemes?:
+    | T
+    | {
+        name?: T;
+        colors?:
+          | T
+          | {
+              primary?: T;
+              secondary?: T;
+              accent?: T;
+              muted?: T;
+              destructive?: T;
+              background?: T;
+              foreground?: T;
+            };
+        id?: T;
+      };
   variables?:
     | T
     | {

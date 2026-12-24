@@ -344,6 +344,62 @@ export async function checkLayout(
 }
 
 /**
+ * Session guard: while editors have the document open, the live session owns the layout. A save
+ * from anywhere else (a stale autosave, Publish, the REST API) gets the session's layout, so it can
+ * never overwrite collaborators. Publish therefore publishes the session. True when it did.
+ */
+function takeSessionLayout(
+  { collection: slug, field, sessions }: Pick<HookOptions, 'collection' | 'field' | 'sessions'>,
+  save: { context: Record<string, unknown>; data: Record<string, unknown>; docId: string | number | undefined; operation: string; own: boolean },
+): boolean {
+  const { context, data, docId } = save
+  if (docId === undefined) return false
+  // Payload's Restore writes the version: its layout is the truth (the session takes it after the commit).
+  const open = save.operation === 'update' && !save.own && !isRestore(context) ? sessions?.peek(slug, docId) : null
+  // A Restore or Revert runs: its layout may still be rolled back. Refused at once, never
+  // waiting while this save holds the write gate (the action's save needs it).
+  if (open?.resetting) throw new APIError('Not saved: this document is being restored or reverted. Try again in a moment.', 409, undefined, true)
+  // The hook changes of a committed save are not in the session's layout yet: copying it now
+  // would store the layout without them. Refused at once for the same reason.
+  if (open?.adopting) throw new APIError('Not saved: the live editor is still taking in the last save. Try again in a moment.', 409, undefined, true)
+  if (open) data[field] = structuredClone(open.layout)
+  // Cleared when not guarded: an earlier guarded save of this document in the same request does not count.
+  setDocEntry(context, GUARD_SEQ_CONTEXT, slug, docId, open?.seq)
+  setDocEntry(context, GUARD_SESSION_CONTEXT, slug, docId, open?.sessionId)
+  return Boolean(open)
+}
+
+/** Compiles the layout's classes into the generated CSS field, unless the stored CSS still fits. */
+async function storeLayoutCss({ collection: slug, field, cssField, blocks, css }: HookOptions, payload: Payload, data: Record<string, unknown>, layout: Layout, previous: unknown): Promise<void> {
+  const cssContext = await layoutCssContext(payload, css)
+  const key = layoutCssKey(cssContext, layout, blocks)
+  if (isGeneratedCss(previous) && previous.hash === key.hash) {
+    data[cssField] = previous
+    return
+  }
+  try {
+    data[cssField] = await compileLayoutCss(cssContext, key)
+  } catch (error) {
+    payload.logger.error({ err: error, msg: `[websiteBuilder] CSS compile failed for ${slug}.${field}. Kept the previous CSS.` })
+    if (isGeneratedCss(previous)) data[cssField] = previous
+  }
+}
+
+/**
+ * Notes what the props' hooks and the form sync changed, for the after-change hook: it sends the
+ * changes to open editors.
+ */
+function noteHookChanges(req: PayloadRequest, context: Record<string, unknown>, slug: string, docId: string | number, before: Layout, after: Layout) {
+  const changes = sameJson(before, after) ? undefined : ({ input: before, output: structuredClone(after) } satisfies HookChanges)
+  setDocEntry(context, HOOK_CHANGES_CONTEXT, slug, docId, changes)
+  // A Local API call with this `req` in the form sync (the forms it reads and writes) gave the
+  // request a new context object (Payload spreads `req.context` into a copy). The after-change
+  // hook reads that one, so the changes go there too, else open editors never get them.
+  const current = (req as { context?: Record<string, unknown> }).context
+  if (current && current !== context) setDocEntry(current, HOOK_CHANGES_CONTEXT, slug, docId, changes)
+}
+
+/**
  * Normalizes and validates the layout, then compiles its classes into the generated CSS field.
  * The layout is only normalized, never rewritten: autosave does not send server changes back
  * to the editor. Compile errors are logged and keep the previous CSS, so saving never fails
@@ -356,7 +412,7 @@ export async function checkLayout(
  * block. The error text is readable ("Image: choose an image"); raw paths go to the server log.
  */
 export function layoutBeforeChange(options: HookOptions): CollectionBeforeChangeHook {
-  const { collection: slug, field, cssField, blocks, css, sessions, bindings, fieldRegistry: registry } = options
+  const { collection: slug, field, cssField, blocks, sessions, bindings, fieldRegistry: registry } = options
   const localization = options.localization ?? null
   const clock = options.fieldClock ?? defaultFieldClock()
   // The layout and the plugin's own fields: the session protects them, not the stale-save check.
@@ -365,33 +421,9 @@ export function layoutBeforeChange(options: HookOptions): CollectionBeforeChange
   return async ({ collection, context, data, operation, originalDoc, req }) => {
     if (!data) return data
 
-    // Session guard: while editors have the document open, the live session owns the layout.
-    // A save from anywhere else (a stale autosave, Publish, the REST API) gets the session's
-    // layout, so it can never overwrite collaborators. Publish therefore publishes the session.
     const docId = originalDoc?.id as string | number | undefined
-    const own = context?.[SESSION_SAVE_CONTEXT] || context?.[KEEP_LAYOUT_CONTEXT]
-    let guarded = false
-    // Payload's Restore writes the version: its layout is the truth (the session takes it after the commit).
-    if (sessions && operation === 'update' && docId !== undefined && !own && !isRestore(context)) {
-      const open = sessions.peek(slug, docId)
-      if (open) {
-        // A Restore or Revert runs: its layout may still be rolled back. Refused at once, never
-        // waiting while this save holds the write gate (the action's save needs it).
-        if (open.resetting) throw new APIError('Not saved: this document is being restored or reverted. Try again in a moment.', 409, undefined, true)
-        // The hook changes of a committed save are not in the session's layout yet: copying it now
-        // would store the layout without them. Refused at once for the same reason.
-        if (open.adopting) throw new APIError('Not saved: the live editor is still taking in the last save. Try again in a moment.', 409, undefined, true)
-        data[field] = structuredClone(open.layout)
-        guarded = true
-        setDocEntry(context, GUARD_SEQ_CONTEXT, slug, docId, open.seq)
-        setDocEntry(context, GUARD_SESSION_CONTEXT, slug, docId, open.sessionId)
-      }
-    }
-    // An earlier guarded save of this document in the same request does not make this one guarded.
-    if (!guarded && docId !== undefined) {
-      setDocEntry(context, GUARD_SEQ_CONTEXT, slug, docId, undefined)
-      setDocEntry(context, GUARD_SESSION_CONTEXT, slug, docId, undefined)
-    }
+    const own = Boolean(context?.[SESSION_SAVE_CONTEXT] || context?.[KEEP_LAYOUT_CONTEXT])
+    const guarded = takeSessionLayout(options, { context, data, docId, operation, own })
 
     // Stale-save check for the other fields (title, slug, SEO, …): a form loaded before someone
     // else changed a field must not undo that change. See live/fieldsGuard.ts.
@@ -442,27 +474,28 @@ export function layoutBeforeChange(options: HookOptions): CollectionBeforeChange
       throw new ValidationError({ collection: slug, errors: [{ path: field, message: lines.join('\n') }], req }, req.t)
     }
 
+    // The layout in the database. With localization, `originalDoc` holds one locale's view, so it is read again.
+    const stored = async (): Promise<Layout | null> =>
+      (localization && docId !== undefined ? await storedLayout(req, collection, docId, field) : null) ??
+      (isPlainObject(originalDoc?.[field]) ? normalizeLayout(originalDoc[field]) : null)
+
     // Forms on pages go to the forms collection when the page is published (or saved, without drafts).
     const syncForms = options.formSync && docId !== undefined && (publishing || !collection.versions?.drafts) ? options.formSync : null
-    // A publish without the layout (REST `{ _status: 'published' }`) still writes the page's forms:
-    // it goes on with the stored layout.
-    if (data[field] === undefined && syncForms && publishing && isPlainObject(originalDoc?.[field])) {
-      data[field] = (localization && docId !== undefined ? await storedLayout(req, collection, docId, field) : null) ?? normalizeLayout(originalDoc[field])
-    }
-    // Partial update without the layout: keep the stored layout and CSS. A publish of that kind
-    // (REST `{ _status: 'published' }`) still runs the props' own `validate` functions.
     if (data[field] === undefined) {
-      if (publishing && registry && isPlainObject(originalDoc?.[field])) {
-        const stored = (localization && docId !== undefined ? await storedLayout(req, collection, docId, field) : null) ?? normalizeLayout(originalDoc[field])
-        const { blocking } = await checkLayout(stored, { blocks, publishing, bindings, doc: merged, fields: fieldCheck(stored), localization })
-        if (blocking.length > 0) reject(stored, blocking)
+      // Partial update without the layout: the stored layout and CSS stay. A publish of that kind
+      // (REST `{ _status: 'published' }`) still writes the page's forms, on the stored layout, or
+      // at least runs the props' own `validate` functions.
+      const saved = publishing && (syncForms || registry) ? await stored() : null
+      if (!saved) return data
+      if (!syncForms) {
+        const { blocking } = await checkLayout(saved, { blocks, publishing, bindings, doc: merged, fields: fieldCheck(saved), localization })
+        if (blocking.length > 0) reject(saved, blocking)
+        return data
       }
-      return data
+      data[field] = saved
     }
 
-    // With localization, `originalDoc` holds one locale's view: the stored form comes from the database.
-    const storedForm = localization && docId !== undefined && operation === 'update' ? await storedLayout(req, collection, docId, field) : null
-    const savedLayout = storedForm ?? (isPlainObject(originalDoc?.[field]) ? normalizeLayout(originalDoc[field]) : null)
+    const savedLayout = await stored()
     let layout: Layout = normalizeLayout(data[field])
     // A layout read in one locale and sent back (REST, the Local API, the Edit view): its
     // localized props go to that locale, and the other locales keep their values, as Payload saves
@@ -509,37 +542,14 @@ export function layoutBeforeChange(options: HookOptions): CollectionBeforeChange
     if (blocking.length > 0) reject(layout, blocking)
     // Only a layout that passed its checks writes forms (same transaction: a failed save writes none).
     if (syncForms && docId !== undefined) layout = await syncForms(layout, { req, id: docId, data, originalDoc })
-    if (beforeHooks && docId !== undefined) {
-      const changes = sameJson(beforeHooks, layout) ? undefined : ({ input: beforeHooks, output: structuredClone(layout) } satisfies HookChanges)
-      setDocEntry(context, HOOK_CHANGES_CONTEXT, slug, docId, changes)
-      // A Local API call with this `req` in the form sync (the forms it reads and writes) gave the
-      // request a new context object (Payload spreads `req.context` into a copy). The after-change
-      // hook reads that one, so the changes go there too, else open editors never get them.
-      const current = (req as { context?: Record<string, unknown> }).context
-      if (current && current !== context) setDocEntry(current, HOOK_CHANGES_CONTEXT, slug, docId, changes)
-    }
+    if (beforeHooks && docId !== undefined) noteHookChanges(req, context, slug, docId, beforeHooks, layout)
     const logged = warnings.filter(isLayoutWarning)
     if (logged.length > 0) {
       req.payload.logger.warn(`[websiteBuilder] ${slug}.${field} saved with warnings:\n${formatErrors(logged)}`)
     }
     data[field] = layout
 
-    const cssContext = await layoutCssContext(req.payload, css)
-    const key = layoutCssKey(cssContext, layout, blocks)
-    if (isGeneratedCss(previous) && previous.hash === key.hash) {
-      data[cssField] = previous
-      return data
-    }
-
-    try {
-      data[cssField] = await compileLayoutCss(cssContext, key)
-    } catch (error) {
-      req.payload.logger.error({
-        err: error,
-        msg: `[websiteBuilder] CSS compile failed for ${slug}.${field}. Kept the previous CSS.`,
-      })
-      if (isGeneratedCss(previous)) data[cssField] = previous
-    }
+    await storeLayoutCss(options, req.payload, data, layout, previous)
     return data
   }
 }

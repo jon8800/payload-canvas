@@ -1,5 +1,5 @@
 // Design variables of the theme: named colors, sizes and fonts that blocks and classes use by name
-// (`bg-brand`, `p-gutter`, `font-display`). Pure and client-safe. See the README section "Design
+// (`bg-brand`, `p-gutter`, `font-display`). Pure and client-safe. See the docs section "Design
 // variables".
 //
 // - Output: CSS custom properties in Tailwind's names (`--color-brand`, `--spacing-gutter`,

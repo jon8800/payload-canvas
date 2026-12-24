@@ -61,6 +61,7 @@ Requirements: Payload 3.90+, Next.js 16.3+, React 19.2+, Tailwind CSS 4.3+, Node
 - **Sections**: ready-made block trees for editors and AI agents, and sections that editors save themselves.
 - **Templates and binding**: one layout for every post, with block props bound to document fields, plus a collection list block for "latest posts" sections.
 - **Animations**: entrance, hover, press, scroll and loop effects per block, on the `motion` package.
+- **A/B tests**: show visitors another version of a section and see which one works better. Pages stay static.
 - **Multiplayer**: several people and AI agents edit one page at the same time, with presence.
 - **Localization**: one shared layout with translated props.
 - **References**: "Used in" lists on media, and delete protection for files a page still uses.
@@ -76,7 +77,7 @@ Requirements: Payload 3.90+, Next.js 16.3+, React 19.2+, Tailwind CSS 4.3+, Node
 pnpm add payload-canvas tailwindcss @tailwindcss/postcss postcss
 ```
 
-Then follow the [install guide](packages/payload-canvas/README.md#install): add the plugin, a canvas route and a page route. It takes about ten minutes.
+Or add it to a Payload app you have: `npx payload-canvas init` in its folder ([install guide](docs/guide/install.md)).
 
 ### Or start a new project from the starter
 

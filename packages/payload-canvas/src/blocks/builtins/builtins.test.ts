@@ -63,9 +63,15 @@ describe('builtinBlocks', () => {
     assert.deepEqual(types, [])
   })
 
-  it('refuses unknown types and an icon block without names', () => {
+  it('refuses unknown types', () => {
     assert.throws(() => builtinBlocks({ include: ['nope' as 'icon'] }), /no built-in block "nope"/)
-    assert.throws(() => builtinBlocks({ include: ['icon'] }), /needs `icons`/)
+  })
+
+  it('gives the icon block an own SVG, which is all it has without an icon set', () => {
+    for (const [icons, expected] of [[undefined, ['image', 'label']], [ICONS, ['name', 'image', 'label']]] as const) {
+      const [icon] = builtinBlocks({ include: ['icon'], icons })
+      assert.deepEqual(icon!.fields.map((field) => 'name' in field && field.name), expected)
+    }
   })
 
   it('is plain JSON data, so it can reach the admin client', () => {
@@ -85,13 +91,13 @@ describe('builtinBlocks', () => {
     }
   })
 
-  it('has no type of the default blocks', () => {
-    const defaults = new Set(defaultBlocks().map((b) => b.type))
+  it('has no type of the basic blocks', () => {
+    const defaults = new Set(defaultBlocks({ builtins: false }).map((b) => b.type))
     assert.deepEqual(builtinBlocks({ icons: ICONS }).filter((b) => defaults.has(b.type)), [])
   })
 
   it('every AI example is a valid block next to the default blocks', () => {
-    const blocks = [...defaultBlocks(), ...builtinBlocks({ include: BUILTIN_TYPES, icons: ICONS })]
+    const blocks = [...defaultBlocks({ builtins: false }), ...builtinBlocks({ include: BUILTIN_TYPES, icons: ICONS })]
     for (const def of builtinBlocks({ include: BUILTIN_TYPES, icons: ICONS })) {
       assert.ok(def.ai?.description, `${def.type} has no AI description`)
       assert.ok(def.ai?.example, `${def.type} has no AI example`)

@@ -4,8 +4,11 @@ import type { StyleTokens } from '../types'
 /** Responsive prefix. "base" means no prefix. Must match the theme's breakpoints. */
 export type Breakpoint = 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 
-/** Interaction prefix. "default" means no prefix. */
-export type StyleState = 'default' | 'hover' | 'focus' | 'active'
+/**
+ * Interaction prefix. "default" means no prefix. `group-hover`: the pointer is on a block around
+ * this one that has the class `group` (a card whose button changes when the card is hovered).
+ */
+export type StyleState = 'default' | 'hover' | 'focus' | 'active' | 'group-hover'
 
 export type Variant = { breakpoint: Breakpoint; state: StyleState }
 
@@ -14,8 +17,8 @@ export const BASE_VARIANT: Variant = { breakpoint: 'base', state: 'default' }
 /** Breakpoints in mobile-first order. A value set at one breakpoint applies to every larger one. */
 export const BREAKPOINTS: readonly Breakpoint[] = ['base', 'sm', 'md', 'lg', 'xl', '2xl']
 
-/** States. hover/focus/active inherit from "default", never from each other. */
-export const STATES: readonly StyleState[] = ['default', 'hover', 'focus', 'active']
+/** States. Each one inherits from "default", never from another. */
+export const STATES: readonly StyleState[] = ['default', 'hover', 'group-hover', 'focus', 'active']
 
 export type StyleGroup =
   | 'layout'
@@ -58,7 +61,7 @@ export type StylePropertyDef = {
 /** One class split into its parts. `property` is null for classes the model does not manage. */
 export type ParsedClass = {
   raw: string
-  /** Variant prefixes in order, e.g. ["md", "hover"]. Unknown prefixes (dark:, group-hover:) stay here too. */
+  /** Variant prefixes in order, e.g. ["md", "hover"]. Unknown prefixes (dark:, peer-hover:) stay here too. */
   variants: string[]
   /** Utility without variants or "!" / "-", e.g. "pt-4", "bg-primary/50". */
   utility: string

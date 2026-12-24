@@ -1,7 +1,7 @@
 // Server only. The canvas server action: renders blocks with the site's own server components for
 // the canvas iframe, and loads the page data. See `createCanvasServer`.
 
-import { siteCssConfigOf } from '../../plugin'
+import { siteCssConfigOf } from '../../plugin/siteCss'
 import { knownLocale, localeSettingsOf, normalizeLayout, type Block, type BlockDefinition, type TemplateContext } from '../../core'
 import { headers } from 'next/headers'
 import { getPayload, type Payload, type SanitizedConfig } from 'payload'

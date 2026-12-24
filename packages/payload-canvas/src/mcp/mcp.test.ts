@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+
+import type { WebsiteBuilderOptions } from '../plugin'
 import type { PayloadRequest } from 'payload'
 import { z } from 'zod'
 
@@ -13,6 +15,7 @@ import { LIVE_RUNTIME_KEY, type LiveRuntime } from '../live/runtime'
 import { createSessionManager } from '../live/session'
 import type { LiveCommitEvent, MultiplayerEvent } from '../live/types'
 import { SAVED_SECTIONS_CONFIG_KEY } from '../plugin/sections'
+import { TRANSFER_GUIDE, TRANSFER_SKILL } from './transferGuide'
 import { builderMcpTools, sectionInsertOps, type BuilderMcpTool } from './index'
 import { isRootParentId, repairRootParents } from './shared'
 
@@ -110,11 +113,16 @@ describe('builderMcpTools', () => {
         'applyOperations:update',
         'validateLayout:read',
         'getPreviewUrl:read',
+        'getTransferGuide:read',
         'generateImage:create',
+        'uploadSvg:create',
         'listClasses:read',
         'getClass:read',
         'upsertClass:update',
         'deleteClass:delete',
+        'createAbTest:update',
+        'getAbTestResults:read',
+        'pickAbTestWinner:update',
       ],
     )
     for (const t of tools) {
@@ -793,5 +801,26 @@ describe('listCollections', () => {
     const list = (body.blocks as Record<string, unknown>[]).find((b) => b.type === 'collectionList')!
     const field = (list.props as Record<string, unknown>[]).find((p) => p.name === 'collection')!
     assert.deepEqual(field.options, ['pages', 'testimonials', 'team'])
+  })
+})
+
+it('takes the options object of websiteBuilder as it is', () => {
+  const options: WebsiteBuilderOptions = { collections: { pages: {} }, css: { entry: 'globals.css' }, classes: true, forms: true }
+  const names = builderMcpTools(options).map(({ name }) => name)
+  assert.ok(['listBlocks', 'listClasses', 'listForms'].every((name) => names.includes(name)))
+})
+
+describe('the transfer guide', () => {
+  it('names only tools and block types that exist', () => {
+    const known = new Set(['uploadMedia', ...builderMcpTools({ blocks: defaultBlocks(), sections: [], collections: { pages: {} } }).map((t) => t.name)])
+    for (const [, name] of TRANSFER_GUIDE.matchAll(/\b((?:list|get|apply|validate|upload|insert)[A-Z]\w+)/g)) assert.ok(known.has(name!), name)
+    const types = new Set([...defaultBlocks().map((b) => b.type), 'form'])
+    const mapped = TRANSFER_GUIDE.slice(TRANSFER_GUIDE.indexOf('heading -> heading'), TRANSFER_GUIDE.indexOf('- Styles are'))
+    for (const [, type] of mapped.matchAll(/-> (?:the )?([a-zA-Z]+)/g)) assert.ok(types.has(type!), type)
+    assert.match(TRANSFER_SKILL, /^---\nname: transfer-page\n/)
+  })
+  it('comes without arguments', () => {
+    const guide = builderMcpTools({ blocks: defaultBlocks(), collections: { pages: {}, posts: {} } }).find((t) => t.name === 'getTransferGuide')!
+    assert.equal(guide.parameters.collection!.parse(undefined), 'pages')
   })
 })

@@ -8,6 +8,7 @@ import { BREAKPOINT_NAMES, toPx } from './tokens'
 export const STATE_LABELS: Record<StyleState, string> = {
   default: 'Default',
   hover: 'On hover',
+  'group-hover': 'Parent hover',
   focus: 'On focus',
   active: 'While pressed',
 }

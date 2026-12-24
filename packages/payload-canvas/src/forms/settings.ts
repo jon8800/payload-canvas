@@ -3,7 +3,9 @@
 // protection). Agents read and write rich text as plain text. Pure: no Payload, no I/O.
 
 import { isRichText, plainToRichText, richTextToPlain } from '../core/bindings'
-import { isPlainObject } from '../core/tree'
+import { isPlainObject } from '../core/plainObject'
+import { FORM_INTEGRATIONS_GUIDE } from './integrations/guide'
+import { FORM_INTEGRATIONS_FIELD } from './integrations/types'
 
 /** The settings format for agents. */
 export const FORM_SETTINGS_GUIDE = [
@@ -14,7 +16,9 @@ export const FORM_SETTINGS_GUIDE = [
   '- confirmationMessage (plain text, one paragraph per line; stored as rich text).',
   '- redirect: { type: "reference", reference: { relationTo: "pages", value: <page id> } } or { type: "custom", url: "/thanks" }. Needed when confirmationType is "redirect".',
   '- emails: the emails sent for each submission. A list that REPLACES all emails: [{ emailTo, cc?, bcc?, replyTo?, emailFrom?, subject, message }]. message is plain text. {{field_name}} in a text puts that answer in (e.g. emailTo "{{email}}" sends to the visitor, replyTo "{{email}}" lets you reply to them); {{*}} lists every answer.',
+  '- integrations: where the form sends each answer (Slack, Mailchimp, a webhook). See INTEGRATIONS.',
   '- Other groups this site adds (e.g. spamProtection) take the shape getForm shows; a group merges its keys.',
+  FORM_INTEGRATIONS_GUIDE,
 ].join('\n')
 
 /** Keys whose values are rich text in Payload and plain text for agents. */
@@ -33,6 +37,8 @@ export function formSettingsView(doc: Record<string, unknown>, keys: readonly st
 
 function plainValue(key: string, value: unknown): unknown {
   if (value === null || value === undefined) return undefined
+  // Its rows keep their ids: the delivery log goes by them.
+  if (key === FORM_INTEGRATIONS_FIELD) return value
   if (RICH_TEXT_KEYS.has(key) && isRichText(value)) return richTextToPlain(value)
   if (Array.isArray(value)) {
     return value.map((row) => {

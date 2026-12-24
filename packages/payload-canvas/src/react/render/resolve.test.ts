@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BlockDefinition, Layout } from '../../core'
-import { defaultBlocks } from '../../blocks'
+import { defaultBlocks, linkField } from '../../blocks'
 import { loadLayoutData, resolveLayoutData, type FetchDocs } from '../index'
 
 const blocks: BlockDefinition[] = [
@@ -452,4 +452,30 @@ test('loadLayoutData loads only published documents of collections with drafts, 
   calls.length = 0
   await loadLayoutData(linked, defs, payload as never, { draft: true })
   assert.deepEqual(whereOf('pages'), { id: { in: ['p1'] } })
+})
+
+test('linked builder documents load without their layout, CSS and references; embedded ones keep the layout', async () => {
+  const calls: Array<Record<string, unknown>> = []
+  const payload = {
+    config: { custom: { websiteBuilder: { collections: { pages: { field: 'builder' }, posts: { field: 'layout' } } }, websiteBuilderReferences: { field: 'builderRefs' } } },
+    find: async (args: Record<string, unknown>) => {
+      calls.push(args)
+      return { docs: [{ id: 1, slug: 'x' }] }
+    },
+  }
+  const definitions = [
+    { type: 'cta', label: 'CTA', fields: [linkField({ collections: ['pages'] })] },
+    { type: 'embed', label: 'Embed', fields: [{ name: 'post', type: 'relationship', relationTo: 'posts' }] },
+  ] as BlockDefinition[]
+  const page: Layout = {
+    version: 1,
+    blocks: [
+      { id: 'a', type: 'cta', props: { link: { type: 'reference', reference: { relationTo: 'pages', value: 1 } } } },
+      { id: 'b', type: 'embed', props: { post: 1 } },
+    ],
+  }
+  await loadLayoutData(page, definitions, payload as never)
+  const selectOf = (collection: string) => calls.find((call) => call.collection === collection)?.select
+  assert.deepEqual(selectOf('pages'), { builderRefs: false, builder: false, builderCss: false })
+  assert.deepEqual(selectOf('posts'), { builderRefs: false })
 })

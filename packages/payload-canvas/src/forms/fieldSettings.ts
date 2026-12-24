@@ -10,7 +10,7 @@
 import type { Block as PayloadBlock, Field } from 'payload'
 
 import type { Block } from '../core/types'
-import { BLOCK_KEY_MARKER } from '../blocks/payload'
+import { BLOCK_KEY_MARKER } from '../blocks/payloadKeys'
 import { BREAKPOINTS } from '../core/styles/types'
 import { FORM_CONDITIONS_FIELD } from './conditions'
 import { plainFieldBlock, type FormFieldBlockInput, type FormFieldBlockLike } from './fieldBlock'

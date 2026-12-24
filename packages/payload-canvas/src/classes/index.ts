@@ -1,5 +1,5 @@
 // Editable classes: a plugin collection of named classes (Tailwind classes plus custom CSS) that
-// blocks use by name. Server entry. See the README section "Editable classes".
+// blocks use by name. Server entry. See the docs section "Editable classes".
 
 import type { CollectionConfig, Endpoint, GlobalConfig } from 'payload'
 

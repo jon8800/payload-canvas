@@ -51,6 +51,7 @@ type HistoryEntry = {
   fieldLocale?: string | null
   /** Selection to restore when this entry is applied. */
   selectedId: string | null
+  alsoSelected?: readonly string[]
   /**
    * Consecutive edits with the same key merge into one entry (typing in a text input). In a group
    * entry: the key of the newest edit, so a run of edits to one prop keeps only its first inverse.
@@ -74,7 +75,10 @@ export type EditorState = {
   view: Layout
   /** The locale the editor shows and edits. Null without localization. */
   locale: string | null
+  /** The selected block: the one the inspector shows. With several selected, the last one picked. */
   selectedId: string | null
+  /** The other selected blocks, in the order they were picked. Always empty without `selectedId`. */
+  alsoSelected: readonly string[]
   hoveredId: string | null
   undoStack: HistoryEntry[]
   redoStack: HistoryEntry[]
@@ -87,8 +91,8 @@ export type EditorState = {
 }
 
 export type ApplyOptions = {
-  /** Selection after the edit. `undefined` keeps the current selection. */
-  select?: string | null
+  /** Selection after the edit. `undefined` keeps the current selection. A list selects several blocks, the last one shown. */
+  select?: string | null | readonly string[]
   /** Edits with the same key within MERGE_WINDOW_MS (or `mergeWithin`) become one undo step. */
   mergeKey?: string
   /**
@@ -131,6 +135,8 @@ export type EditorStoreOptions = {
 }
 
 const HISTORY_LIMIT = 200
+/** One shared empty list, so a selection of one block never changes `alsoSelected`. */
+const NONE: readonly string[] = []
 const MERGE_WINDOW_MS = 1000
 
 export const UNDO_PARTIAL = "Couldn't undo everything — someone else changed this."
@@ -196,6 +202,7 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
     view: viewOf(initial, startLocale),
     locale: startLocale,
     selectedId: null,
+    alsoSelected: NONE,
     hoveredId: null,
     undoStack: [],
     redoStack: [],
@@ -278,8 +285,17 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
     const before = state
     state = { ...state, ...patch }
     if (state.layout !== before.layout || state.locale !== before.locale) state = { ...state, view: viewOf(state.layout, state.locale) }
+    // Another block selected on its own ends a selection of several.
+    if (state.selectedId !== before.selectedId && patch.alsoSelected === undefined) state = { ...state, alsoSelected: NONE }
     // Drop a selection or hover that no longer exists.
-    if (state.selectedId && !findBlock(state.layout, state.selectedId)) state = { ...state, selectedId: null }
+    if (state.alsoSelected.length > 0 && state.layout !== before.layout) {
+      const left = state.alsoSelected.filter((id) => findBlock(state.layout, id))
+      if (left.length !== state.alsoSelected.length) state = { ...state, alsoSelected: left.length > 0 ? left : NONE }
+    }
+    if (state.selectedId && !findBlock(state.layout, state.selectedId)) {
+      // The shown block went away: the block picked before it shows.
+      state = { ...state, selectedId: state.alsoSelected.at(-1) ?? null, alsoSelected: state.alsoSelected.length > 1 ? state.alsoSelected.slice(0, -1) : NONE }
+    }
     if (state.hoveredId && !findBlock(state.layout, state.hoveredId)) state = { ...state, hoveredId: null }
     for (const listener of listeners) listener()
   }
@@ -327,7 +343,7 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
     if (skipped > 0) warn(UNDO_PARTIAL)
     return {
       layout: result.layout,
-      reverse: { ops: result.inverse, selectedId: state.selectedId, tags: [tag], at: Date.now() },
+      reverse: { ops: result.inverse, selectedId: state.selectedId, alsoSelected: state.alsoSelected, tags: [tag], at: Date.now() },
     }
   }
 
@@ -432,6 +448,7 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
                 {
                   ops: result.inverse,
                   selectedId: state.selectedId,
+                  alsoSelected: state.alsoSelected,
                   mergeKey: applyOptions.mergeKey,
                   group: applyOptions.group,
                   tags: [tag],
@@ -444,7 +461,11 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
         undoStack,
         redoStack: [],
         lastError: null,
-        ...(applyOptions.select !== undefined ? { selectedId: applyOptions.select } : {}),
+        ...(applyOptions.select === undefined
+          ? {}
+          : Array.isArray(applyOptions.select)
+            ? { selectedId: (applyOptions.select as readonly string[]).at(-1) ?? null, alsoSelected: (applyOptions.select as readonly string[]).slice(0, -1) }
+            : { selectedId: applyOptions.select as string | null, alsoSelected: NONE }),
       })
       return true
     },
@@ -474,6 +495,7 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
         undoStack: state.undoStack.slice(0, -1),
         redoStack: [...state.redoStack, done.reverse],
         selectedId: entry.selectedId,
+        alsoSelected: entry.alsoSelected ?? NONE,
         lastError: null,
       })
     },
@@ -503,6 +525,7 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
         redoStack: state.redoStack.slice(0, -1),
         undoStack: [...state.undoStack, done.reverse],
         selectedId: entry.selectedId,
+        alsoSelected: entry.alsoSelected ?? NONE,
         lastError: null,
       })
     },
@@ -556,7 +579,17 @@ export function createEditorStore(initial: Layout, options: EditorStoreOptions =
     },
 
     select(id: string | null) {
-      if (state.selectedId !== id) set({ selectedId: id })
+      if (state.selectedId !== id || state.alsoSelected.length > 0) set({ selectedId: id, alsoSelected: NONE })
+    },
+    /** Selects several blocks. The last one is the block the inspector shows. */
+    selectMany(ids: readonly string[]) {
+      const list = [...new Set(ids)]
+      set({ selectedId: list.at(-1) ?? null, alsoSelected: list.length > 1 ? list.slice(0, -1) : NONE })
+    },
+    /** Adds a block to the selection, or takes it out (Shift or Ctrl/⌘ and a click). */
+    toggleSelected(id: string) {
+      const all = state.selectedId === null ? [] : [...state.alsoSelected, state.selectedId]
+      store.selectMany(all.includes(id) ? all.filter((other) => other !== id) : [...all, id])
     },
     hover(id: string | null) {
       if (state.hoveredId !== id) set({ hoveredId: id })

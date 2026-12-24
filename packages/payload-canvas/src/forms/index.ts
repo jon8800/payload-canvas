@@ -203,3 +203,26 @@ export {
   type FormResult,
   type PostedFile,
 } from './noScript'
+// Form integrations: the contract of a service of your own, and the guessed field mapping.
+export {
+  FORM_INTEGRATIONS_FIELD,
+  FormIntegrationError,
+  integrationError,
+  type FormFieldKind,
+  type FormIntegration,
+  type FormIntegrationChoice,
+  type FormIntegrationConfig,
+  type FormIntegrationContext,
+  type FormIntegrationCredential,
+  type FormIntegrationOption,
+  type FormIntegrationResult,
+  type FormIntegrationSendArgs,
+  type FormIntegrationTarget,
+  type IntegrationAnswer,
+  type IntegrationFetch,
+  type IntegrationFile,
+  type IntegrationFormField,
+  type IntegrationSubmission,
+} from './integrations/types'
+export { FORM_INTEGRATIONS_GUIDE } from './integrations/guide'
+export { guessSource, resolveMapping, type MappedTarget } from './integrations/mapping'

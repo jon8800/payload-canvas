@@ -1,5 +1,5 @@
 // Comments on the canvas: a plugin collection of comment threads on blocks. Server entry.
-// See the README section "Comments on the canvas".
+// See the docs section "Comments on the canvas".
 
 import type { CollectionConfig } from 'payload'
 

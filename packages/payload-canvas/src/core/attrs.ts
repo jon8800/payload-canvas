@@ -1,11 +1,8 @@
 // HTML attributes of a block (`Block.attrs`): an id for anchors, an ARIA label and aria-hidden.
 // Pure: no React, no Payload. The renderer spreads them through `attributes`.
 
+import { isRecord } from './plainObject'
 import type { Block, BlockAttrs, BlockAttrsPatch, BlockElementAttributes, Layout } from './types'
-
-// Local: tree.ts imports this module (normalizeLayout), so it cannot import tree.ts back.
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Letters, digits, "-" and "_", starting with a letter: safe in `#anchor` links and CSS selectors. */
 const HTML_ID = /^[A-Za-z][\w-]*$/
@@ -25,7 +22,7 @@ export function dataNameProblem(name: string): string | null {
 
 /** Checks `attrs.data`: a map of names to strings. Empty values are left out. */
 function checkData(value: unknown): Record<string, string> | undefined | string {
-  if (!isPlainObject(value)) return 'attrs.data must be an object of names and texts'
+  if (!isRecord(value)) return 'attrs.data must be an object of names and texts'
   const data: Record<string, string> = {}
   for (const [name, raw] of Object.entries(value)) {
     if (raw === undefined || raw === null || raw === '') continue
@@ -55,7 +52,7 @@ export function styleValueProblem(value: string): string | null {
 
 /** Checks `attrs.style`: CSS custom property names to values. Empty values are left out. */
 function checkStyle(value: unknown): Record<string, string> | undefined | string {
-  if (!isPlainObject(value)) return 'attrs.style must be an object of CSS variable names and values'
+  if (!isRecord(value)) return 'attrs.style must be an object of CSS variable names and values'
   const style: Record<string, string> = {}
   for (const [name, raw] of Object.entries(value)) {
     if (raw === undefined || raw === null || raw === '') continue
@@ -79,7 +76,7 @@ export function htmlIdProblem(id: string): string | null {
  */
 export function checkAttrs(value: unknown): BlockAttrs | undefined | string {
   if (value === undefined || value === null) return undefined
-  if (!isPlainObject(value)) return 'attrs must be an object'
+  if (!isRecord(value)) return 'attrs must be an object'
   const attrs: BlockAttrs = {}
   for (const [key, raw] of Object.entries(value)) {
     if (raw === undefined || raw === null) continue
@@ -119,7 +116,7 @@ export function patchAttrs(
   patch: BlockAttrsPatch | null,
 ): { attrs: BlockAttrs | undefined; inverse: BlockAttrsPatch | null } | string {
   if (patch === null) return { attrs: undefined, inverse: before ? { ...before } : {} }
-  if (!isPlainObject(patch)) return '`attrs` must be an object or null'
+  if (!isRecord(patch)) return '`attrs` must be an object or null'
   const merged: Record<string, unknown> = { ...before }
   const inverse: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(patch)) {

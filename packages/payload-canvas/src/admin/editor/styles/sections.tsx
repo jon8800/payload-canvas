@@ -11,6 +11,7 @@ import { useStyles } from './context'
 import { mainGroup } from './mainGroup'
 import { AutoControl, PositionGrid, Row, Segmented, sizeSuggestions, SliderControl, SubSection, useAnyValue, ValueInput, type SegmentItem } from './controls'
 import type { Suggestion } from './popover'
+import { SchemeRow } from './SchemeRow'
 import * as I from './icons'
 import { alignAxes, alignmentHint, alignmentName, AXIS_LABELS, ROW_HINTS, type Axis } from './labels'
 import { displayValue, propertiesIn, propertyDef } from './model'
@@ -405,6 +406,7 @@ function BackgroundSection() {
   const direction = useValueOf('gradient-direction')
   return (
     <Section group="background" title="Background">
+      <SchemeRow />
       <Row prop="background-color" label="Colour" />
       <Row prop="gradient-direction" label="Gradient" />
       {direction !== '' && (

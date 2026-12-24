@@ -9,6 +9,8 @@ export type PropState = {
   value: StyleValue | null
   /** True when a class sets this property at exactly this variant. */
   isSet: boolean
+  /** The selected blocks have different values. A new value goes to all of them. */
+  mixed: boolean
   /**
    * The value the canvas shows instead, from a larger breakpoint than the one being edited
    * (`md:text-6xl` while editing base). Null when the edited value is what the canvas shows.
@@ -26,6 +28,7 @@ export function useProp(prop: string): PropState {
     def: propertyDef(prop),
     value,
     isSet: value?.source === 'set',
+    mixed: read.mixed?.(prop) ?? false,
     override,
     set: (v, options) => set(prop, v, options),
   }

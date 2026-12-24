@@ -9,9 +9,9 @@ import type { Field } from 'payload'
 
 import { isRichText, plainToRichText } from '../core/bindings'
 import { createId } from '../core/ids'
-import { isPlainObject } from '../core/tree'
+import { isPlainObject } from '../core/plainObject'
 import type { Block, BlockDefinition, Layout } from '../core/types'
-import { formFieldSlug, formFieldType } from './blocks'
+import { formFieldSlug, formFieldType } from './names'
 import { FORM_FIELD_CLASS_KEY, FORM_FIELD_PARTS_KEY } from './fieldSettings'
 import { formRedirectReference, publicFormRedirect, type FormRedirectReference, type ResolveFormRedirect } from './redirect'
 import { FORM_BLOCK, FORM_SLOT, FORM_SUBMIT_BLOCK, formBlockFields, formBlockMode, formIdOf, formSettingNames, formSubmitBlocks } from './pageForms'
@@ -255,9 +255,6 @@ export function withFormIds(layout: Layout, ids: ReadonlyMap<string, string | nu
   return changed ? { ...layout, blocks } : layout
 }
 
-/** The children slot of a Form block. */
-export const formChildren = (form: Block): Block[] => form.slots?.[FORM_SLOT] ?? []
-
 /**
  * The layout with each "Use a saved form" Form block whose `form` is a loaded document holding
  * that form's fields as its children (then a Submit button), so the site renders a saved form with
@@ -291,7 +288,7 @@ export function withSavedFormFields(layout: Layout): Layout {
 const PUBLIC_FORM_SETTINGS = ['title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage'] as const
 
 /** Settings a Form block never sends to the browser, whatever the forms collection holds. */
-const PRIVATE_FORM_SETTINGS = ['emails', 'spamProtection'] as const
+const PRIVATE_FORM_SETTINGS = ['emails', 'integrations', 'spamProtection'] as const
 
 /**
  * A form document as the visitor's browser may see it: its id, title, fields, submit button label,

@@ -1,6 +1,7 @@
 // The Layers tree as data: its rows, the search filter, the "collapse to top sections" set and
 // the blocks with broken bindings. Pure: no DOM, no React.
 
+import { AB_TEST_BLOCK } from '../../abtests/shared'
 import { orderedSlots, slotNames } from '../../core/blocks'
 import { bindingPaths, scopeSources, visibilityFieldPaths } from '../../core/bindings'
 import { COLLECTION_LIST_BLOCK, REPEAT_BLOCK } from '../../core/blockNames'
@@ -52,10 +53,15 @@ export function definitionMap(blocks: readonly BlockDefinition[]): Map<string, B
  */
 function ownsPreview(block: Block, preview: string, parentText: string, definitions: Map<string, BlockDefinition>): boolean {
   if (!preview || preview === parentText) return false
+  // A named A/B test shows its name.
+  if (block.type === AB_TEST_BLOCK) return true
   const first = childrenOf(block)[0]
   const firstIsContainer = first !== undefined && slotNames(definitions.get(first.type)).length > 0
   return !(firstIsContainer && blockPreview(first) === preview)
 }
+
+/** "Slide 2", or "Version B" for an item label with `{letter}`. */
+const itemNameOf = (itemLabel: string, index: number) => (itemLabel.includes('{letter}') ? itemLabel.replace('{letter}', String.fromCharCode(65 + index)) : `${itemLabel} ${index + 1}`)
 
 /**
  * Visible rows, depth first. Children of collapsed containers are left out. With a search, only
@@ -79,7 +85,7 @@ export function visibleRows(
       const open = search ? children.some((child) => search.shown.has(child.id)) : !collapsed.has(block.id)
       const preview = blockPreview(block)
       const text = container && !customLabel(block) && !ownsPreview(block, preview, parentText, definitions) ? contentsHint(block, labelOf) : preview
-      const itemName = itemLabel ? `${itemLabel} ${i + 1}` : null
+      const itemName = itemLabel ? itemNameOf(itemLabel, i) : null
       const dim = search !== null && !search.matches.has(block.id)
       out.push({ block, depth, container, open, childCount: children.length, text, itemName, dim })
       if (!open) return
@@ -110,7 +116,7 @@ export function searchLayers(
   const visit = (list: Block[], itemLabel?: string) => {
     list.forEach((block, i) => {
       const label = labelOf(block.type)
-      const text = [blockSummary(block, label), typeName(block, label), label, block.type, itemLabel ? `${itemLabel} ${i + 1}` : '']
+      const text = [blockSummary(block, label), typeName(block, label), label, block.type, itemLabel ? itemNameOf(itemLabel, i) : '']
         .join('\n')
         .toLowerCase()
       if (words.every((word) => text.includes(word))) {
@@ -151,6 +157,19 @@ export function allCollapsed(layout: Layout): Set<string> {
     if (childrenOf(block).length > 0) ids.add(block.id)
   })
   return ids
+}
+
+/** True when two trees hold the same blocks in the same places. Their content may differ. */
+export function sameTree(a: readonly Block[], b: readonly Block[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  return a.every((block, i) => {
+    const other = b[i]!
+    if (block === other) return true
+    if (block.id !== other.id || block.type !== other.type) return false
+    const slots = Object.keys(block.slots ?? {})
+    return slots.length === Object.keys(other.slots ?? {}).length && slots.every((slot) => sameTree(block.slots![slot] ?? [], other.slots?.[slot] ?? []))
+  })
 }
 
 /** True when the layout holds a collection list or a repeat: their items read another document. */

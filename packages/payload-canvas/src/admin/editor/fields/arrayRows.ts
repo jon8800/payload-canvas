@@ -1,7 +1,7 @@
 // Pure helpers for the array field: row ids, moves, duplicates and the key of the collapse state.
 // No React here, so they are unit tested.
 
-import { isRecord } from './values'
+import { isRecord } from '../../../core/plainObject'
 
 export type ArrayRow = Record<string, unknown> & { id: string }
 

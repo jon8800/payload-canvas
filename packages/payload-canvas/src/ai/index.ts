@@ -1,6 +1,6 @@
 // `payload-canvas/ai`: the AiAdapter and AiImageAdapter interfaces and helpers for writing your own adapter.
 // The built-in adapters have their own entry points (`/ai/openrouter`, `/ai/anthropic`, …), so a
-// site loads only the one it uses. See the README, "AI adapters".
+// site loads only the one it uses. See the docs, "AI adapters".
 export type {
   AiAdapter,
   AiChatRequest,

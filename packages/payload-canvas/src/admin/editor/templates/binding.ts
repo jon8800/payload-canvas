@@ -1,6 +1,7 @@
 // Pure helpers for templates and data binding in the editor: which document fields a block prop
 // can bind to, the picker rows, and sample values for previews. No React here, so they are unit tested.
 
+import { isRecord } from '../../../core/plainObject'
 import { isLinkField } from '../../../blocks/link'
 import {
   COLLECTION_LIST_BLOCK,
@@ -229,9 +230,6 @@ export function bindingTrail(fields: BindingField[], path: string): string[] {
   }
   return path.split('.')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
  * A context as one document for previews (`valueAt`, the field picker's samples): the document's

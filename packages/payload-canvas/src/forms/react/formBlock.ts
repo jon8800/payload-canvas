@@ -3,7 +3,7 @@
 // site writes only its own markup. Client-safe.
 
 import type { Block } from '../../core/types'
-import { formFieldSlug } from '../blocks'
+import { formFieldSlug } from '../names'
 import { FORM_EDIT_PROP, FORM_PARTS, FORM_SLOT, formBlockMode, formEditOf, formFieldsIn, formIdOf, formSubmitBlocks, type FormMode, type FormPartClasses, type FormPartName } from '../pageForms'
 import { fieldBlockOf } from '../pageSync'
 import type { FormRendererDoc, FormRendererField, FormRendererSettings } from './values'

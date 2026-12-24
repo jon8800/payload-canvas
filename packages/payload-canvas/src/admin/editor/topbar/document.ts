@@ -53,8 +53,8 @@ export type DocumentController = {
   refresh: () => Promise<void>
   /** Loads the user's prop access again (`meta.fieldAccess`), after edits to blocks with access rules. */
   refreshAccess: () => Promise<void>
-  /** Saves one top-level field of the document (a section's category). Resolves true on success. */
-  saveField: (name: string, value: string | null) => Promise<boolean>
+  /** Saves one top-level field of the document (a section's category, the `meta` group). Resolves true on success. */
+  saveField: (name: string, value: unknown, locale?: string | null) => Promise<boolean>
   /** Publish, unpublish or revert to the published version. Resolves true on success. */
   run: (action: Exclude<PublishAction, 'restore'>) => Promise<boolean>
   /**
@@ -162,9 +162,9 @@ export function createDocumentController(context: DocumentContext, initial: Buil
   }
 
   /** PATCH one top-level field over REST, as a draft when the collection has drafts. */
-  const patch = async (data: Record<string, unknown>, what: string): Promise<boolean> => {
+  const patch = async (data: Record<string, unknown>, what: string, locale?: string | null): Promise<boolean> => {
     const current = meta.get()
-    const query = `depth=0${current.drafts ? '&draft=true' : ''}`
+    const query = `depth=0${current.drafts ? '&draft=true' : ''}${locale ? `&locale=${encodeURIComponent(locale)}` : ''}`
     const response = await fetch(`${api}/${path}?${query}`, {
       method: 'PATCH',
       credentials: 'include',
@@ -210,10 +210,10 @@ export function createDocumentController(context: DocumentContext, initial: Buil
     refresh,
     refreshAccess,
 
-    async saveField(name, value) {
+    async saveField(name, value, locale) {
       busy.set('rename')
       try {
-        if (!(await patch({ [name]: value }, 'saved'))) return false
+        if (!(await patch({ [name]: value }, 'saved', locale))) return false
         context.onFieldsSaved?.([name])
         refreshSoon()
         return true

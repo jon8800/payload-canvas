@@ -178,7 +178,7 @@ describe('anthropic adapter: stream parsing', () => {
     const reply = {
       content: [{ type: 'text', text: 'Let me' } as const, { type: 'tool_use', id: 'toolu_x', name: 'getLayout', input: {} } as const],
       stop_reason: 'refusal' as never,
-      stop_details: { category: 'cyber', explanation: 'This request is not allowed.' },
+      stop_details: { type: 'refusal', category: 'cyber', explanation: 'This request is not allowed.' },
     }
     const { events } = await callAdapter([reply])
     assert.deepEqual(events.at(-1), { type: 'done', stopReason: 'refusal', content: [], refusal: { explanation: 'This request is not allowed.' } })
@@ -186,6 +186,14 @@ describe('anthropic adapter: stream parsing', () => {
 
     const bare = await callAdapter([{ content: [], stop_reason: 'refusal' as never }])
     assert.deepEqual(bare.events.at(-1), { type: 'done', stopReason: 'refusal', content: [], refusal: { explanation: null } })
+  })
+
+  it('runs no tool call of a reply that failed its schema, and asks again', async () => {
+    const { events } = await callAdapter([
+      { content: [{ type: 'tool_use', id: 'toolu_x', name: 'getLayout', input: {} }], stop_reason: 'schema_enforcement_failed' as never },
+    ])
+    assert.equal(events.some((e) => e.type === 'toolCall'), false)
+    assert.equal((events.at(-1) as { code?: string }).code, 'invalid_output')
   })
 
   it('drops thinking and tool calls from before a mid-output fallback', async () => {

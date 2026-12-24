@@ -48,7 +48,6 @@ import { fileURLToPath } from 'url'
 
 import { builderBlocks } from '@/builder'
 import { documentPath } from '@/lib/links'
-import { revalidateTemplate } from '@/hooks/revalidateTemplate'
 import { Users } from '@/collections/Users'
 import { Media } from '@/collections/Media'
 import { Pages } from '@/collections/Pages'
@@ -402,7 +401,7 @@ export default buildConfig({
       },
       exclude: {
         collections: ['users', 'form-submissions', 'exports', 'imports', 'search'],
-        globals: ['theme-settings'],
+        globals: ['theme-settings', 'builder-form-integrations'],
       },
       // `forms: true` adds the form tools (listForms, getForm, createForm, editFormFields, updateFormSettings).
       customTools: builderMcpTools({ blocks: builderBlocks, sections: sectionLibrary, collections: builderCollections, forms: true }),
@@ -433,11 +432,26 @@ export default buildConfig({
       collections: builderCollections,
       blocks: builderBlocks,
       sections: sectionLibrary,
-      templates: { hooks: { afterChange: [revalidateTemplate] } },
+      // The site's pages are static. Published changes clear them, drafts do not. List collections
+      // that show on pages and that no page or post points to.
+      staticPages: {
+        collections: [
+          // @feature:reviews
+          'reviews',
+          // @end:reviews
+        ],
+        tags: ['pages-sitemap', 'posts-sitemap'],
+      },
       // Opening a saved page or post goes straight to the visual builder. "All fields" in the builder's menu opens the form.
       // Users with the Editor role get content mode: they change text, images and links, not the design.
       editor: { openInBuilder: true, canEditDesign: ({ user }) => isDesigner(user) },
+      // A/B tests (“Test another version” in a block's menu) are on by default. Options: `consent`,
+      // `respectDoNotTrack`, `analytics`, `trustedIpHeader`. See docs/guide/ab-testing.md in payload-canvas.
+      abTests: true,
       // The form builder: forms open in the same full-screen builder (fields left, preview, settings right).
+      // Each form can send its answers to Slack, Discord, Mailchimp, Brevo, HubSpot or a webhook (its
+      // Integrations settings). An admin adds the keys under Settings → Form integrations, or the server
+      // environment has them (see .env.example). Your own service: `forms: { integrations: { providers } }`.
       forms: true,
       // @feature:ai
       // AI assistant in the editor. BUILDER_AI_FAKE=1 (dev only) plays a scripted model. Else OpenRouter:

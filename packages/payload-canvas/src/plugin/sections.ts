@@ -3,7 +3,7 @@
 // next to the app's built-in sections. Only type imports from `payload`: the editor imports the
 // pure helpers below.
 
-import type { Access, CollectionConfig, FieldHook, PayloadRequest, Validate } from 'payload'
+import type { CollectionConfig, FieldHook, PayloadRequest, Validate } from 'payload'
 
 import { hasPropHooks, runPropHooks, type FieldRunContext } from '../core/fieldHooks'
 import type { FieldRegistry } from '../core/fieldSemantics'
@@ -17,6 +17,7 @@ import type { Block, BlockDefinition, Layout, LocaleSettings, SectionDefinition 
 import { isLayoutWarning, validateLayout } from '../core/validate'
 import { splitLayoutErrors } from '../live/apply'
 import { fieldRegistryOf } from '../live/fieldChecks'
+import { designAccess } from './access'
 
 export const DEFAULT_SAVED_SECTIONS_SLUG = 'builder-sections'
 
@@ -35,7 +36,7 @@ const CATEGORY_MAX = 60
 export type SavedSectionsOptions = {
   /** Slug of the collection. Default "builder-sections". */
   slug?: string
-  /** Access control. Default: every signed-in user can read, create, update and delete. */
+  /** Access control. Default: users of the admin collection and MCP keys can read, create, update and delete. */
   access?: CollectionConfig['access']
   /** Merged into the collection's `admin` options (e.g. `group`, `hidden`). */
   admin?: CollectionConfig['admin']
@@ -170,8 +171,6 @@ function sectionBlocksLoader(req: PayloadRequest, slug: string) {
   }
 }
 
-const signedIn: Access = ({ req }) => Boolean(req.user)
-
 /**
  * The builder's layout field on saved sections. Virtual: it reads `{ version: 1, blocks }` from the
  * stored `blocks`, and `syncSectionBlocks` (./sectionsBuilder.ts) writes the builder's layout back
@@ -248,10 +247,10 @@ export function savedSectionsCollection(args: { slug: string; blocks: BlockDefin
     slug,
     labels: { singular: 'Saved section', plural: 'Saved sections' },
     access: {
-      read: signedIn,
-      create: signedIn,
-      update: signedIn,
-      delete: signedIn,
+      read: designAccess,
+      create: designAccess,
+      update: designAccess,
+      delete: designAccess,
       ...options?.access,
     },
     admin: {

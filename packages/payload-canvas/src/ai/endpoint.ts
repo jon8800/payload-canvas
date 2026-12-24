@@ -11,18 +11,22 @@ import { indexLayout, isPlainObject, normalizeLayout } from '../core/tree'
 import type { BindingField, BlockDefinition, Layout, LocaleSettings, SectionDefinition, StyleTokens, TemplateContext } from '../core/types'
 import { canEditDesign } from '../live/contentMode'
 import { SSE_HEADERS, sseFrame } from '../live/endpoints'
+import { agentIntegrations, NO_INTEGRATIONS } from '../forms/integrations/agents'
 import { loadSavedSections } from '../plugin/sections'
 import { missingAdapterProblem, SETTINGS_KEY_HINT } from './config'
 import { createImageService, generateImageToMedia, type GenerateImageOutcome, type ImageService } from './images/service'
 import { adapterIdentity, runAgent } from './loop'
 import { classesConfigOf, loadClasses } from '../classes'
+import { describeTests } from '../abtests/agent'
+import { abCollectorOf } from '../abtests/endpoints'
 import { breakpointsPx, contextText, formSystemPrompt, systemPrompt } from './prompt'
+import { AI_PATH } from './path'
+import { suggestEndpoint } from './suggest'
 import { withSettingsKey, type AiSettingsRuntime } from './settings'
 import { toolDefinitions, Workspace, type MediaItem, type ToolEnv } from './tools'
 import type { AiChatRequest, AiMessage, AiOptions, AiStreamEvent, AiSystemPart } from './types'
 
-/** Path of the assistant endpoints below the API route. */
-export const AI_PATH = '/builder/ai'
+export { AI_PATH } from './path'
 
 const DEFAULT_MAX_STEPS = 12
 const MAX_MESSAGES = 400
@@ -45,7 +49,7 @@ export type AiEndpointOptions = {
   /** The AI settings global: its chat key is read on every request and wins over the adapter's own key. Null: off. */
   settings?: AiSettingsRuntime | null
   /** The form builder: the forms collection and its field types. The assistant edits a form's fields there. */
-  forms?: { slug: string; blocks: BlockDefinition[] } | null
+  forms?: { slug: string; blocks: BlockDefinition[]; integrations?: boolean } | null
   /** Tests: replaces the update-access check (default: Payload's docAccessOperation). */
   canUpdate?: (req: PayloadRequest, collection: string, id: string | number, field: string) => Promise<boolean>
 }
@@ -66,7 +70,7 @@ function statusOf(error: unknown): number {
 /** Checks the body. Returns the request or an error message. */
 export function parseChatRequest(body: unknown): AiChatRequest | string {
   if (!isPlainObject(body)) return 'The body must be a JSON object'
-  const { collection, id, messages, layout, selectedId, context, canvasWidth, locale } = body
+  const { collection, id, messages, layout, selectedId, selectedIds, context, canvasWidth, locale } = body
   if (typeof collection !== 'string' || !collection) return '`collection` must be a string'
   if (!(typeof id === 'string' && id) && typeof id !== 'number') return '`id` must be a string or a number'
   if (!Array.isArray(messages) || messages.length === 0) return '`messages` must be a non-empty array'
@@ -85,6 +89,7 @@ export function parseChatRequest(body: unknown): AiChatRequest | string {
   if (last.role !== 'user' || last.kind) return 'The last message must be the new user message'
   if (!isPlainObject(layout)) return '`layout` must be an object'
   if (selectedId !== undefined && selectedId !== null && typeof selectedId !== 'string') return '`selectedId` must be a string or null'
+  if (selectedIds !== undefined && (!Array.isArray(selectedIds) || !selectedIds.every((s) => typeof s === 'string'))) return '`selectedIds` must be a list of strings'
   if (context !== undefined && context !== null) {
     if (!isPlainObject(context) || typeof context.collection !== 'string' || !isPlainObject(context.doc)) {
       return '`context` must be { collection, doc } or null'
@@ -105,6 +110,7 @@ export function parseChatRequest(body: unknown): AiChatRequest | string {
     }),
     layout: layout as Layout,
     selectedId: (selectedId as string | null | undefined) ?? null,
+    ...(Array.isArray(selectedIds) && selectedIds.length > 1 ? { selectedIds: (selectedIds as string[]).slice(0, 100) } : {}),
     context: (context as TemplateContext | null | undefined) ?? null,
     canvasWidth: (canvasWidth as number | null | undefined) ?? null,
     locale: typeof locale === 'string' && locale ? locale : null,
@@ -212,8 +218,8 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
   const formEnv: Omit<ToolEnv, 'searchMedia'> | null = forms
     ? { blocks: forms.blocks, sections: [], savedSections: false, bindingSources: null, mediaCollection, form: true }
     : null
-  const formTools = formEnv ? toolDefinitions({ ...formEnv, searchMedia: async () => [] }) : []
-  const formSystem: AiSystemPart[] = forms ? [{ text: formSystemPrompt({ blocks: forms.blocks, instructions: ai.instructions }), cache: true }] : []
+  const formTools = formEnv ? toolDefinitions({ ...formEnv, searchMedia: async () => [], ...(forms?.integrations ? { formIntegrations: NO_INTEGRATIONS } : {}) }) : []
+  const formSystem: AiSystemPart[] = forms ? [{ text: formSystemPrompt({ blocks: forms.blocks, instructions: ai.instructions, integrations: forms.integrations }), cache: true }] : []
 
   // The system prompt is reused byte for byte while the theme's tokens stay the same (a theme save
   // that changes the design variables builds it again).
@@ -233,6 +239,19 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
     })
     prompt = { key, value: { system: [{ text: system, cache: true }], breakpoints: breakpointsPx(tokens) } }
     return prompt.value
+  }
+
+  const canUpdate = (req: PayloadRequest, collection: string, id: string | number) => {
+    const target = collections[collection]
+    return target ? (options.canUpdate ?? defaultCanUpdate)(req, collection, id, target.field) : Promise.resolve(false)
+  }
+
+  /** The adapter with the key from the AI settings, read now: a new key works without a restart. */
+  const adapterFor = async (req: PayloadRequest) => {
+    if (!adapter) return missingAdapterProblem(ai)
+    const settings = options.settings ?? null
+    const key = settings && adapter.acceptsApiKey ? await settings.keyFor(req.payload, 'chat') : undefined
+    return withSettingsKey(adapter, key, settings ? SETTINGS_KEY_HINT : null)
   }
 
   const chat: Endpoint = {
@@ -275,7 +294,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
       }
       let allowed = false
       try {
-        allowed = await (options.canUpdate ?? defaultCanUpdate)(req, body.collection, body.id, target.field)
+        allowed = await canUpdate(req, body.collection, body.id)
       } catch {
         allowed = false
       }
@@ -294,10 +313,8 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
       const prompted = await getPrompt(req)
       const system = isForm ? formSystem : prompted.system
       const { breakpoints } = prompted
-      // The key from the AI settings, read now: a new key works without a restart.
-      const settings = options.settings ?? null
-      const settingsKey = settings && adapter.acceptsApiKey ? await settings.keyFor(req.payload, 'chat') : undefined
-      const model = withSettingsKey(adapter, settingsKey, settings ? SETTINGS_KEY_HINT : null)
+      const model = await adapterFor(req)
+      if (typeof model === 'string') return errorResponse(500, 'no_api_key', model)
 
       const layout = normalizeLayout(body.layout)
       // Localized layouts: the assistant reads and writes the editor's locale.
@@ -329,6 +346,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
               layout: workspace.view,
               locale: localization && locale ? { settings: localization, locale, untranslated: workspace.untranslatedCount() } : null,
               selectedId: body.selectedId,
+              selectedIds: body.selectedIds?.filter((s) => indexLayout(layout).has(s)),
               selectedPath: selectedId ? pathOf(layout, selectedId) : undefined,
               canvasWidth: body.canvasWidth,
               breakpoints,
@@ -375,8 +393,10 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
               env: {
                 ...(isForm ? formEnv : env),
                 sections: isForm ? [] : [...sections, ...saved],
+                ...(isForm && forms.integrations ? { formIntegrations: agentIntegrations(req, { collection: forms.slug, id: body.id, server: target, layout: () => workspace.view }) } : {}),
                 searchMedia: mediaSearch(req, mediaCollection),
                 generateImage: assistantImageGenerator(req, images, controller.signal),
+                abTestResults: (current) => describeTests(req, abCollectorOf(req.payload), current),
               },
               emit: (event) => write(sseFrame(event.type, event)),
               signal: controller.signal,
@@ -432,7 +452,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
     },
   }
 
-  return [chat, image]
+  return [chat, image, suggestEndpoint({ adapterFor, canUpdate, instructions: ai.instructions })]
 }
 
 /** The assistant's image generator for one chat request: at most `perRequest` images per reply. */

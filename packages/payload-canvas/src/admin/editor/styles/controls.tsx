@@ -133,14 +133,14 @@ export function SubSection({ title, props, children }: { title: string; props: s
 }
 
 export function ResetButton({ prop }: { prop: string }) {
-  const { isSet, set, def, value } = useProp(prop)
+  const { isSet, set, def, value, mixed } = useProp(prop)
   return (
     <button
       type="button"
       className="builder-styles__reset"
-      hidden={!isSet}
+      hidden={!isSet && !mixed}
       onClick={() => set(null)}
-      data-tooltip={isSet && value ? `Remove ${value.className}` : undefined}
+      data-tooltip={mixed ? 'Remove it from every selected block' : isSet && value ? `Remove ${value.className}` : undefined}
       aria-label={`Reset ${def?.label ?? prop}`}
     >
       <ResetIcon />
@@ -165,10 +165,10 @@ export function PropLabel({
   hint?: string
   className?: string
 }) {
-  const { value } = useProp(prop)
-  const tooltip = [hint, sourceHint(value)].filter(Boolean).join('\n')
+  const { value, mixed } = useProp(prop)
+  const tooltip = [hint, mixed ? 'The selected blocks have different values' : sourceHint(value)].filter(Boolean).join('\n')
   return (
-    <span className="builder-styles__label-cell" data-source={value?.source ?? 'none'}>
+    <span className="builder-styles__label-cell" data-source={mixed ? 'mixed' : (value?.source ?? 'none')}>
       <span className={className} data-tooltip={tooltip || undefined} data-tooltip-side="top">
         {label}
       </span>
@@ -351,7 +351,7 @@ export function ValueInput({
   cell?: boolean
   placeholder?: string
 }) {
-  const { def, value, isSet, set, override } = useProp(prop)
+  const { def, value, isSet, set, override, mixed } = useProp(prop)
   const { tokens } = useStyles()
   const undoKeys = useUndoKeys()
   const listId = useId()
@@ -406,7 +406,7 @@ export function ValueInput({
   if (!def) return null
   const inheritedText = !isSet ? displayValue(value) : ''
   // Box model cells have no label: the tooltip names the side and where its value comes from.
-  const cellHint = [def.label, override ? overrideHint(override) : sourceHint(value)].filter(Boolean).join('\n')
+  const cellHint = [def.label, mixed ? 'The selected blocks have different values' : override ? overrideHint(override) : sourceHint(value)].filter(Boolean).join('\n')
   // The size of a scale step at the input's end ("5xl" 48px). Not while typing, not in box model cells.
   const sizeHint = cell || draft !== null ? null : pixelHint(def, value, tokens)
 
@@ -416,7 +416,7 @@ export function ValueInput({
         data-source={value?.source ?? 'none'}
         data-overridden={override ? true : undefined}
         value={draft ?? shown}
-        placeholder={inheritedText || placeholder || (cell ? '–' : '')}
+        placeholder={mixed ? (cell ? 'mix' : 'Mixed') : inheritedText || placeholder || (cell ? '–' : '')}
         data-tooltip={cell ? cellHint : undefined}
         aria-label={def.label}
         role="combobox"

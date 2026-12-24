@@ -20,7 +20,8 @@ import { publishShortcut } from '../shortcuts'
 import { Popover, usePopover } from '../styles/popover'
 import { useCollectionLabel } from '../templates/useTemplate'
 import { useModalA11y } from '../ui/modalA11y'
-import { useValue } from '../valueStore'
+import { useValue, useValueSelector } from '../valueStore'
+import { checksState, publishPage } from '../checks/state'
 import { publishState } from './document'
 import type { PublishProblem } from './problems'
 import { formatSaveTime } from './saveTime'
@@ -239,7 +240,7 @@ export function PageSettings() {
 }
 
 /**
- * "Publish changes" (disabled when nothing changed since the last publish) with a menu: Unpublish,
+ * "Publish" or "Publish changes" (disabled when nothing changed since the last publish) with a menu: Unpublish,
  * Revert to published, the versions and the API screen (in a drawer), and links to all fields
  * and the live page. Collections without drafts get the menu only.
  */
@@ -264,6 +265,8 @@ export function PublishButton() {
   const published = meta.publishedAt !== null
   const { changed, canPublish } = publishState(meta, busy, live)
   const shortcut = publishShortcut()
+  // Publish checks the page first (checks/state.ts).
+  const checking = useValueSelector(checksState(runtime), (s) => s.publishing && !s.open)
 
   // Safe actions first; the ones that change what the site shows last, after a separator.
   // Versions and API open Payload's screens in a drawer, so the builder stays open.
@@ -298,21 +301,23 @@ export function PublishButton() {
       : []),
   ]
 
-  const label = { publish: 'Publishing…', unpublish: 'Unpublishing…', revert: 'Reverting…', restore: 'Restoring…', rename: 'Publish changes' }
+  // A document that was never published has no "changes" to publish.
+  const publishLabel = published ? 'Publish changes' : 'Publish'
+  const busyLabel = { publish: 'Publishing…', unpublish: 'Unpublishing…', revert: 'Reverting…', restore: 'Restoring…', rename: publishLabel }
 
   return (
-    <div className="builder-bar__publish">
+    <div className="builder-bar__publish" data-quiet={meta.drafts && !changed ? '' : undefined}>
       <PublishProblems />
       {meta.drafts && (
         <button
           type="button"
           className="builder-bar__publish-main"
-          disabled={!canPublish}
+          disabled={!canPublish || checking}
           data-tooltip={changed ? `Publish the draft to the site · ${shortcut.text}` : 'Nothing changed since the last publish'}
           aria-keyshortcuts={shortcut.aria}
-          onClick={() => void runtime.doc.run('publish')}
+          onClick={() => void publishPage(runtime)}
         >
-          {busy && busy !== 'rename' ? label[busy] : 'Publish changes'}
+          {checking ? 'Checking…' : busy ? busyLabel[busy] : publishLabel}
         </button>
       )}
       <MenuButton

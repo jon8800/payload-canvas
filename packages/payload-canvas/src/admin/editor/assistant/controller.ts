@@ -13,6 +13,7 @@ import { findBlock } from '../../../core'
 import type { Operation } from '../../../core/types'
 import { changedIds } from '../live'
 import type { Runtime } from '../runtime'
+import { allSelected } from '../selection'
 import { templateContext } from '../templates/state'
 import { createValueStore, type ValueStore } from '../valueStore'
 import {
@@ -326,6 +327,7 @@ export function createAssistant(runtime: Runtime, endpoint: string) {
       messages,
       layout: editor.layout,
       selectedId: editor.selectedId,
+      ...(editor.alsoSelected.length > 0 ? { selectedIds: allSelected(editor) } : {}),
       context: templateContext(runtime.template.get()),
       canvasWidth: editor.canvasWidth ?? (Math.round(runtime.frame.get().width) || null),
       // Localized layouts: the assistant reads and writes the locale the editor shows.

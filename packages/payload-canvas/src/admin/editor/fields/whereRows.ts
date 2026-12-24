@@ -6,6 +6,7 @@
 // values, unknown operators) returns null from `whereGroups`, and the field shows raw JSON, so
 // no part of a stored where is ever lost.
 
+import { isRecord } from '../../../core/plainObject'
 import type { VisibilityOperator } from '../../../core/visibility'
 import { pageTokenPath, queryTokenParam } from '../../../core/whereValues'
 
@@ -25,9 +26,6 @@ const ROW_OPERATORS = new Set([
   'like',
   'contains',
 ])
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isScalar = (value: unknown) => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
 

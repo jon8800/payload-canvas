@@ -5,32 +5,14 @@ import type { Block as PayloadBlockConfig } from 'payload'
 
 import { fromPayloadBlocks } from '../blocks/payload'
 import type { BlockDefinition, PartDefinition } from '../core/types'
+import { FORM_FIELD_CATEGORY, FORM_FIELD_PREFIX } from './names'
 import { FORM_CONDITIONS_FIELD } from './conditions'
 import { FORM_FIELD_ERROR_MESSAGE_KEY, FORM_FIELD_WIDTH_CLASSES, withHiddenWidth, withWidthClass } from './fieldSettings'
 
 /** `admin.custom.builderFieldName` on a field's `name`: the builder warns when a form with submissions renames it. */
 export const FIELD_NAME_MARKER = 'builderFieldName'
 
-/** Prefix of the builder types: the form-builder block `text` is the builder type `formText`. */
-export const FORM_FIELD_PREFIX = 'form'
-
-/** Name of the form settings region. The app's form frame marks the submit button with it. */
-export const FORM_SETTINGS_REGION = 'settings'
-
-/** Library category of the form field blocks. */
-export const FORM_FIELD_CATEGORY = 'Fields'
-
-/** The builder type of a form-builder field block: `text` -> `formText`. */
-export function formFieldType(slug: string): string {
-  return `${FORM_FIELD_PREFIX}${slug.charAt(0).toUpperCase()}${slug.slice(1)}`
-}
-
-/** The form-builder block slug of a builder type: `formText` -> `text`. Null for other types. */
-export function formFieldSlug(type: string): string | null {
-  if (!type.startsWith(FORM_FIELD_PREFIX) || type.length === FORM_FIELD_PREFIX.length) return null
-  const rest = type.slice(FORM_FIELD_PREFIX.length)
-  return rest.charAt(0) === rest.charAt(0).toUpperCase() ? `${rest.charAt(0).toLowerCase()}${rest.slice(1)}` : null
-}
+export { FORM_FIELD_CATEGORY, FORM_FIELD_PREFIX, FORM_SETTINGS_REGION, formFieldSlug, formFieldType } from './names'
 
 /** Labels and library tooltips of the known field types. Other blocks keep their own. */
 const KNOWN: Record<string, { label: string; icon: string; description: string }> = {

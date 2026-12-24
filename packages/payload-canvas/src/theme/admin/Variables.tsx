@@ -9,11 +9,12 @@ import type { TextFieldClientComponent, TextFieldClientProps } from 'payload'
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 
 import { builderViewPath } from '../../plugin/links'
+import type { ThemeScheme } from '../schemes'
 import { VARIABLE_TYPES, type ThemeVariable, type ThemeVariableType } from '../variables'
 import { ThemeColorField } from './ColorField'
 import { FieldShell } from './FieldShell'
 import { ThemeFontField } from './FontField'
-import './fields.scss'
+import './fields.css'
 
 /** `variables.2.value` → `variables.2`. */
 const rowPath = (path: string) => path.slice(0, path.lastIndexOf('.'))
@@ -66,6 +67,24 @@ function Preview({ type, value }: { type: ThemeVariableType; value: string }) {
 }
 
 /** The row label: preview, name, type and value. */
+/** A colour scheme's row: its background, text and brand colour, and its name. */
+export function ThemeSchemeRowLabel() {
+  const { data, rowNumber } = useRowLabel<ThemeScheme>()
+  const { background, foreground, primary } = data?.colors ?? {}
+  return (
+    <span className="theme-variable-label">
+      {background && (
+        <span className="theme-scheme-label" style={{ background, color: foreground ?? undefined }} aria-hidden="true">
+          Aa
+          {primary && <span style={{ background: primary }} />}
+        </span>
+      )}
+      <span className="theme-variable-label__name">{data?.name?.trim() || `Colour scheme ${(rowNumber ?? 0) + 1}`}</span>
+      {!background && <span className="theme-variable-label__meta">Save to fill in the colours</span>}
+    </span>
+  )
+}
+
 export function ThemeVariableRowLabel() {
   const { data, rowNumber } = useRowLabel<Partial<ThemeVariable>>()
   const type = asType(data?.type)

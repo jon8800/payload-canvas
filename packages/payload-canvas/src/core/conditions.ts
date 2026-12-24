@@ -13,7 +13,7 @@ import { isPlainObject } from './tree'
  * A sibling that is not there (`undefined`) counts as its field's `defaultValue`. A cleared sibling
  * (`null` or `''`) is tested as it is, as in Payload.
  *
- * `{ any: [...] }` holds when one of its conditions holds.
+ * `{ any: [...] }` holds when one of its conditions holds, `{ all: [...] }` when every one does.
  */
 export type BuilderCondition =
   | {
@@ -23,15 +23,17 @@ export type BuilderCondition =
       truthy?: boolean
     }
   | { any: BuilderCondition[] }
+  | { all: BuilderCondition[] }
 
 type SiblingField = { name?: string; defaultValue?: unknown }
 
 const isCondition = (value: unknown): value is BuilderCondition =>
-  isPlainObject(value) && (typeof value.field === 'string' || (Array.isArray(value.any) && value.any.every(isCondition)))
+  isPlainObject(value) && (typeof value.field === 'string' || [value.any, value.all].some((list) => Array.isArray(list) && list.every(isCondition)))
 
 /** The sibling fields a condition reads. */
 export function conditionFields(condition: BuilderCondition): string[] {
-  return 'any' in condition ? condition.any.flatMap(conditionFields) : [condition.field]
+  if ('any' in condition) return condition.any.flatMap(conditionFields)
+  return 'all' in condition ? condition.all.flatMap(conditionFields) : [condition.field]
 }
 
 /** The field's `admin.custom.builderCondition`, or null. */
@@ -52,6 +54,7 @@ export function conditionMet(
   siblingFields: readonly SiblingField[] = [],
 ): boolean {
   if ('any' in condition) return condition.any.some((one) => conditionMet(one, siblings, siblingFields))
+  if ('all' in condition) return condition.all.every((one) => conditionMet(one, siblings, siblingFields))
   let value = siblings[condition.field]
   if (value === undefined) {
     const fallback = siblingFields.find((f) => f.name === condition.field)?.defaultValue

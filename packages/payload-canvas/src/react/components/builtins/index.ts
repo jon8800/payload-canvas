@@ -107,8 +107,8 @@ export function builtinComponents(options: BuiltinComponentsOptions = {}): Block
     embed: withLabels(Embed, labels.embed),
     stickyRunway: Runway,
   }
+  components.icon = iconComponent(options.icons ?? {})
   if (options.icons) {
-    components.icon = iconComponent(options.icons)
     components.button = buttonComponent(options.icons)
   }
   // The menu is a default block: it joins the map only when the site gives it labels.

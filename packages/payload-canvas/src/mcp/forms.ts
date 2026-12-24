@@ -1,5 +1,5 @@
 // MCP tools for the forms of `@payloadcms/plugin-form-builder` (`websiteBuilder({ forms })`):
-// listForms, getForm, createForm, editFormFields, updateFormSettings.
+// listForms, getForm, createForm, editFormFields, updateFormSettings, listIntegrationChoices.
 //
 // Field edits are commits to the form's live session, the same path as the form builder's own
 // edits, so an open form builder shows them at once. Settings go through the regions' fields
@@ -12,6 +12,8 @@ import { z } from 'zod'
 import type { Layout, Operation } from '../core/types'
 import { normalizeLayout } from '../core/tree'
 import { FORM_FIELDS_FIELD } from '../plugin/forms'
+import { formIntegrationsForAgent, integrationChoicesForAgent } from '../forms/integrations/agents'
+import { formIntegrationsOf } from '../forms/integrations/runtime'
 import { formFieldOps, formFieldsOf, formFieldTypes, FORM_FIELDS_GUIDE, type FormFieldChange } from '../forms/fieldOps'
 import { formSettingsChanges, formSettingsView, FORM_SETTINGS_GUIDE } from '../forms/settings'
 import { builderConfigOf } from '../live/document'
@@ -81,7 +83,7 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
     name: 'listForms',
     routing: { kind: 'collection', action: 'read' },
     description:
-      'Lists the site\'s forms (contact, newsletter, booking, …): id, title, the field names and the link to the form builder. Then getForm reads one form, editFormFields changes its fields, updateFormSettings its title, confirmation and emails, createForm makes a new one. A page shows a form with a "form" block that points at its id.',
+      'Lists the site\'s forms (contact, newsletter, booking, …): id, title, the field names and the link to the form builder. Then getForm reads one form, editFormFields changes its fields, updateFormSettings its title, confirmation, emails and integrations, createForm makes a new one. A page shows a form with a "form" block that points at its id.',
     parameters: { collection: collectionArg, search: z.string().optional().describe('Only forms whose title contains this text.') },
     handler: async (args, req) => {
       const config = formsConfig(req)
@@ -121,7 +123,7 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
     name: 'getForm',
     routing: { kind: 'collection', action: 'read' },
     description:
-      'Reads one form: its fields in order (id, type, name, label, required, className (its classes, width included), placeholder, defaultValue, options, message text, display conditions and `shows`, the conditions in words), the field types this site offers (`fieldTypes`, with their props), the settings (title, submit button, confirmation, redirect, emails, spam protection) and `editorUrl`, the form builder where a person sees your changes live. Includes unsaved edits of people who have the form open. The result\'s `guide` explains fields, conditions and settings.',
+      'Reads one form: its fields in order (id, type, name, label, required, className (its classes, width included), placeholder, defaultValue, options, message text, display conditions and `shows`, the conditions in words), the field types this site offers (`fieldTypes`, with their props), the settings (title, submit button, confirmation, redirect, emails, spam protection), where the form sends its answers (`integrations`: the services this site offers, the connections, and whether each integration of the form is ready) and `editorUrl`, the form builder where a person sees your changes live. Includes unsaved edits of people who have the form open. The result\'s `guide` explains fields, conditions and settings.',
     parameters: { collection: collectionArg, id: idArg },
     handler: async (args, req) => {
       const config = formsConfig(req)
@@ -140,6 +142,7 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
         title: doc.title,
         fields: formFieldsOf(layout),
         settings: formSettingsView(doc, config.settings),
+        ...(await formIntegrationsForAgent(req, doc)),
         fieldTypes: formFieldTypes(config.definitions),
         editorUrl: editorUrl(req, doc.id),
         guide: `${FORM_FIELDS_GUIDE}\n\n${FORM_SETTINGS_GUIDE}`,
@@ -185,7 +188,7 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
     name: 'updateFormSettings',
     routing: { kind: 'collection', action: 'update' },
     description: [
-      'Changes the settings of a form (not its fields: editFormFields does those). Saves at once; an open form builder shows the new settings.',
+      'Changes the settings of a form (not its fields: editFormFields does those): title, confirmation, emails, and where it sends its answers (integrations: Slack, Mailchimp, a webhook, …). Saves at once; an open form builder shows the new settings.',
       FORM_SETTINGS_GUIDE,
     ].join('\n\n'),
     parameters: {
@@ -221,7 +224,27 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
         runtime: liveRuntimeOf(req.payload),
       })
       if (!result.ok) return fail(result.error, result.errors ?? result.conflicts)
-      return text({ ok: true, changed: result.changed, settings: formSettingsView(result.values, config.settings) })
+      const status = 'integrations' in ((args.settings ?? {}) as object) ? await formIntegrationsForAgent(req, { ...doc, ...result.values }) : null
+      return text({ ok: true, changed: result.changed, settings: formSettingsView(result.values, config.settings), ...(status ? { integrationStatus: status.integrationStatus } : {}) })
+    },
+  }
+
+  const listIntegrationChoices: BuilderMcpTool = {
+    name: 'listIntegrationChoices',
+    routing: { kind: 'collection', action: 'update' },
+    description:
+      'Reads the choices of a form integration from the service itself, with the site\'s saved key: the audiences of Mailchimp (type "mailchimp", option "audience"), the contact lists of Brevo (type "brevo", option "lists"). Leave `option` out for the service\'s contact fields (the keys of `mapping`). Use the returned `value` in updateFormSettings. Never returns a key.',
+    parameters: {
+      collection: collectionArg,
+      type: z.string().min(1).describe('The integration type, e.g. "mailchimp".'),
+      option: z.string().optional().describe('The option to list choices for, e.g. "audience".'),
+      connection: z.string().optional().describe('The connection id, when the service has several.'),
+      options: z.record(z.string(), z.unknown()).optional().describe('The options chosen so far. Mailchimp needs { "audience": … } to list its fields.'),
+    },
+    handler: async (args, req) => {
+      if (!formIntegrationsOf(req.payload)) return fail('Form integrations are off on this site.')
+      const answer = await integrationChoicesForAgent(req, args)
+      return 'error' in answer ? fail(String(answer.error)) : text(answer)
     },
   }
 
@@ -293,5 +316,5 @@ export function formMcpTools(ctx: FormToolsContext): BuilderMcpTool[] {
     },
   }
 
-  return [listForms, getForm, createForm, editFormFields, updateFormSettings]
+  return [listForms, getForm, createForm, editFormFields, updateFormSettings, listIntegrationChoices]
 }

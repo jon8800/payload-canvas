@@ -23,7 +23,7 @@ import { useValue } from '../../valueStore'
 import type { DocumentScreen } from '../document'
 import { DrawerRouter, drawerRouterSupport, warnDrawerFallback, type DrawerNavigation } from './DrawerRouter'
 import { withoutUndefinedLocale } from './drawerRouterSupport'
-import './screens.scss'
+import './screens.css'
 
 /** A screen below the document's admin path: `['versions']`, `['versions', id]` or `['api']`. */
 type Route = { path: string[]; search: string }

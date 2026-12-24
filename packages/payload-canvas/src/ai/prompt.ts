@@ -3,11 +3,14 @@
 // per-request data, so it caches (tools + system are the cached prefix). Everything that changes per
 // request (layout, selection, canvas width, template sample) goes into the context message.
 
+import { SCHEMES_NOTE } from '../theme/schemes'
 import { isRichText, richTextToPlain } from '../core/bindings'
 import { localeLabel } from '../core/locale'
 import { sectionVersions } from '../core/sections'
 import type { BlockDefinition, Layout, LocaleSettings, SectionDefinition, StyleTokens, TemplateContext, ThemeToken } from '../core/types'
 import { BINDINGS_GUIDE, describeBlock, layoutGuide, outline } from '../mcp/shared'
+import { AB_TESTS_GUIDE } from '../abtests/agent'
+import { AB_TEST_BLOCK } from '../abtests/shared'
 import { componentProperties } from '../core/components'
 import { formFieldTypes, FORM_FIELDS_GUIDE } from '../forms/fieldOps'
 
@@ -66,6 +69,10 @@ function stylingGuide(tokens: StyleTokens | null): string {
   if (tokens.radius.length > 0) lines.push(`- Radius (rounded-<name>): ${names(tokens.radius)}.`)
   if (tokens.shadows.length > 0) lines.push(`- Shadows (shadow-<name>): ${names(tokens.shadows)}.`)
   if (tokens.containers.length > 0) lines.push(`- Container widths (max-w-<name>): ${names(tokens.containers)}.`)
+  const schemes = tokens.schemes ?? []
+  if (schemes.length > 0) {
+    lines.push(`- Colour schemes: ${schemes.map((s) => `${s.id} (${s.label})`).join(', ')}. ${SCHEMES_NOTE}`)
+  }
   const variables = tokens.variables ?? []
   if (variables.length > 0) {
     const list = variables.slice(0, 60).map((v) => `${v.name} (${v.type}: ${v.value}${v.darkValue ? `, dark ${v.darkValue}` : ''})`)
@@ -152,6 +159,7 @@ RICH TEXT
     stylingGuide(catalog.tokens),
     layoutGuide('the block catalog'),
     ANIMATIONS_GUIDE,
+    ...(catalog.blocks.some((block) => block.type === AB_TEST_BLOCK) ? [`A/B TESTS\n${AB_TESTS_GUIDE}\nYou cannot publish: tell the user to press Start test in the test's panel.`] : []),
     ...(catalog.bindings ? [BINDINGS_GUIDE] : []),
     `BLOCK CATALOG (JSON). Every block type you can use, with its props, slots, description and an example. getBlockSchema returns the exact JSON Schema of one type.\n${JSON.stringify(catalog.blocks.map(describeBlock))}`,
     sectionCatalog(catalog.sections, catalog.savedSections === true),
@@ -165,7 +173,7 @@ RICH TEXT
  * The system prompt of the form builder (`websiteBuilder({ forms })`): the assistant edits a
  * form's fields, not a page. `blocks` are the form's field types.
  */
-export function formSystemPrompt(catalog: { blocks: BlockDefinition[]; instructions?: string }): string {
+export function formSystemPrompt(catalog: { blocks: BlockDefinition[]; instructions?: string; integrations?: boolean }): string {
   const parts = [
     `You are the AI assistant inside a form builder for Payload CMS. The user has one form open (a contact form, a booking request, a survey) and asks you to change its fields: add, rename, reorder or remove questions, make them required, set their options, display conditions and classes (the width too). You make those changes with your tools.
 
@@ -173,7 +181,11 @@ HOW YOUR EDITS WORK
 - editFormFields changes the open form. Each change appears in the form builder at once. You never save: the builder saves as usual, and the user can undo your whole reply in one step.
 - Each user message comes with an <editor_context> block: the form's fields as a layout JSON (each block is one field; its type is "form" plus the field type, e.g. "formEmail"; its props are the field's values). The newest context block is the truth. getForm returns the fields in a simpler shape.
 - "this" and "the selected field" mean the selected block.
-- You cannot change the form's settings (title, submit button, confirmation message, emails, spam protection). When the user asks for one, tell them to click an empty spot of the canvas: the right panel then shows the form settings.
+- You cannot change the form's settings (title, submit button, confirmation message, emails, spam protection). When the user asks for one, tell them to click an empty spot of the canvas: the right panel then shows the form settings.${
+      catalog.integrations
+        ? '\n- You can change where the form sends its answers (Slack, Mailchimp, a webhook): getFormIntegrations and setFormIntegrations. These save at once, outside the undo. You never see or set keys: an admin adds them under "Form integrations" in the admin.'
+        : ''
+    }
 
 HOW TO WORK
 1. Start with one short sentence that says what you are going to do.
@@ -200,6 +212,8 @@ export type ContextInput = {
   title?: string
   layout: Layout
   selectedId?: string | null
+  /** Every selected block when there are several. */
+  selectedIds?: readonly string[]
   /** Ids from the root to the selected block, with types, e.g. ["section b_1", "heading b_2"]. */
   selectedPath?: string[]
   canvasWidth?: number | null
@@ -314,6 +328,7 @@ export function contextText(input: ContextInput): string {
   if (input.selectedId) {
     const path = input.selectedPath?.length ? ` Path from the page root: ${input.selectedPath.join(' > ')}.` : ' (not found in the layout)'
     lines.push(`Selected block: ${input.selectedId}.${path}`)
+    if (input.selectedIds && input.selectedIds.length > 1) lines.push(`${input.selectedIds.length} blocks are selected: ${input.selectedIds.join(', ')}. "These" or "them" means all of them.`)
   } else {
     lines.push('Selected block: none.')
   }

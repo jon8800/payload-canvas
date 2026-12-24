@@ -75,9 +75,21 @@ let table: RedirectTable | null = null
 let nextLoadAt = 0
 let loading: Promise<RedirectTable | null> | null = null
 
+/** Of the target page or post only the slug: not its layout, which is most of the document. */
+const REDIRECT_QUERY = new URLSearchParams({
+  pagination: 'false',
+  depth: '1',
+  'select[from]': 'true',
+  'select[to]': 'true',
+  'select[type]': 'true',
+  'select[isRegex]': 'true',
+  'populate[pages][slug]': 'true',
+  'populate[posts][slug]': 'true',
+}).toString()
+
 async function load(serverURL: string): Promise<RedirectTable | null> {
   try {
-    const res = await fetch(`${serverURL}/api/redirects?pagination=false&depth=1`, { cache: 'no-store' })
+    const res = await fetch(`${serverURL}/api/redirects?${REDIRECT_QUERY}`, { cache: 'no-store' })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const { docs } = (await res.json()) as { docs?: RedirectDoc[] }
     table = buildRedirectTable(docs ?? [])

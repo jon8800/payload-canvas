@@ -2,10 +2,9 @@
 // (the revalidation imports next/cache).
 
 import { revalidatePath, revalidateTag } from 'next/cache'
-import { clearAgainAfterResponse } from '../core/clearAgain'
+import { clearAgainAfterResponse } from '../plugin/clearAgain'
 import {
   APIError,
-  type Access,
   type CollectionAfterChangeHook,
   type CollectionAfterDeleteHook,
   type CollectionBeforeChangeHook,
@@ -16,6 +15,7 @@ import {
 } from 'payload'
 
 import { isTailwindUtility } from '../css'
+import { designAccess } from '../plugin/access'
 import { classesConfigOf, DEFAULT_CLASSES_CACHE_TAG, type ClassesOptions } from './config'
 import { storeClassesSheet } from './sheet'
 import { classNameProblem, cssProblem, FORCE_DELETE_CLASS_CONTEXT, normalizeStyles, plural, withPreviousName } from './shared'
@@ -23,8 +23,6 @@ import { classUsage } from './usage'
 
 /** `context` flag: skip the stylesheet compile in this save (a batch compiles once at its end). */
 export const SKIP_CLASSES_SHEET_CONTEXT = 'builderSkipClassesSheet'
-
-const signedIn: Access = ({ req }) => Boolean(req.user)
 
 /** Form, no Tailwind utility with the name, unique among the latest drafts too. */
 const validateName: Validate<string | null | undefined> = async (value, options) => {
@@ -148,7 +146,7 @@ export function classesCollection(slug: string, options: ClassesOptions = {}): C
   return {
     slug,
     labels: { singular: 'Class', plural: 'Classes' },
-    access: { read: signedIn, create: signedIn, update: signedIn, delete: signedIn, ...options.access },
+    access: { read: designAccess, create: designAccess, update: designAccess, delete: designAccess, ...options.access },
     admin: {
       useAsTitle: 'name',
       defaultColumns: ['name', 'label', 'group', '_status', 'updatedAt'],

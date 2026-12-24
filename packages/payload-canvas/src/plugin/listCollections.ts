@@ -4,6 +4,7 @@ import { listCollectionField, pickedDocumentsField } from '../blocks/defaults'
 import { COLLECTION_LIST_BLOCK, REPEAT_BLOCK } from '../core/bindings'
 import { withInlineBlocks } from '../core/blocks'
 import type { BlockDefinition } from '../core/types'
+import { uniqueBlocks } from '../core/uniqueBlocks'
 
 /**
  * The collection list block shows only the given collections (see `listableCollections`): its
@@ -63,5 +64,5 @@ function withSectionRef(blocks: BlockDefinition[], slug: string | null): BlockDe
  * A site's own list does not need it: `validateLayout` applies `withInlineBlocks` itself.
  */
 export function prepareBlocks(blocks: BlockDefinition[], listCollections: string[] = [], sectionsCollection: string | null = null): BlockDefinition[] {
-  return withInlineBlocks(withSectionRef(listCollectionsOf(blocks, listCollections), sectionsCollection))
+  return withInlineBlocks(withSectionRef(listCollectionsOf(uniqueBlocks(blocks), listCollections), sectionsCollection))
 }

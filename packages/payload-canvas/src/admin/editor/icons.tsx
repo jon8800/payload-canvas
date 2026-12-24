@@ -180,6 +180,21 @@ const PATHS = {
       <path d="m9.5 11.5 2-2M10 9.25l.5-.5a1.25 1.25 0 0 1 1.75 1.75l-.5.5M11 13.75l-.5.5a1.25 1.25 0 0 1-1.75-1.75l.5-.5" />
     </>
   ),
+  // Two versions side by side, the second one picked.
+  abTest: (
+    <>
+      <rect x="1.5" y="3" width="5.5" height="10" rx="1" opacity={0.45} />
+      <rect x="9" y="3" width="5.5" height="10" rx="1" />
+      <path d="m10.5 8 1 1 1.75-2" />
+    </>
+  ),
+  // One version.
+  abVariant: (
+    <>
+      <rect x="3.5" y="2.5" width="9" height="11" rx="1" />
+      <path d="M6 6h4M6 8.5h4" opacity={0.45} />
+    </>
+  ),
   // Four diamonds: a component (a saved section with properties) and its properties.
   component: <path d="M8 1.75 10.25 4 8 6.25 5.75 4ZM12 5.75 14.25 8 12 10.25 9.75 8ZM8 9.75 10.25 12 8 14.25 5.75 12ZM4 5.75 6.25 8 4 10.25 1.75 8Z" />,
   // Dynamic blocks (templates and binding)
@@ -452,6 +467,8 @@ const PATHS = {
   rename: <path d="M2.5 12.5h11M3.5 10.5 10 4l2 2-6.5 6.5h-2v-2Z" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
   check: <path d="m3 8.5 3 3 7-7" />,
+  checklist: <path d="m2 4.25 1.25 1.25L5.5 3M2 10.75 3.25 12l2.25-2.5M8.5 4.5H14M8.5 11H14" />,
+  refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.75-4M13.5 1.75V4.5h-2.75" />,
   hash: <path d="M3 6h10.5M2.5 10H13M6.75 2.5l-1 11M10.25 2.5l-1 11" />,
   keyboard: (
     <>

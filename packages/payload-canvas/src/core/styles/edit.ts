@@ -97,7 +97,7 @@ export function styleClass(
  * - The class is replaced in place. A new shorthand takes the place of the first side it removes.
  *   Any other new class goes at the end. Duplicates for the same property
  *   and variant are removed. A replaced important class stays important unless `important` is given.
- * - Classes with unknown variants (dark:, group-hover:) are never touched.
+ * - Classes with unknown variants (dark:, peer-hover:) are never touched.
  */
 export function setStyleValue(
   className: string,

@@ -7,7 +7,7 @@ import { isRichText, richTextToPlain, withoutBoundRequired } from '../core/bindi
 import { contentModeProblem } from '../core/contentMode'
 import { createId } from '../core/ids'
 import { MOTION_KINDS, MOTION_SPECS, type MotionKind } from '../core/motion'
-import { blockJsonSchema } from '../core/schema'
+import { singleBlockJsonSchema } from '../core/schema'
 import { indexLayout, isPlainObject, subtreeIds } from '../core/tree'
 import { resolveLayoutLocale, stampLocale, untranslatedKeys } from '../core/locale'
 import type { BindingField, Block, BlockDefinition, Layout, LocaleSettings, Operation, SectionDefinition } from '../core/types'
@@ -20,6 +20,10 @@ import { resolveOperations, splitLayoutErrors } from '../live/apply'
 import { componentListing, isRootParentId, missingContent, sectionInsertOps, sectionToInsert, variantsListing } from '../mcp/shared'
 import { findSectionVersion } from '../core/sections'
 import { formFieldSlug } from '../forms/blocks'
+import type { AgentIntegrations } from '../forms/integrations/agents'
+import { FORM_INTEGRATIONS_GUIDE } from '../forms/integrations/guide'
+import { createAbTestOps, pickWinnerOps, versionBlocks, type CreateAbTestInput } from '../abtests/agent'
+import { AB_GOALS, AB_TEST_BLOCK } from '../abtests/shared'
 import { formFieldOps, formFieldsOf, formFieldTypes, FORM_FIELDS_GUIDE, type FormFieldChange } from '../forms/fieldOps'
 
 /** One image (or file) of the media library, as the assistant sees it. */
@@ -52,11 +56,15 @@ export type ToolEnv = {
   generateImage?: (input: { prompt: unknown; aspectRatio?: unknown; alt?: unknown }) => Promise<GenerateImageOutcome>
   /** The upload collection images come from and go to. Default "media". */
   mediaCollection?: string
+  /** The A/B tests of a layout with their numbers (`describeTests`). Left out: the tests of the page without numbers. */
+  abTestResults?: (layout: Layout) => Promise<unknown[]>
   /**
    * The open document is a form (`websiteBuilder({ forms })`): `blocks` are its field types, and
    * the tools are getForm, getBlockSchema and editFormFields (forms/fieldOps.ts).
    */
   form?: boolean
+  /** The open form's integrations (forms/integrations/agents.ts). Left out: they are off. */
+  formIntegrations?: AgentIntegrations
 }
 
 /** Result of one tool call. `ops` is set when the call changed the layout. */
@@ -364,6 +372,32 @@ function formToolDefinitions(env: ToolEnv): AiToolDefinition[] {
         required: ['changes'],
       },
     },
+    ...(env.formIntegrations ? integrationToolDefinitions() : []),
+  ]
+}
+
+function integrationToolDefinitions(): AiToolDefinition[] {
+  return [
+    {
+      name: 'getFormIntegrations',
+      description: 'Returns where the open form sends its answers (Slack, Mailchimp, a webhook, …): its integrations, whether each is ready, the services this site offers (`integrationTypes`) and the connections by id and name. Never a key.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      strict: true,
+    },
+    {
+      name: 'listIntegrationChoices',
+      description: 'Reads the choices of an integration option from the service, e.g. type "mailchimp", option "audience". Leave `option` out for the service\'s contact fields (the keys of `mapping`).',
+      inputSchema: {
+        type: 'object',
+        properties: { type: { type: 'string' }, option: { type: 'string' }, connection: { type: 'string' }, options: { type: 'object', description: 'The options chosen so far.' } },
+        required: ['type'],
+      },
+    },
+    {
+      name: 'setFormIntegrations',
+      description: `Sets the integrations of the open form. It saves at once, and the user's undo of your reply does not undo it: say so when you use it. Call getFormIntegrations first.\n\n${FORM_INTEGRATIONS_GUIDE}`,
+      inputSchema: { type: 'object', properties: { integrations: { type: 'array', items: { type: 'object' } } }, required: ['integrations'] },
+    },
   ]
 }
 
@@ -570,6 +604,46 @@ export function toolDefinitions(env: ToolEnv): AiToolDefinition[] {
       strict: true,
     },
   )
+  if (types.includes(AB_TEST_BLOCK)) {
+    tools.push(
+      {
+        name: 'createAbTest',
+        description:
+          'Makes an A/B test from blocks of the open page: they become version A, and a copy version B. Returns version B\'s blocks with their new ids: change them next with applyOperations. See A/B TESTS.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            blockIds: { type: 'array', items: { type: 'string' }, description: 'The block to test (a whole section works best), or several that sit next to each other.' },
+            name: { type: ['string', 'null'], description: 'A name for people, e.g. "Shorter headline".' },
+            goal: { type: ['string', 'null'], enum: [...AB_GOALS, null], description: 'What counts. Default "click": a link or button in the test.' },
+            goalPage: { type: ['string', 'null'], description: 'For "visit": the address, e.g. "/thanks".' },
+            goalEvent: { type: ['string', 'null'], description: 'For "event": the name the site reports.' },
+            goalBlocks: { type: ['array', 'null'], items: { type: 'string' }, description: 'For "block": ids of the blocks to click.' },
+          },
+          required: ['blockIds'],
+          additionalProperties: false,
+        },
+        strict: true,
+      },
+      {
+        name: 'getAbTestResults',
+        description: 'The A/B tests of the open page with their numbers and a "summary" sentence for people. Only the verdict "winner" names a winner.',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        strict: true,
+      },
+      {
+        name: 'pickAbTestWinner',
+        description: 'Ends an A/B test: the blocks of one version take the place of the test. Only when the user asks for it.',
+        inputSchema: {
+          type: 'object',
+          properties: { testId: { type: 'string', description: 'The id of the abTest block.' }, version: { type: 'string', description: '"A", "B", "C" or "D".' } },
+          required: ['testId', 'version'],
+          additionalProperties: false,
+        },
+        strict: true,
+      },
+    )
+  }
   const sourceSlugs = Object.keys(env.bindingSources ?? {})
   if (sourceSlugs.length > 0) {
     tools.push({
@@ -601,6 +675,9 @@ export const RUNNING_SUMMARY: Record<string, string> = {
   getBindingSources: 'Reading document fields',
   getForm: 'Reading the form',
   editFormFields: 'Editing the form',
+  createAbTest: 'Making an A/B test',
+  getAbTestResults: 'Reading the test results',
+  pickAbTestWinner: 'Keeping one version',
 }
 
 // ---------------------------------------------------------------------------
@@ -836,10 +913,27 @@ export async function runTool(name: string, rawInput: unknown, workspace: Worksp
       )
     }
 
+    case 'getFormIntegrations': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      return ok(await env.formIntegrations.read(), 'Read the integrations')
+    }
+
+    case 'listIntegrationChoices': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      const answer = await env.formIntegrations.choices(input)
+      return 'error' in answer ? fail(String(answer.error), 'Integrations') : ok(answer, 'Read the choices of a service')
+    }
+
+    case 'setFormIntegrations': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      const result = await env.formIntegrations.write(parseJson(input.integrations))
+      return 'error' in result ? fail(String(result.error), 'Integrations not saved') : ok(result, 'Saved the integrations')
+    }
+
     case 'getBlockSchema': {
       const def = env.blocks.find((b) => b.type === input.type)
       if (!def) return fail(`Unknown block type "${String(input.type)}"`, 'Block schema', { known: env.blocks.map((b) => b.type) })
-      return ok(blockJsonSchema(def, env.blocks), `Read the ${def.label} schema`)
+      return ok(singleBlockJsonSchema(def, env.blocks), `Read the ${def.label} schema`)
     }
 
     case 'listSections': {
@@ -927,6 +1021,29 @@ export async function runTool(name: string, rawInput: unknown, workspace: Worksp
         describeOps(result.ops),
         result.ops,
       )
+    }
+
+    case 'createAbTest': {
+      const planned = createAbTestOps(workspace.layout, env.blocks, input as CreateAbTestInput)
+      if (!planned.ok) return fail(planned.error, 'No test made')
+      const result = workspace.apply(planned.ops, { copies: true })
+      if (!result.ok) return fail(result.error, 'No test made', result.errors)
+      return ok(
+        { ok: true, testId: planned.testId, versionB: { id: planned.versionId, blocks: versionBlocks(planned.ops, planned.versionId) } },
+        'Made an A/B test',
+        result.ops,
+      )
+    }
+
+    case 'getAbTestResults':
+      return ok({ tests: (await env.abTestResults?.(workspace.layout)) ?? [] }, 'Read the test results')
+
+    case 'pickAbTestWinner': {
+      const planned = pickWinnerOps(workspace.layout, env.blocks, input.testId, input.version)
+      if (!planned.ok) return fail(planned.error, 'Nothing changed')
+      const result = workspace.apply(planned.ops, { copies: true })
+      if (!result.ok) return fail(result.error, 'Nothing changed', result.errors)
+      return ok({ ok: true, kept: input.version }, `Kept version ${String(input.version)}`, result.ops)
     }
 
     case 'findBlocks': {

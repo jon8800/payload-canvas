@@ -6,6 +6,7 @@
 
 import type { Rect } from '../../../core/types'
 import type { Runtime } from '../runtime'
+import { allSelected } from '../selection'
 import { createValueStore, type ValueStore } from '../valueStore'
 import type { Point } from './Menu'
 
@@ -39,7 +40,8 @@ export const renameRequest = perEditor<RenameRequest | null>(null)
 /** Selects the block and opens its menu at `at` (admin viewport pixels). */
 export function openBlockMenu(runtime: Runtime, id: string, at: Point, origin: MenuOrigin) {
   // A new selection closes the other menus first (the dismiss signal), then this one opens.
-  if (runtime.store.getState().selectedId !== id) runtime.store.select(id)
+  // On one of several selected blocks the menu acts on all of them, so the selection stays.
+  if (!allSelected(runtime.store.getState()).includes(id)) runtime.store.select(id)
   blockMenuRequest(runtime).set({ id, at, origin })
 }
 

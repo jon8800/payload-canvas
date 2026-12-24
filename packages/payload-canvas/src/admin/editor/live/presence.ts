@@ -113,8 +113,6 @@ export function distinctInitials(names: string[]): Map<string, string> {
   return result
 }
 
-export const EMPTY_AWARENESS: Awareness = { selectedId: null, hoveredId: null, cursor: null, canvasWidth: null }
-
 function sameCursor(a: CollaboratorCursor | null, b: CollaboratorCursor | null): boolean {
   if (a === b) return true
   if (!a || !b) return false

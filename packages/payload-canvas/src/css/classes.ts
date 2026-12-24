@@ -9,7 +9,7 @@
 //
 // Cascade: the rules stay in `@layer utilities`, unscoped. Load the stylesheet after the site's CSS
 // (it overrides a code `@utility` with the same name) and before the page's generated CSS (a
-// block's own utilities beat its class). See the README section "Editable classes".
+// block's own utilities beat its class). See the docs section "Editable classes".
 
 import { classNameProblem, classTokens, cssProblem, INTERNAL_CLASS_PREFIX, splitClassToken, type ClassStyleSource } from '../classes/shared'
 import type { CanvasCssInput, TailwindPlugins } from './index'

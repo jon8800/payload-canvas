@@ -2,11 +2,12 @@
 
 import { useField, useFormFields } from '@payloadcms/ui'
 import type { JSONFieldClientProps } from 'payload'
+import { useLayoutEffect } from 'react'
 
 import { TEMPLATE_TARGET_FIELD } from '../core/bindings'
 import { WhereField } from './editor/fields/WhereField'
-import './editor/fields/fields.scss'
-import './templateConditions.scss'
+import './editor/fields/fields.css'
+import './templateConditions.css'
 
 /** The conditions test the document itself: a date value may be relative to now, nothing else. */
 const DATE_ONLY = { date: true }
@@ -18,6 +19,7 @@ const DATE_ONLY = { date: true }
  */
 export function TemplateConditionsField(props: JSONFieldClientProps) {
   const path = props.path ?? props.field.name
+  useLayoutEffect(() => document.body.setAttribute('data-builder-conditions', ''), [])
   const { value, setValue } = useField<unknown>({ path })
   const target = useFormFields(([fields]) => fields[TEMPLATE_TARGET_FIELD]?.value)
   const label = typeof props.field.label === 'string' ? props.field.label : 'Conditions'

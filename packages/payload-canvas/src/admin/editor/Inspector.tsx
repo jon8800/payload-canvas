@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckboxInput, TextareaInput, TextInput } from '@payloadcms/ui'
-import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 
 import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText, parseStyleText, styleNameProblem, styleText } from '../../core'
 import { AttrBindSlot, useBindingScope } from './templates/Bindable'
@@ -19,13 +19,13 @@ import { blockName, typeName } from './names'
 import { RenameInput } from './Outline'
 import { EditingBanner } from './live/PresenceUI'
 import { LocaleNote } from './locale/LocaleField'
-import { MotionPanel } from './motion/MotionPanel'
-import { AssistantPanel } from './assistant/AssistantPanel'
 import { useAccessRefresh } from './fields/access'
 import { InputError } from './fields/CheckedInputs'
 import { BlockContentFields } from './renderField'
 import { useRuntime, type InspectorTab, type Runtime } from './runtime'
 import { storesBuilderData, storesClasses } from './actions'
+import { isMulti } from './selection'
+import { SelectionPane } from './SelectionPane'
 import type { ShortcutId } from './shortcuts'
 import { ShortcutTips } from './ShortcutList'
 import { useEditor } from './store'
@@ -34,7 +34,7 @@ import { writeClassName } from './styles/context'
 import { breakpointWidths, useStyleTokens, withFallback } from './styles/tokens'
 import { FieldSection } from './fields/GroupField'
 import { displayValue, hiddenRanges, SCREEN_RANGES, setHiddenOn, type ScreenRange } from './screenHide'
-import './advanced.scss'
+import './advanced.css'
 import { Select } from './ui/Select'
 import { usePayloadControlNames } from './ui/payloadA11y'
 import { useOptionalValue, useValue, useValueSelector } from './valueStore'
@@ -42,11 +42,20 @@ import { RegionPane } from './regions/RegionPane'
 import { FramePartPane } from './parts/FramePartPane'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { ComponentBanner, ComponentValuesPanel } from './sections/ComponentFields'
+import { AB_TEST_BLOCK } from '../../abtests/shared'
+import { AbTestBanner, AbTestPanel, AbTestSettings, isAbBlock } from './abtest/AbTestPanel'
+
+// Panels most sessions never open load when they do. A pause of a few milliseconds, once.
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })))
+const MotionPanel = lazy(() => import('./motion/MotionPanel').then((m) => ({ default: m.MotionPanel })))
 
 export function Inspector() {
   const runtime = useRuntime()
   const { inspectorRef } = runtime
   const tab = useValue(runtime.inspectorTab)
+  // Once opened, the assistant stays mounted, so its scroll position and draft stay too.
+  const [assistantOpened, setAssistantOpened] = useState(false)
+  if (tab === 'assistant' && !assistantOpened) setAssistantOpened(true)
   const setTab = (next: InspectorTab) => (next === 'assistant' ? runtime.toggleAssistant(true) : runtime.inspectorTab.set(next))
   // Field access: ask the server again after edits to blocks with access rules.
   useAccessRefresh()
@@ -72,7 +81,11 @@ export function Inspector() {
         <ComponentBanner />
         <BlockPane />
       </div>
-      {runtime.assistant && <AssistantPanel hidden={tab !== 'assistant'} />}
+      {runtime.assistant && assistantOpened && (
+        <Suspense fallback={null}>
+          <AssistantPanel hidden={tab !== 'assistant'} />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -104,13 +117,13 @@ function EmptyState() {
 const TAB_STORAGE_KEY = 'payload-builder:inspector-tab'
 const TAB_PICKS_STORAGE_KEY = 'payload-builder:inspector-tab-by-type'
 
-/** The tab the user last chose, kept in this browser. Styles first, as in Webflow. */
-function readTabChoice(): BlockTab {
+/** The tab the user last chose, kept in this browser. Null before the first choice. */
+function readTabChoice(): BlockTab | null {
   try {
     const value = localStorage.getItem(TAB_STORAGE_KEY)
-    return BLOCK_TABS.includes(value as BlockTab) ? (value as BlockTab) : 'styles'
+    return BLOCK_TABS.includes(value as BlockTab) ? (value as BlockTab) : null
   } catch {
-    return 'styles'
+    return null
   }
 }
 
@@ -139,11 +152,12 @@ function BlockPane() {
   // Edits to the shown block stay synchronous, so a controlled input never lags behind typing.
   const selectedId = useEditor(runtime.store, (s) => s.selectedId)
   const shownId = useDeferredValue(selectedId)
+  const several = useDeferredValue(useEditor(runtime.store, isMulti))
   // The block in the editor's locale: the inspector shows and edits that locale's values.
   const block = useEditor(runtime.store, (s) => (shownId ? findBlock(s.view, shownId) : null))
   // The user's tab stays chosen across visits: per block type, and the last pick for the rest
   // (like Webflow's Style panel). A block type's `defaultTab` comes before the last pick.
-  const [chosen, setChosen] = useState<BlockTab>(() => (typeof window === 'undefined' ? 'styles' : readTabChoice()))
+  const [chosen, setChosen] = useState<BlockTab | null>(() => (typeof window === 'undefined' ? null : readTabChoice()))
   const [picks, setPicks] = useState<TabPicks>(() => (typeof window === 'undefined' ? {} : readTabPicks()))
   const focusRequest = useValue(runtime.focusRequest)
   // A selected page region shows its own pane.
@@ -192,20 +206,30 @@ function BlockPane() {
     return shownRegion && runtime.regions ? <RegionPane key={shownRegion} regions={runtime.regions} name={shownRegion} /> : <EmptyState />
   }
 
+  if (several && !contentMode) return <SelectionPane />
+
   return (
     // `key` remounts the inputs per block, so input state (loaded documents) never leaks between blocks.
     <div key={block.id} className="builder-editor__block-pane">
       <BlockHeader block={block} />
       <BlockProblems blockId={block.id} />
       <EditingBanner blockId={block.id} />
+      <AbTestBanner blockId={block.id} />
       <LocaleNote blockId={block.id} tab={tab} />
       {/* A Payload blocks field holds the blocks' own fields only: no tabs, the content shows; blocks with class keys add Styles. */}
       {!contentMode && tabs.length > 1 && <Tabs value={tab} onChange={setTab} options={tabs.map((id) => ({ id, label: TAB_LABELS[id] }))} />}
-      {tab === 'content' && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && <AbTestPanel block={block} />}
+      {tab === 'content' && !isAbBlock(block.type) && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && !contentMode && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && <AbTestSettings block={block} />}
       {tab === 'content' && block.type === SECTION_REF_BLOCK && <ComponentValuesPanel block={block} />}
-      {tab === 'content' && !contentMode && !tabs.includes('styles') && <NoStylesNote type={block.type} styled={styled} />}
+      {tab === 'content' && !contentMode && !tabs.includes('styles') && !isAbBlock(block.type) && <NoStylesNote type={block.type} styled={styled} />}
       {tab === 'styles' && <StyleFields block={block} />}
-      {tab === 'motion' && <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />}
+      {tab === 'motion' && (
+        <Suspense fallback={null}>
+          <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />
+        </Suspense>
+      )}
       {tab === 'advanced' && <AdvancedFields block={block} />}
     </div>
   )

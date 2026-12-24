@@ -1,6 +1,7 @@
 // Names for blocks in the outline, the breadcrumbs, the inspector and the publish problems.
 // Pure functions: the type label comes from the caller (the block definition's `label`).
 
+import { AB_TEST_BLOCK } from '../../abtests/shared'
 import { FORM_BLOCK, isFormFieldType } from '../../forms/pageForms'
 import { iconLabel } from '../../blocks/builtins/icon'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
@@ -112,8 +113,20 @@ export function innerTitle(block: Block): string {
   return ''
 }
 
+/** Blocks never change in place, so each one's preview is made once. Every edit asks for all of them. */
+const previews = new WeakMap<Block, string>()
+
 /** A short text from the block's own content. Containers give their first heading inside. */
 function ownPreview(block: Block): string {
+  let preview = previews.get(block)
+  if (preview === undefined) {
+    preview = makePreview(block)
+    previews.set(block, preview)
+  }
+  return preview
+}
+
+function makePreview(block: Block): string {
   const props = block.props ?? {}
   const str = (key: string) => (typeof props[key] === 'string' ? (props[key] as string).trim() : '')
   const bound = boundPreview(block)
@@ -143,6 +156,7 @@ function ownPreview(block: Block): string {
       // message field has neither: it shows the start of its rich text. A form shows its title.
       if (isFormFieldType(block.type)) return clip(str('label') || str('name') || (typeof props.message === 'string' ? props.message.trim() : lexicalText(props.message).trim()))
       if (block.type === FORM_BLOCK) return clip(str('title'))
+      if (block.type === AB_TEST_BLOCK && str('name')) return clip(str('name'))
       if (childrenOf(block).length > 0) return innerTitle(block)
       return clip(str('text') || str('label') || str('quote') || str('title') || str('alt'))
   }

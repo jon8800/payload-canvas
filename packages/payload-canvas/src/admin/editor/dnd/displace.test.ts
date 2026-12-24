@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import { canvasDropTarget } from '../../../core/dropTarget'
+import { scrollMeasurement } from '../../../core/measurement'
 import type { BlockDefinition, CanvasMeasurement, DropTarget, Layout, Rect } from '../../../core/types'
 import { flipFrom, isStill, springAt, springEasing } from '../../../protocol/motion'
 import {
@@ -13,7 +14,6 @@ import {
   outlinePreview,
   previewRowOrder,
   rowOrder,
-  scrolledMeasurement,
   type FlatRow,
 } from './displace'
 
@@ -143,12 +143,12 @@ describe('canvasPreview', () => {
   })
 })
 
-describe('scrolledMeasurement', () => {
+describe('scrollMeasurement', () => {
   it('moves every rect by the scroll since the start', () => {
-    const moved = scrolledMeasurement(measurement, { x: 0, y: 50 })
+    const moved = scrollMeasurement(measurement, { x: 0, y: 50 })
     assert.equal(moved.blocks[0].rect.y, -50)
     assert.equal(moved.slots[0].rect.y, 280)
-    assert.equal(scrolledMeasurement(measurement, { x: 0, y: 0 }), measurement)
+    assert.equal(scrollMeasurement(measurement, { x: 0, y: 0 }), measurement)
   })
 })
 

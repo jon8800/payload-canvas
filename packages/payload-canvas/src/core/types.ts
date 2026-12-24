@@ -6,6 +6,7 @@ import type { Field, PayloadRequest } from 'payload'
 import type { AiClientConfig } from '../ai/types'
 import type { BlockMotion, MotionPatch } from './motion'
 import type { BlockVisibility } from './visibility'
+import type { SchemeToken } from '../theme/schemes'
 import type { VariableToken } from '../theme/variables'
 
 // ---------------------------------------------------------------------------
@@ -166,7 +167,7 @@ export type SlotDefinition = {
   description?: string
   /**
    * The name of one direct child, e.g. "Slide". Layers shows "Slide 1", "Slide 2" after each
-   * child that has no name of its own.
+   * child that has no name of its own. With `{letter}` in it ("Version {letter}"): "Version A", "Version B".
    */
   itemLabel?: string
   /**
@@ -434,6 +435,8 @@ export type BuilderClientConfig = {
    * library's section thumbnails follow it. Null without the theme global.
    */
   themeEndpoint: string | null
+  /** Slug of the theme global, for links to it. */
+  themeSlug?: string
   /**
    * Editable classes (`websiteBuilder({ classes })`): the classes collection and the plugin's class
    * endpoints. Null or left out when turned off. Shape: `ClassesClientConfig` in `classes/shared.ts`.
@@ -444,6 +447,8 @@ export type BuilderClientConfig = {
    * written over Payload's REST API. Null or left out when turned off.
    */
   comments?: { collection: string } | null
+  /** A/B tests (`websiteBuilder({ abTests })`): the collection that lists them, and the endpoint of their numbers. Null or left out when turned off. */
+  abTests?: { collection: string; endpoint: string } | null
   /** Editor behaviour from `websiteBuilder({ editor })`. */
   editor: EditorClientConfig
   /**
@@ -563,14 +568,20 @@ export type EditorOptions = {
    */
   openInBuilder?: boolean
   /**
+   * Publish checks the page first: contrast, headings, picture descriptions, links, the phone
+   * layout. With problems, the page checks open and offer to fix them, or to publish anyway.
+   * `false`: Publish never checks (the "Check the page" button stays). Default true.
+   */
+  checkBeforePublish?: boolean
+  /**
    * Who may change the design. Users for whom it returns false get content mode: they change
-   * text, images and links only (see the README's "Content mode"). The server enforces it on every
+   * text, images and links only (see the docs' "Content mode"). The server enforces it on every
    * write. Default: everyone.
    */
   canEditDesign?: (args: { req: PayloadRequest; user: PayloadRequest['user'] }) => boolean | Promise<boolean>
 }
 
-export type EditorClientConfig = { dragMode: DragMode; dropOutlines: boolean; openInBuilder: boolean }
+export type EditorClientConfig = { dragMode: DragMode; dropOutlines: boolean; openInBuilder: boolean; checkBeforePublish: boolean }
 
 // ---------------------------------------------------------------------------
 // Design tokens from the app's Tailwind theme (for the Styles panel)
@@ -620,6 +631,8 @@ export type StyleTokens = {
    * without variables.
    */
   variables?: VariableToken[]
+  /** The theme's colour schemes (`theme/schemes.ts`). Left out without schemes. */
+  schemes?: SchemeToken[]
 }
 
 /** One `@utility` class of the site. A `/* @canvas Group: Label *\/` comment right above the rule sets `label` and `group`. */

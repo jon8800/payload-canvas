@@ -1,5 +1,6 @@
 import { withBlockShape, withClientLinks, withLinkComponent } from '../render/marks'
 import type { BlockComponents } from '../render/types'
+import { builtinComponents } from './builtins'
 import { SectionRef } from './builtins/SectionRef'
 import { Button } from './Button'
 import { CollectionList } from './CollectionList'
@@ -11,12 +12,14 @@ import { Image } from './Image'
 import { Link } from './Link'
 import { List, ListItem } from './List'
 // The menu's JavaScript loads only on pages that render a menu.
-import { Menu } from './lazy'
+import { AbTestCanvas, AbVariantCanvas, Menu } from './lazy'
 import { RichText } from './RichText'
 import { Text } from './Text'
 import { Video } from './Video'
 
 export const defaultComponents: BlockComponents = {
+  // Tabs, carousel, accordion, … The interactive ones load their JavaScript only on pages that show them.
+  ...builtinComponents(),
   stack: Container,
   grid: Container,
   heading: Heading,
@@ -40,4 +43,7 @@ export const defaultComponents: BlockComponents = {
   repeat: CollectionList,
   // The live saved section block: the plugin adds its definition when saved sections are on.
   sectionRef: SectionRef,
+  // A/B tests on the canvas. The site renders them in `RenderLayout` itself.
+  abTest: AbTestCanvas,
+  abVariant: AbVariantCanvas,
 }

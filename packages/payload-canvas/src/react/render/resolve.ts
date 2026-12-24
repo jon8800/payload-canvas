@@ -5,6 +5,9 @@ import { formRedirectReference, formRedirectUrl, type FormRedirectReference, typ
 import { defaultResolveLink } from './link'
 import type { BuilderServerConfig } from '../../live/document'
 import type { Payload, Where } from 'payload'
+import { isLinkField } from '../../blocks/link'
+import { cssFieldName } from '../../core/blocks'
+import { uniqueBlocks } from '../../core/uniqueBlocks'
 import { resolveBindings, type Block, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
 import { isRecord, mapFieldValues, type FieldLike, type VisitField } from './fields'
 import {
@@ -29,6 +32,7 @@ import { localeArgs, localizeLayout, type LocaleArgs, type RenderLocale } from '
 import { relationsOf, withRelations } from './relations'
 import { savedSectionsSlugOf } from '../../blocks/builtins/sectionRef'
 import { attachSections } from './sections'
+import { markAbTests, withAbTestDefinitions } from '../abtests/live'
 
 type Id = string | number
 type Resolve = (collection: string, id: Id) => unknown
@@ -229,10 +233,12 @@ export type LoadLayoutOptions = RenderLocale & {
  */
 export async function loadLayoutData(
   layout: Layout,
-  blocks: BlockDefinition[],
+  blockList: BlockDefinition[] | null | undefined,
   payload: Payload,
   options?: LoadLayoutOptions,
 ): Promise<Layout> {
+  // Without a list: the one the plugin runs with.
+  const blocks = blockList ? withAbTestDefinitions(uniqueBlocks(blockList), payload.config) : ((payload.config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.blocks ?? [])
   const draft = options?.draft ?? false
   const context = options?.context ?? null
   // Localized sites: the layout and its documents in the render's locale (render/locale.ts).
@@ -240,7 +246,7 @@ export async function loadLayoutData(
   // Related documents load with the visitor's access, like collection lists: the whole document
   // goes into the page, so a relationship to users (or any collection with private fields) must
   // not bring fields the visitor may not read. Unreadable documents stay IDs.
-  const fetchDocs = localFetchDocs(payload, { draft, locale, user: options?.user ?? null })
+  const fetchDocs = localFetchDocs(payload, { draft, locale, user: options?.user ?? null, embedded: embeddedCollections(blocks) })
   // Live saved sections first, so their blocks get the same bindings, lists and documents.
   const sections = savedSectionsSlugOf(payload.config)
   const withSections = await attachSections(layout, blocks, savedSectionsFetch(payload, sections, fetchDocs, { draft, locale }), sections ?? undefined)
@@ -291,7 +297,9 @@ export async function loadLayoutData(
   // A redirect to a page becomes the page's address here: the browser gets `{ url }` only.
   const redirects = await formRedirectResolver(payload, formRedirectReferences(withFields), fetchDocs, options?.resolveLink)
   // Form blocks are client components, so their props go into the page: only the public part goes.
-  return withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+  const publicForms = withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+  // Running A/B tests get their settings: without them a test renders version A only.
+  return markAbTests(publicForms, payload.config, draft)
 }
 
 /** The URL query without one parameter, as `URLSearchParams`. */
@@ -303,14 +311,57 @@ function withoutParam(query: ListQueryParams | null | undefined, param: string):
   return out
 }
 
-type LocalFetchOptions = { draft: boolean; locale: LocaleArgs; user?: unknown }
+type LocalFetchOptions = {
+  draft: boolean
+  locale: LocaleArgs
+  user?: unknown
+  /** Collections whose layouts a block may render itself (`embeddedCollections`). The others load without. */
+  embedded?: ReadonlySet<string>
+}
+
+/**
+ * The collections a block's relationship field points to, outside link groups. A custom block may
+ * render the layout of such a document (an embedded page). A link only needs the address.
+ */
+function embeddedCollections(blocks: readonly BlockDefinition[]): Set<string> {
+  const found = new Set<string>()
+  const visit = (fields: readonly FieldLike[] | undefined) => {
+    for (const field of fields ?? []) {
+      if (isLinkField(field)) continue
+      if (field.type === 'relationship') for (const slug of [field.relationTo ?? []].flat()) found.add(slug)
+      visit(field.fields)
+      for (const tab of field.tabs ?? []) visit(tab.fields)
+      for (const block of field.blocks ?? []) if (typeof block === 'object') visit(block.fields)
+    }
+  }
+  for (const definition of blocks) visit(definition.fields as FieldLike[] | undefined)
+  return found
+}
+
+/**
+ * Leaves out what a page never needs of another builder document: the references, and, unless
+ * `layout`, the generated CSS and the layout itself. A menu is a client component, so without this
+ * the page carries the whole layout and stylesheet of every page the menu links to.
+ */
+function lightSelect(payload: Payload, collection: string, options: { layout: boolean }): { select?: never } {
+  const custom = payload.config?.custom
+  const field = (custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.collections?.[collection]?.field
+  if (!field) return {}
+  // `REFERENCES_CONFIG_KEY`, read by its value: this module must not import the plugin.
+  const references = (custom?.websiteBuilderReferences as { field?: string } | undefined)?.field
+  const select = {
+    ...(references ? { [references]: false } : {}),
+    ...(options.layout ? {} : { [field]: false, [cssFieldName(field)]: false }),
+  }
+  return Object.keys(select).length > 0 ? { select: select as never } : {}
+}
 
 /**
  * `FetchDocs` over the Local API: published documents only unless `draft`, with the access of
  * `user` (anonymous without one). A collection the user may not read gives no documents, and a
  * failed read is logged and gives none: the references stay IDs, the page still renders.
  */
-function localFetchDocs(payload: Payload, { draft, locale, user }: LocalFetchOptions): FetchDocs {
+function localFetchDocs(payload: Payload, { draft, locale, user, embedded }: LocalFetchOptions): FetchDocs {
   return async (collection, ids) => {
     try {
       const result = await payload.find({
@@ -327,6 +378,7 @@ function localFetchDocs(payload: Payload, { draft, locale, user }: LocalFetchOpt
         user: user as never,
         // Read access that says no gives an empty result instead of an error.
         disableErrors: true,
+        ...lightSelect(payload, collection, { layout: embedded?.has(collection) ?? false }),
         ...locale,
       })
       return new Map((result.docs as Array<Record<string, unknown>>).map((doc) => [doc.id as Id, doc]))
@@ -494,6 +546,8 @@ async function findListItems(
       // The visitor's access: unreadable documents and relationships stay out (or stay IDs).
       overrideAccess: false,
       user: user as never,
+      // The item blocks may read the document's layout; nothing reads its references.
+      ...lightSelect(payload, query.collection, { layout: true }),
       ...locale,
     })
     return { docs: result.docs as Array<Record<string, unknown>>, totalPages: result.totalPages ?? 1 }

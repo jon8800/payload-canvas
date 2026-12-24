@@ -1,6 +1,6 @@
 {
   "name": "create-payload-canvas",
-  "version": "0.6.39",
+  "version": "0.8.0",
   "description": "Create a new Payload CMS website with Payload Canvas: the visual page builder, Postgres, a seeded demo and the AI guides.",
   "keywords": [
     "payload",
@@ -44,19 +44,19 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@clack/prompts": "^1.8.1",
-    "cross-spawn": "^7.0.6",
+    "@clack/prompts": "^1.9.0",
+    "cross-spawn": "^8.0.0",
     "pg": "^8.23.1",
-    "tar": "^7.5.22"
+    "tar": "^8.2.0"
   },
   "devDependencies": {
     "@types/cross-spawn": "^6.0.6",
-    "@types/node": "^24.19.1",
+    "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22.13.0"
   }
 }

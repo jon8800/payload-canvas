@@ -1,6 +1,7 @@
 // The stored theme as CSS variables and font links. Pure and client-safe.
 import { deriveColors, type ThemeColors } from './colors'
 import { fallbackFamilyName, fallbackFontFace, hasFallbackMetrics } from './fallbacks'
+import { schemesCss, type ThemeScheme } from './schemes'
 import { variableDeclarations, variableFontFamilies, variablesDarkCss, type ThemeVariable } from './variables'
 
 /** The theme global's data, as Payload stores it. Every value is optional. */
@@ -14,6 +15,8 @@ export type ThemeData = {
   derivedTokens?: Record<string, string> | null
   /** Design variables: named colors, sizes and fonts (`bg-brand`, `p-gutter`, `font-display`). See `variables.ts`. */
   variables?: ThemeVariable[] | null
+  /** Colour schemes a section can switch to (`data-scheme`). See `schemes.ts`. */
+  schemes?: ThemeScheme[] | null
 }
 
 export type ThemeCssOptions = {
@@ -97,18 +100,20 @@ export function themeVariables(theme: ThemeData | null | undefined): Record<stri
 /**
  * The theme as CSS: the fallback font faces (one `@font-face` for each chosen family that has known
  * metrics), then one rule `:root:root { --primary: …; … }`, then the variables' dark values
- * (`:root:root.dark, :root:root .dark { … }`, or the `darkSelector` of the options). Empty string
+ * (`:root:root.dark, :root:root .dark { … }`, or the `darkSelector` of the options), then the colour
+ * schemes (`[data-scheme="…"]`). Empty string
  * when the theme sets nothing. The doubled selector wins over the `:root` defaults in the app's
  * CSS in any load order.
  */
 export function themeCss(theme: ThemeData | null | undefined, options: ThemeCssOptions = {}): string {
   const entries = Object.entries(themeVariables(theme))
-  if (entries.length === 0) return ''
+  const schemes = schemesCss(theme)
+  if (entries.length === 0) return schemes
   const faces = [...new Set(Object.values(themeFontFamilies(theme)))].flatMap((family) => fallbackFontFace(family) ?? [])
   const rule = `:root:root { ${entries.map(([k, v]) => `${k}: ${v};`).join(' ')} }`
   // Dark values of the variables, under the dark selectors.
   const dark = variablesDarkCss(theme?.variables, options.darkSelector)
-  return [...faces, rule, ...(dark ? [dark] : [])].join('\n')
+  return [...faces, rule, ...(dark ? [dark] : []), ...(schemes ? [schemes] : [])].join('\n')
 }
 
 /**

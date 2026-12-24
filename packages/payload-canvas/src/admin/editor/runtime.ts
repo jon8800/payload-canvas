@@ -27,9 +27,10 @@ import type {
 import type { BuilderDocMeta } from '../../live/types'
 import { post, rectContains, type AdminToCanvas, type CanvasInit, type KeyAction } from '../../protocol'
 import { contentModeProblem } from '../../core/contentMode'
-import { removeBlock } from './actions'
+import { removeSelection } from './actions'
 import { storageProblemOf } from './storage'
 import { createAssistant, type AssistantController } from './assistant/controller'
+import { firstOpenCollapsed } from './firstOpen'
 import { createEditorStore, type EditorStore } from './store'
 import { createDocumentController, type DocumentController } from './topbar/document'
 import { problemSummary, publishProblems, withoutSavedFields, type PublishProblem } from './topbar/problems'
@@ -209,6 +210,14 @@ export function createRuntime(
       // Storage blocked: the state lasts for this session only.
     }
   })
+  // The first layout with blocks: a long page the user never opened shows its sections only.
+  const offFirstLayout = store.subscribe(() => {
+    const { layout } = store.getState()
+    if (layout.blocks.length === 0) return
+    offFirstLayout()
+    const closed = firstOpenCollapsed(`${document.collection}:${document.id}`, layout, localStorage)
+    if (closed) collapsed.set(new Set([...collapsed.get(), ...closed]))
+  })
   const notice = createValueStore<Notice | null>(null)
   const problems = createValueStore<PublishProblem[]>([])
   const problemsRequest = createValueStore(0)
@@ -328,7 +337,7 @@ export function createRuntime(
         else if (runtime.frameParts.selected.get()) runtime.frameParts.selected.set(null)
         else store.select(null)
       }
-      if (key === 'delete' && selectedId) removeBlock(runtime, selectedId)
+      if (key === 'delete' && selectedId) removeSelection(runtime)
       // A fixed region is part of the page frame, never of the layout.
       const region = runtime.regions?.region(runtime.regions.selected.get())
       if (key === 'delete' && !selectedId && region) runtime.notify(`${region.label} is a fixed part of the page. It cannot be deleted or moved.`)

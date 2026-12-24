@@ -11,8 +11,10 @@ import type { Field } from 'payload'
 
 import { getBlockDefinition } from '../core/blocks'
 import type { Block, BlockDefinition, StarterBlock } from '../core/types'
-import { FORM_FIELD_CATEGORY, FORM_FIELD_CLASSES, formFieldParts, formFieldSlug, formFieldType } from './blocks'
+import { FORM_FIELD_CLASSES, formFieldParts } from './blocks'
+import { FORM_FIELD_CATEGORY, formFieldSlug, formFieldType } from './names'
 import { FORM_FIELD_WIDTH_CLASSES } from './fieldSettings'
+import { FORM_INTEGRATIONS_FIELD, FORM_INTEGRATIONS_MARKER } from './integrations/types'
 
 export { FORM_FIELD_PARTS, formFieldParts, type FormFieldPartName } from './blocks'
 
@@ -138,7 +140,7 @@ const FORM_AI = [
   'and layout blocks (stack, grid, heading, text, richText, divider, image) in "children"; fields may sit inside a stack or grid of the form.',
   'Every field needs a `name` (letters, digits, "_"), unique in this form, and usually a `label`.',
   `Fields have no width setting: set it with classes. The Form block's own classes lay out its children (e.g. "flex flex-wrap gap-x-4 gap-y-5"); a field with className "${HALF_ROW}" takes half a row from the sm breakpoint (full width without a width class). Or put fields in a grid block.`,
-  'Form field blocks and formSubmit go only inside a Form block. Settings (title, submitButtonLabel, confirmationType, confirmationMessage, redirect, emails, spamProtection) are props of the Form block.',
+  'Form field blocks and formSubmit go only inside a Form block. Settings (title, submitButtonLabel, confirmationType, confirmationMessage, redirect, emails, integrations, spamProtection) are props of the Form block.',
   'The form is saved to the forms collection when the page is published; do not set `form` in "build" mode.',
 ].join(' ')
 
@@ -200,7 +202,7 @@ export function formBlocks(options: FormBlocksOptions = {}): BlockDefinition[] {
         admin: { placeholder: 'The form’s submit button label', description: 'Empty: the label in the form’s settings.' },
       },
     ],
-    ai: { description: 'The send button of the Form block it sits in. `label` is its text. Its classes style the button; empty classes use the form\'s button classes.' },
+    ai: { description: 'The send button of the Form block it sits in. `label` is its text. Its className is the row around the button. The button itself: partClassName { "button": "…" }, else the form\'s button classes.' },
   }
   return [form, submit]
 }
@@ -269,13 +271,23 @@ export const FORM_SETTINGS_SECTIONS = [
   { label: 'General', fields: ['title', 'submitButtonLabel'] },
   { label: 'After submit', fields: ['confirmationType', 'confirmationMessage', 'redirect'] },
   { label: 'Mail', fields: ['emails'] },
+  { label: 'Integrations', fields: ['integrations'] },
 ] as const
+
+/**
+ * The sections for these fields. Integrations only with the plugin's own field: a site's own
+ * `integrations` group keeps its section at the end, as every other group.
+ */
+export function formSettingsSections(fields: readonly Field[]): ReadonlyArray<{ readonly label: string; readonly fields: readonly string[] }> {
+  const own = fields.some((f) => 'name' in f && f.name === FORM_INTEGRATIONS_FIELD && f.admin?.custom?.[FORM_INTEGRATIONS_MARKER] === true)
+  return own ? FORM_SETTINGS_SECTIONS : FORM_SETTINGS_SECTIONS.filter((section) => section.label !== 'Integrations')
+}
 
 /** The forms collection's settings in the order of the sections, then its other groups (spam protection). */
 export function formSettingNames(fields: readonly Field[]): string[] {
   const names = new Set(fields.flatMap((f) => ('name' in f && typeof f.name === 'string' ? [f.name] : [])))
-  const known = new Set<string>(FORM_SETTINGS_SECTIONS.flatMap((s) => s.fields))
-  const sections = FORM_SETTINGS_SECTIONS.flatMap((s) => s.fields.filter((name) => names.has(name)))
+  const known = new Set<string>(formSettingsSections(fields).flatMap((s) => s.fields))
+  const sections = formSettingsSections(fields).flatMap((s) => s.fields.filter((name) => names.has(name)))
   const groups = fields.flatMap((f) => (f.type === 'group' && 'name' in f && typeof f.name === 'string' && f.name && !known.has(f.name) && !f.admin?.hidden ? [f.name] : []))
   return [...sections, ...groups]
 }
@@ -302,12 +314,12 @@ export function formSettingsFields(fields: readonly Field[]): Field[] {
   const byName = new Map(fields.flatMap((f) => ('name' in f && typeof f.name === 'string' ? [[f.name, f] as const] : [])))
   // Built here, or a saved form edited here ("Edit fields here"): a read-only saved form shows none.
   const shown = { builderCondition: { any: [{ field: 'mode', notEquals: 'saved' }, { field: FORM_EDIT_PROP, truthy: true }] }, [PANEL_SECTION_MARKER]: true }
-  const sections: Field[] = FORM_SETTINGS_SECTIONS.flatMap((section, index) => {
+  const sections: Field[] = formSettingsSections(fields).flatMap((section, index) => {
     const list = section.fields.flatMap((name) => (byName.has(name) ? [asBlockSetting(byName.get(name)!)] : []))
     if (list.length === 0) return []
     return [{ type: 'collapsible', label: section.label, fields: list, admin: { initCollapsed: index > 0, custom: shown } } as Field]
   })
-  const known = new Set<string>(FORM_SETTINGS_SECTIONS.flatMap((s) => s.fields))
+  const known = new Set<string>(formSettingsSections(fields).flatMap((s) => s.fields))
   const groups = formSettingNames(fields).filter((name) => !known.has(name))
   for (const name of groups) {
     const group = byName.get(name) as LooseField

@@ -44,9 +44,9 @@ const linkCard = (props: Record<string, unknown>) => ({
 const buttonLayout = (link: unknown) => ({ version: 1, blocks: [{ id: 'b', type: 'button', props: { label: 'Go', link } }] })
 
 describe('defaultBlocks', () => {
-  it('has the built-in blocks', () => {
+  it('has the basic blocks', () => {
     assert.deepEqual(
-      defaultBlocks().map((b) => b.type),
+      defaultBlocks({ builtins: false }).map((b) => b.type),
       TYPES,
     )
   })
@@ -121,7 +121,7 @@ describe('defaultBlocks', () => {
   })
 
   it('every AI example is a valid block, with and without link collections', () => {
-    for (const blocks of [defaultBlocks(), defaultBlocks({ linkCollections: ['pages'] })]) {
+    for (const blocks of [defaultBlocks({ builtins: false }), defaultBlocks({ builtins: false, linkCollections: ['pages'] })]) {
       for (const def of blocks) {
         assert.ok(def.ai?.description, `${def.type} has no AI description`)
         assert.ok(def.ai?.example, `${def.type} has no AI example`)
@@ -144,12 +144,12 @@ describe('defaultBlocks', () => {
   })
 
   it('produces a serializable layout schema', () => {
-    const schema = layoutJsonSchema(defaultBlocks())
+    const schema = layoutJsonSchema(defaultBlocks({ builtins: false }))
     assert.deepEqual(Object.keys(schema.$defs as object), [...TYPES, '$motion'])
   })
 
   it('has an icon (the type name) and a library category for every block', () => {
-    const categories = Object.fromEntries(defaultBlocks().map((b) => [b.type, [b.icon, b.category]]))
+    const categories = Object.fromEntries(defaultBlocks({ builtins: false }).map((b) => [b.type, [b.icon, b.category]]))
     assert.deepEqual(categories, {
       stack: ['stack', 'Layout'],
       grid: ['grid', 'Layout'],
@@ -171,10 +171,10 @@ describe('defaultBlocks', () => {
   })
 
   it('every block has a short description for editors, without code', () => {
-    for (const def of defaultBlocks()) {
+    for (const def of defaultBlocks({ builtins: false })) {
       assert.ok(def.description, `${def.type} has no description`)
       assert.ok(def.description.split(' ').length <= 12, `${def.type}: description is too long`)
-      assert.doesNotMatch(def.description, /[<>{}"$|]|[a-z]+-[a-z0-9]+/, `${def.type}: description has code`)
+      assert.doesNotMatch(def.description, /[<>{}"$|]|\b[a-z]+-[a-z0-9]+\b/, `${def.type}: description has code`)
     }
   })
 

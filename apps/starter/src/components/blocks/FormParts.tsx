@@ -15,12 +15,16 @@
 // widths were classes still has the plugin's `width`: it draws with the same width classes until
 // the builder saves the field again (`withStoredWidth`).
 import type { ReactNode } from 'react'
-import { renderRichText } from 'payload-canvas/react'
-import { BUILDER_CSS_CLASS } from 'payload-canvas/blocks'
-import { formPicks, isLabelShown, radioDisplay, withStoredWidth } from 'payload-canvas/forms'
+import { BUILDER_CSS_CLASS } from 'payload-canvas/blocks/client'
+
 import {
+  formPicks,
+  formRichText,
   isFileList,
+  isLabelShown,
+  radioDisplay,
   richTextToPlain,
+  withStoredWidth,
   type FormFieldClasses,
   type FormInputValue,
   type FormInputValues,
@@ -31,7 +35,7 @@ import {
 } from 'payload-canvas/forms/react'
 import { resolveLink } from '@/lib/links'
 import { FileDropZone } from './FileDropZone'
-import { FormSelect } from './FormSelect'
+import { FormSelect } from './FormSelectLoader'
 import { formClasses, join } from './formClasses'
 
 export { join } from './formClasses'
@@ -299,7 +303,7 @@ export function FormFieldView({ field, id, value, error = '', onChange = ignore,
         <div className={formClasses.checkboxRow}>
           <FieldInput field={named} id={inputId} value={value} error={error} onChange={onChange} describedBy={describedBy} preview={preview} labelledBy={textId} classes={classes} />
           <div id={textId} className={join(formClasses.consentText, classes.label)}>
-            {field.text ? renderRichText(field.text, resolveLink) : field.label}
+            {field.text ? formRichText(field.text, { resolveLink }) : field.label}
           </div>
         </div>
         {descriptionText}

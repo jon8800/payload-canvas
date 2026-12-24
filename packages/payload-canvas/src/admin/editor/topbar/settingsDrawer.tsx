@@ -35,7 +35,7 @@ import { autosaveAction, closeMustSave, closesDrawerAtOnce, escapeRoute, keepEsc
 
 import { staleFieldAuthor, topFieldLabel } from '../../../live/staleMessages'
 import { drawerSelector } from './screens/DrawerWidth'
-import './settingsDrawer.scss'
+import './settingsDrawer.css'
 
 /**
  * Payload's drawer header starts with the document id ("ID: 240"), which means nothing to most

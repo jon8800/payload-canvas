@@ -5,7 +5,7 @@
 // address before a form reaches the browser (`loadLayoutData`, `resolveFormRedirect`), so the
 // renderer always gets `{ url }`. Pure, client-safe.
 
-import { isPlainObject } from '../core/tree'
+import { isPlainObject } from '../core/plainObject'
 
 /** The document a redirect of type "reference" goes to. `value` is the loaded document or still its id. */
 export type FormRedirectReference = { relationTo: string; value: unknown }

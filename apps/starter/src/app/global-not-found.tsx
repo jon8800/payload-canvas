@@ -3,8 +3,7 @@
 // of a layout plus not-found.tsx (`experimental.globalNotFound` in next.config.ts). It must render
 // the whole document, so it repeats the site layout's shell: fonts, globals.css and the theme.
 import type { Metadata } from 'next'
-import { GeistMono } from 'geist/font/mono'
-import { GeistSans } from 'geist/font/sans'
+import { GeistMono, GeistSans } from '@/lib/fonts'
 import { cn } from '@/lib/utils'
 import { NotFoundContent } from '@/components/NotFoundContent'
 import { ClassesStyle, ThemeStyle } from 'payload-canvas/react/server'

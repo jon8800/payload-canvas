@@ -139,6 +139,8 @@ const newCallId = () => `call_fake_${Date.now().toString(36)}_${++callCounter}`
 
 /** The demo: list sections, insert a hero at the top, change its heading, then summarize. */
 function demoStep(request: AiModelRequest): FakeReply {
+  // One short text (the page checks): no tools to call.
+  if (request.tools.length === 0) return { content: [{ type: 'text', text: 'A scripted text from the test model, in place of an answer' }] }
   const last = lastToolResult(request.messages)
   const hasSections = request.tools.some((t) => t.name === 'insertSection')
   if (!last) {

@@ -1120,14 +1120,15 @@ describe('independent review: restore, revert and access', () => {
       ;(req as { url?: string }).url = `http://localhost/api${LIVE_PATH}/posts/${id}/events?clientId=viewer-${id}`
       return req
     }
-    // Payload's draft read gives the viewer the published version: the builder refuses.
+    // Payload's draft read gives the viewer the published version (since 3.91: nothing). The builder refuses.
     const events = await eventsEndpoint().handler(await asViewer())
-    assert.equal(events.status, 403)
+    assert.ok([403, 404].includes(events.status), `refused, got ${events.status}`)
     const operations = (payload.config.endpoints ?? []).find((e) => e.path === `${LIVE_PATH}/:collection/:id/operations` && e.method === 'post')!
     const opReq = await asViewer()
     opReq.data = { ops: [{ type: 'update', id: 'h1', props: { level: 'h3' } }] }
     const response = await operations.handler(opReq)
-    assert.equal(response.status, 403)
+    // Payload 3.91 and later answer "not found" for a draft the user may not read.
+    assert.ok([403, 404].includes(response.status), `refused, got ${response.status}`)
     assert.ok(!(await response.text()).includes('Unpublished draft'))
     const tools = builderMcpTools({ blocks: [...storageOf().blocks], collections: { posts: { field: 'layout' } } })
     const mcp = await tools.find((t) => t.name === 'getLayout')!.handler({ collection: 'posts', id: String(id) }, await requestAs(viewer), {})
@@ -1435,21 +1436,25 @@ describe('live draft read access (second review)', () => {
     const frames = a.frames('TENANT_B_DRAFT')
     assert.notEqual((await streamAs(tenantB, 'notes', note.id)).status, 200, 'tenant B does not')
     // A native draft save (the settings drawer, REST) moves the note to tenant B; the published
-    // version still says A, and Payload's draft read gives tenant A that older version.
+    // version still says A. Before 3.91, Payload's draft read gave tenant A that older version;
+    // since then it finds nothing. The builder refuses either way.
     await payload.update({ collection: 'notes', id: note.id, draft: true, user: admin, overrideAccess: false, data: { tenant: 'b' } as never })
     const main = await payload.findByID({ collection: 'notes', id: note.id, draft: false, overrideAccess: true })
     assert.equal(main.tenant, 'a', 'the published document keeps tenant A')
-    const older = await payload.findByID({ collection: 'notes', id: note.id, draft: true, depth: 0, user: tenantA, overrideAccess: false })
-    assert.equal(older.tenant, 'a', "Payload's draft read falls back to the published version")
-    assert.equal((await streamAs(tenantA, 'notes', note.id)).status, 403, 'not from an older version that matches')
-    assert.equal((await postLive('operations', tenantA, 'notes', note.id, { ops: [] })).status, 403)
+    const older = await payload.findByID({ collection: 'notes', id: note.id, draft: true, depth: 0, user: tenantA, overrideAccess: false, disableErrors: true })
+    assert.notEqual(older?.tenant, 'b', "Payload's draft read does not give tenant A the draft")
+    const refused = [403, 404]
+    assert.ok(refused.includes((await streamAs(tenantA, 'notes', note.id)).status), 'not from an older version that matches')
+    assert.ok(refused.includes((await postLive('operations', tenantA, 'notes', note.id, { ops: [] })).status))
     // Tenant A's open stream ends at its next event, before the draft goes out.
     assert.equal((await note.insert('TENANT_B_DRAFT')).ok, true)
     const sent = await frames
     assert.ok(!sentText(sent).includes('TENANT_B_DRAFT'))
     assert.ok(sent.some((f) => f.includes('event: error')))
-    // Tenant B: Payload's own read of the document refuses too (its published row is tenant A's).
-    assert.notEqual((await streamAs(tenantB, 'notes', note.id)).status, 200)
+    // Tenant B: the builder answers as Payload's own draft read does. Since 3.91 that read checks the
+    // newest version, which is tenant B's. Before, it checked the published row, which is tenant A's.
+    const own = await payload.findByID({ collection: 'notes', id: note.id, draft: true, depth: 0, user: tenantB, overrideAccess: false, disableErrors: true })
+    assert.equal((await streamAs(tenantB, 'notes', note.id)).status === 200, own?.tenant === 'b')
   })
 
   it('an "author or published" rule: the author may use the builder, another reader of the published version may not', { timeout: 10_000 }, async () => {

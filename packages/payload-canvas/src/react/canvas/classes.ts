@@ -84,21 +84,28 @@ const EMPTY_SHEET: ClassSheet = { css: '', errors: {}, names: [] }
  */
 export function useClassSheet(input: CanvasCssInput | null, classes: BuilderClass[] | null, plugins?: TailwindPlugins): ClassSheet | null {
   const [sheet, setSheet] = useState<ClassSheet | null>(null)
-  const started = useRef(0)
-  const shown = useRef(0)
+  // One compile at a time, always of the newest list: a slider sends lists faster than a compile
+  // runs, and overlapping compiles only delay the one that counts.
+  const wanted = useRef<(() => Promise<ClassSheet>) | null>(null)
+  const busy = useRef(false)
   useEffect(() => {
     if (!classes || classes.length === 0 || !input) return
-    const run = ++started.current
+    wanted.current = () => compileClassSheet(input, classes, plugins)
+    const run = async () => {
+      if (busy.current) return
+      busy.current = true
+      try {
+        while (wanted.current) {
+          const compile = wanted.current
+          wanted.current = null
+          setSheet(await compile())
+        }
+      } finally {
+        busy.current = false
+      }
+    }
     // A short pause: typing sends many lists in a row; compile the last of them.
-    const timer = window.setTimeout(
-      () =>
-        void compileClassSheet(input, classes, plugins).then((next) => {
-          if (run <= shown.current) return
-          shown.current = run
-          setSheet(next)
-        }),
-      16,
-    )
+    const timer = window.setTimeout(() => void run(), 16)
     return () => window.clearTimeout(timer)
   }, [input, classes, plugins])
   if (!classes) return null

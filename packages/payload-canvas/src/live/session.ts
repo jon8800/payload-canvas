@@ -14,13 +14,16 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { contentModeProblem } from '../core/contentMode'
 import { sameJson } from '../core/fieldSemantics'
 import { indexLayout, normalizeLayout } from '../core/tree'
-import type { BlockDefinition, Layout, LocaleSettings, Operation } from '../core/types'
+import type { BlockDefinition, Layout, Operation } from '../core/types'
 import { validateLayout, type LayoutError } from '../core/validate'
 import { actorFromUser, payloadErrorMessage, resolveOperations, splitLayoutErrors, type LiveDocStore } from './apply'
+import { createSessionLeases, LEASE_RENEW_MS, OPEN_ELSEWHERE_MESSAGE, openElsewhere } from './lease'
 import { createKeyedMutex } from './mutex'
 import { sameValue } from './fieldsGuard'
-import { JSON_CODEC, type LayoutCodec } from './storage'
-import { writeKey, type WriteGate } from './writeGate'
+import { JSON_CODEC } from './storage'
+import { collaboratorColor, collaboratorName, sanitizeAwareness } from './collaborators'
+import type { CommitArgs, CommitResult, SavedHookChanges, SavedInfo, SessionManager, SessionManagerOptions, SessionSend, SessionTarget, SessionTimers } from './sessionTypes'
+import { writeKey } from './writeGate'
 import type {
   Awareness,
   CollaboratorInfo,
@@ -28,308 +31,21 @@ import type {
   LiveAwarenessEvent,
   LiveCollaboratorsEvent,
   LiveCommitEvent,
-  LiveFlushResponse,
   LiveSaveFailedEvent,
   LiveSavedEvent,
   LiveSessionEvent,
   MultiplayerEvent,
 } from './types'
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-/** The document a session belongs to. */
-export type SessionTarget = {
-  collection: string
-  /** The document id, in the type the collection uses (a number for number ids, else text). */
-  id: string | number
-  /** Name of the layout field. */
-  field: string
-  /** The collection has drafts: the session saves drafts. */
-  drafts: boolean
-  /** The collection has draft autosave: the session updates the autosave version in place. */
-  autosave?: boolean
-  /**
-   * How the field stores the layout. Left out: the builder's JSON layout. A Payload blocks field
-   * is read and written with its codec (live/storage.ts), so it stays the one source of truth.
-   */
-  codec?: LayoutCodec
-}
-
-/** Timers and clock. Tests pass fakes. */
-export type SessionTimers = {
-  now(): number
-  set(fn: () => void, ms: number): unknown
-  clear(handle: unknown): void
-}
-
-export type SessionManagerOptions = {
-  timers?: SessionTimers
-  /** Pause after the last commit before the draft is saved. Default 1000 ms. */
-  persistDebounceMs?: number
-  /** Longest time a commit waits for its save while commits keep coming. Default 5000 ms. */
-  persistMaxWaitMs?: number
-  /** How long an idle, saved session stays in memory without connections. Default 60 s. */
-  evictAfterMs?: number
-  /** How long an AI stays in the collaborator list after its last commit. Default 30 s. */
-  aiIdleMs?: number
-  /** Commits kept for replay after a reconnect. Default 500. */
-  logSize?: number
-  /**
-   * Waits before the next try after the 1st, 2nd, … failed save. The last value repeats while the
-   * session has unsaved commits. Default 2 s, 5 s, 15 s, then every 30 s.
-   */
-  retryDelaysMs?: number[]
-  logger?: { error(message: string, error?: unknown): void }
-  /**
-   * The write gate (live/writeGate.ts). The session's save holds it from before it reads the
-   * layout to the commit, so a save of the document outside the session never lands in between.
-   */
-  gate?: WriteGate
-}
-
-/** Sends one event to one connection. `id` is the SSE event id (set on session and commit events). */
-export type SessionSend = (event: MultiplayerEvent, id?: string) => void
-
-export type ConnectArgs = {
-  target: SessionTarget
-  store: LiveDocStore
-  clientId: string
-  user: unknown
-  /** Resume point of a reconnect: the last seq the client applied, and its session id. */
-  after?: { seq: number; sessionId?: string }
-  send: SessionSend
-  /** Ends the connection's stream. Called when the same clientId connects again. */
-  close?: () => void
-}
-
-export type Connection = {
-  self: CollaboratorInfo
-  sessionId: string
-  /** True when the server replayed missed commits instead of sending a `session` event. */
-  replayed: boolean
-  leave(): void
-}
-
-export type CommitArgs = {
-  target: SessionTarget
-  store: LiveDocStore
-  /** The user the draft is saved as (`overrideAccess: false`). Check update access before. */
-  user: unknown
-  actor: LiveActor
-  /** Operations, or a function that builds them from the current session layout. */
-  ops: unknown[] | ((layout: Layout) => Operation[] | string)
-  blocks: BlockDefinition[]
-  clientId?: string
-  batchId?: string
-  baseSeq?: number
-  /**
-   * Field access of block props: returns why the user may not make this change, or null. Runs
-   * after the operations apply and before anything changes (the whole batch is refused, 403).
-   */
-  access?: (args: { before: Layout; after: Layout; ops: readonly Operation[]; doc: Record<string, unknown> }) => Promise<string | null>
-  /** The document's locales: `update` operations with a `locale` write that locale's values. */
-  localization?: LocaleSettings | null
-  /**
-   * The user has no design rights (`editor.canEditDesign`): only content changes are allowed
-   * (core/contentMode.ts). Anything else refuses the whole batch (403).
-   */
-  contentOnly?: boolean
-}
-
-export type CommitResult =
-  | {
-      ok: true
-      seq: number
-      sessionId: string
-      layout: Layout
-      /** The operations as broadcast (duplicates turned into inserts). */
-      ops: Operation[]
-      warnings: LayoutError[]
-    }
-  | { ok: false; status: number; error: string; seq: number; errors?: LayoutError[] }
-
-/**
- * A read-only view of an open session. `doc` is the document as the session last read it, without
- * the layout field (a read after a save may still run: access checks use `currentDoc`).
- * `resetting`: a Restore or Revert of the document runs, and the caller is not its own save. Its
- * layout may still be rolled back, so no other save may store it. `adopting`: a committed save's
- * hook changes wait for the session lock. The stored document holds them and `layout` does not
- * yet, so no save may store `layout` until they are in it.
- */
-export type SessionSnapshot = { sessionId: string; seq: number; layout: Layout; doc: Record<string, unknown>; resetting?: true; adopting?: true }
-
-/**
- * What one save did to the layout through the props' hooks: the layout it got (`input`, the
- * session's layout at `seq`) and the layout it stored (`output`). `sessionId`: the session the save
- * read. Changes from a save of another session are applied, but never count as saved.
- */
-export type SavedHookChanges = { input: Layout; output: Layout; seq: number; sessionId?: string }
+export { COLLABORATOR_COLORS, collaboratorColor, collaboratorName, sanitizeAwareness } from './collaborators'
+export type { SessionTarget, SessionTimers, SessionManagerOptions, SessionSend, ConnectArgs, Connection, CommitArgs, CommitResult, SessionSnapshot, SavedHookChanges, SavedInfo, SessionManager } from './sessionTypes'
 
 /** The actor of the commits that bring hook changes from a save to the editors. */
 export const FIELD_HOOKS_ACTOR: LiveActor = { type: 'user', id: 'system:field-hooks', label: 'Field hooks' }
 
-/** What a save outside the session stored: the saved document's `updatedAt` and `_status`. */
-export type SavedInfo = { updatedAt?: unknown; status?: unknown; fields?: readonly string[] }
-
-export interface SessionManager {
-  /** Opens the session (loading the draft) and adds a connection. Initial events go to `send` first. */
-  connect(args: ConnectArgs): Promise<Connection>
-  commit(args: CommitArgs): Promise<CommitResult>
-  /**
-   * Relays a collaborator's awareness to the others. False when the client is not connected, or
-   * when `owner` (the sender's actor id) is given and the connection belongs to someone else.
-   */
-  awareness(collection: string, id: string | number, clientId: string, awareness: unknown, owner?: string): boolean
-  /**
-   * Removes a connection at once (a tab that closes or reloads), instead of waiting for the
-   * heartbeat to notice. Same `owner` rule as `awareness`. False when the client is not connected.
-   */
-  disconnect(collection: string, id: string | number, clientId: string, owner?: string): boolean
-  /** The open session of a document, or null. Never loads. */
-  peek(collection: string, id: string | number): SessionSnapshot | null
-  /**
-   * Records that a save outside the session stored the layout at `seq` (the save-hook guard),
-   * and tells the editors with a `saved` event. Call it after the save committed: it reads the
-   * document's other fields again (`currentDoc`). `info.sessionId`: the session the guard read.
-   * When the session has another id now (a reset, or the session closed and opened again), the
-   * save counts as a completed write, and none of the session's commits count as saved.
-   */
-  markSaved(collection: string, id: string | number, seq: number, info?: SavedInfo & { sessionId?: string }): void
-  /**
-   * A save outside the session (the save-hook guard) stored the session's layout at `seq` after
-   * the props' hooks changed it. The changed values go to every editor as a commit; a value someone
-   * changed again since that save keeps their change.
-   */
-  adoptSaved(collection: string, id: string | number, changes: SavedHookChanges): void
-  /** Sends an event to every editor of an open session. False when no session is open. */
-  broadcast(collection: string, id: string | number, event: MultiplayerEvent): boolean
-  /**
-   * A save outside the session committed (the Edit view, REST, the Local API). Editors hear of it.
-   * With `layoutChanged` (a field that stores its own layout, a Payload blocks field), that save is
-   * the truth: the session reads the stored value again and replays its own unsaved commits on top,
-   * before its next save. Every call reads the document's other fields again (`currentDoc`), so
-   * call it after the save committed. No-op without an open session.
-   */
-  externalSaved(collection: string, id: string | number, info: SavedInfo & { layoutChanged?: boolean }): void
-  /**
-   * The document's other fields (not the builder field) as stored now. Every committed save of the
-   * document (the session's own, and any from outside, also one that left the layout alone) reads
-   * them again; this waits for those reads. Throws when the last read failed and a new one fails
-   * too: a check must never run on fields it cannot trust. Null without an open session. Never
-   * takes the write gate or the session's lock (a plain read), so it cannot wait on a save.
-   */
-  currentDoc(collection: string, id: string | number): Promise<Record<string, unknown> | null>
-  /**
-   * Runs `check` with `currentDoc`, and again while a save committed during the check changed the
-   * fields (so the answer always belongs to the fields as stored when it returns), at most
-   * 3 times. Throws when the fields cannot be read or keep changing. Null without an open session.
-   */
-  withCurrentDoc<T>(collection: string, id: string | number, check: (doc: Record<string, unknown>) => Promise<T>): Promise<{ value: T } | null>
-  /**
-   * Replaces the layout of an open session as a whole (Revert to published). Unsaved commits are
-   * dropped: the caller saves the new layout. `stored`: the field value the caller stores (a Payload
-   * blocks field's next save builds on it). The session gets a new id, and every editor gets a
-   * fresh `session` event with `reset: true`. False when no session is open.
-   */
-  reset(collection: string, id: string | number, layout: Layout, stored?: unknown): Promise<boolean>
-  /**
-   * `reset`, then `save` (the caller's save of that layout: Revert, a version restore). When `save`
-   * throws, the session gets back what the reset replaced: its layout, its stored value and its
-   * unsaved commits, saved or unsaved as they were (unsaved commits never count as saved, and a
-   * session without any stays saved: nothing new is written), and every editor gets that layout
-   * again (`reset: true`). Commits made on the new layout meanwhile go. The error is thrown on.
-   * Without an open session it only runs `save`.
-   */
-  resetFor<T>(collection: string, id: string | number, layout: Layout, stored: unknown, save: () => Promise<T>): Promise<T>
-  /**
-   * Saves now if the session has unsaved commits (also during a retry wait). Resolves when the
-   * save ends: `ok: false` with the reason when it failed (the session keeps retrying). First waits
-   * for an active Restore or Revert and for the queued hook changes of committed saves.
-   */
-  flush(collection: string, id: string | number): Promise<LiveFlushResponse>
-  /** Saves every session with unsaved commits. */
-  flushAll(): Promise<void>
-  /** Number of sessions with unsaved commits. */
-  unsaved(): number
-  /** Number of sessions in memory. For tests. */
-  size(): number
-}
-
 /** Session key of a document. */
 export function channelKey(collection: string, id: string | number): string {
   return `${collection}:${id}`
-}
-
-// ---------------------------------------------------------------------------
-// Collaborator identity
-// ---------------------------------------------------------------------------
-
-/**
- * 10 distinct colors with no blue, cyan, indigo or violet: the editor's own selection frame uses
- * Payload's blue accent (about 200°), so collaborator colors stay away from 180–265°. Each is
- * dark enough for white text (contrast 4.5:1 or more) and visible on light and dark canvases.
- */
-export const COLLABORATOR_COLORS = [
-  '#dc2626', // red
-  '#c2410c', // orange
-  '#a16207', // amber
-  '#4d7c0f', // lime
-  '#15803d', // green
-  '#9333ea', // purple
-  '#a21caf', // fuchsia
-  '#be185d', // pink
-  '#57534e', // stone
-  '#3f3f46', // zinc
-] as const
-
-/** A stable color per user id (FNV-1a hash). */
-export function collaboratorColor(userId: string): string {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < userId.length; i++) {
-    hash ^= userId.charCodeAt(i)
-    hash = Math.imul(hash, 0x01000193)
-  }
-  return COLLABORATOR_COLORS[(hash >>> 0) % COLLABORATOR_COLORS.length]
-}
-
-/** Display name of a person: `name`, then the local part of `email`, then "Someone". */
-export function collaboratorName(user: unknown): string {
-  const u = (user ?? {}) as { name?: unknown; email?: unknown }
-  if (typeof u.name === 'string' && u.name.trim()) return u.name.trim()
-  if (typeof u.email === 'string' && u.email) return u.email.split('@')[0] || u.email
-  return 'Someone'
-}
-
-const MAX_ID = 200
-
-function nullableId(value: unknown): string | null {
-  return typeof value === 'string' && value.length <= MAX_ID ? value : null
-}
-
-function unit(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-/** Keeps only the known awareness keys with the right types, so the relay never forwards junk. */
-export function sanitizeAwareness(value: unknown): Awareness | null {
-  if (!value || typeof value !== 'object') return null
-  const v = value as Record<string, unknown>
-  const c = v.cursor as Record<string, unknown> | null | undefined
-  const x = unit(c?.x)
-  const y = unit(c?.y)
-  const width = unit(v.canvasWidth)
-  const locale = typeof v.locale === 'string' && /^[\w-]{1,20}$/.test(v.locale) ? v.locale : null
-  const field = typeof v.field === 'string' && /^[\w.-]{1,200}$/.test(v.field) ? v.field : null
-  return {
-    selectedId: nullableId(v.selectedId),
-    hoveredId: nullableId(v.hoveredId),
-    cursor: c && typeof c === 'object' && x !== null && y !== null ? { blockId: nullableId(c.blockId), x, y } : null,
-    canvasWidth: width !== null && width > 0 ? Math.round(width) : null,
-    ...(locale ? { locale } : {}),
-    ...(field ? { field } : {}),
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -409,6 +125,8 @@ type Session = {
   docVersion: number
   /** The newest queued adoption of a save's hook changes (`queueAdopt`), until it runs. */
   adopting: Promise<void> | null
+  /** Another server owns the document now (live/lease.ts): this session is closed and never saves again. */
+  lost: boolean
 }
 
 /**
@@ -556,6 +274,9 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   const sessions = new Map<string, Session>()
   const loading = new Map<string, { promise: Promise<Session>; invalidate: () => void }>()
+  const leases = createSessionLeases({ timers, logger, onLost: (key) => dropLost(key) })
+  /** The server shuts down (`stop`). */
+  let stopping = false
   const mutex = createKeyedMutex()
   const resetMutex = createKeyedMutex()
   const activeActions = new Map<string, Promise<void>>()
@@ -569,9 +290,12 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   // ---- loading ----------------------------------------------------------
 
   const load = async (target: SessionTarget, store: LiveDocStore): Promise<Session> => {
+    if (stopping) throw openElsewhere()
     const key = channelKey(target.collection, target.id)
     const open = sessions.get(key)
-    if (open) {
+    // A server that slept (a paused machine, a long stop) may have lost the document meanwhile.
+    // When the database does not answer, the session goes on: its next save asks again.
+    if (open && (await leases.confirm(key, 2 * LEASE_RENEW_MS).catch(() => true)) && sessions.get(key) === open) {
       open.store = store
       return open
     }
@@ -581,18 +305,21 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       const promise = (async () => {
         for (;;) {
           while (activeActions.has(key)) await activeActions.get(key)
+          // Before the read: another server that has the document open saved everything by then.
+          await leases.take(key, store)
           invalidated = false
           // The session state is shared by everyone, so it is read without one user's field access.
           // Each request checks its own document access before it connects or commits.
-          const doc = await store.findByID({
-            collection: target.collection,
-            id: target.id,
-            depth: 0,
-            draft: target.drafts,
-            overrideAccess: true,
-            // Every locale: the session holds the stored layout with its translations.
-            context: { [ALL_LOCALES_KEY]: true },
-          })
+          const doc = await store
+            .findByID({
+              collection: target.collection,
+              id: target.id,
+              depth: 0,
+              draft: target.drafts,
+              overrideAccess: true,
+              // Every locale: the session holds the stored layout with its translations.
+              context: { [ALL_LOCALES_KEY]: true },
+            })
           // An action may have started and finished while this read was in flight.
           if (invalidated) continue
           const layout = codecOfTarget(target).decode(doc[target.field])
@@ -628,11 +355,16 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
             docFailed: false,
             docVersion: 0,
             adopting: null,
+            lost: false,
           }
           sessions.set(key, session)
           return session
         }
-      })()
+      })().catch(async (error: unknown) => {
+        // Not opened (no such document, a layout that cannot be read): free for another server.
+        await leases.release(key)
+        throw error
+      })
       pending = { promise, invalidate: () => { invalidated = true } }
       loading.set(key, pending)
       void promise.then(
@@ -687,7 +419,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   // ---- persistence ------------------------------------------------------
 
-  const dirty = (session: Session) => session.seq > session.persistedSeq || session.externalPending
+  const dirty = (session: Session) => !session.lost && (session.seq > session.persistedSeq || session.externalPending)
 
   const cancelEvict = (session: Session) => {
     if (session.evictTimer === null) return
@@ -696,12 +428,44 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   }
 
   const maybeEvict = (session: Session) => {
-    if (session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key) || session.evictTimer !== null) return
+    if (session.lost || session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key) || session.evictTimer !== null) return
     session.evictTimer = timers.set(() => {
       session.evictTimer = null
       if (session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key)) return
-      if (sessions.get(session.key) === session) sessions.delete(session.key)
+      if (sessions.get(session.key) !== session) return
+      sessions.delete(session.key)
+      void leases.release(session.key)
     }, evictAfterMs)
+  }
+
+  /** Ends the connections of a session. The editors connect again by themselves. */
+  const closeEditors = (session: Session) => {
+    for (const member of session.members.values()) {
+      try {
+        member.send?.({ type: 'error', error: OPEN_ELSEWHERE_MESSAGE } as unknown as MultiplayerEvent)
+        member.close?.()
+      } catch {
+        // Already closed.
+      }
+    }
+    session.members.clear()
+  }
+
+  /**
+   * Another server owns the document: this session ends without a save, because a save would
+   * overwrite that server's edits. The editors reconnect and get the current state.
+   */
+  const dropLost = (key: string) => {
+    const session = sessions.get(key)
+    if (!session) return
+    const unsaved = dirty(session)
+    session.lost = true
+    sessions.delete(key)
+    cancelEvict(session)
+    if (session.persistTimer !== null) timers.clear(session.persistTimer)
+    session.persistTimer = null
+    logger.error(`[websiteBuilder] Another server took over ${key} while this one did not answer.${unsaved ? ' The edits it had not saved are lost.' : ''}`)
+    closeEditors(session)
   }
 
   const schedulePersist = (session: Session) => {
@@ -778,6 +542,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       const current = (await readStored(session))[target.field]
       if (activeActions.has(session.key)) return PAUSED
       if (codec.isStored ? codec.isStored(layout, current) : sameJson(codec.encode(layout, current), current)) return UNCHANGED
+      // The last question before the write: is the document still this server's?
+      if (!(await leases.confirm(session.key))) return PAUSED
       session.writing = true
       try {
         return await write(layout, req)
@@ -1218,6 +984,105 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   // ---- public API -------------------------------------------------------
 
+  /** Applies one batch to an open session, or refuses it. */
+  const commitTo = async (session: Session, args: CommitArgs, blocks: BlockDefinition[]): Promise<CommitResult> => {
+    const { user, actor, clientId, batchId, baseSeq } = args
+    const reject = (status: number, error: string, errors?: LayoutError[]): CommitResult => ({
+      ok: false,
+      status,
+      error,
+      seq: session.seq,
+      ...(errors ? { errors } : {}),
+    })
+
+    if (baseSeq !== undefined && (!Number.isInteger(baseSeq) || baseSeq > session.seq)) {
+      return reject(409, 'The editing session restarted. Reload the document.')
+    }
+    let ops: unknown[]
+    if (typeof args.ops === 'function') {
+      const built = args.ops(session.layout)
+      if (typeof built === 'string') return reject(400, built)
+      ops = built
+    } else {
+      ops = args.ops
+    }
+    let resolved = resolveOperations(session.layout, ops, blocks, args.localization)
+    if (!resolved.ok) {
+      return reject(409, resolved.error)
+    }
+    // The field's own rules for what it stores (copied rows of a Payload blocks field get new
+    // ids). Editors get these operations, so every copy of the layout matches.
+    const prepared = codecOfTarget(session.target).prepare?.(session.layout, resolved.ops, session.ownRowIds)
+    if (prepared && prepared !== resolved.ops) {
+      resolved = resolveOperations(session.layout, prepared, blocks, args.localization)
+      if (!resolved.ok) {
+        return reject(409, resolved.error)
+      }
+    }
+    if (args.contentOnly) {
+      const problem = contentModeProblem(session.layout, resolved.layout, blocks)
+      if (problem) {
+        return reject(403, problem)
+      }
+    }
+    if (args.access) {
+      // No other commit runs meanwhile (mutex), and hook changes queue behind this one. The
+      // document's other fields as stored now: a save that commits during the check runs it again.
+      const access = args.access
+      const { layout: before } = session
+      const after = resolved.layout
+      const changes = resolved.ops
+      let denied: string | null
+      try {
+        denied = await withCurrent(session, (doc) => access({ before, after, ops: changes, doc }))
+      } catch (error) {
+        logger.error(`[websiteBuilder] Could not check access for a commit to ${session.key}.`, error)
+        return reject(503, 'The document could not be checked. Try again.')
+      }
+      if (denied) {
+        return reject(403, denied)
+      }
+    }
+    // Lost while the checks ran.
+    if (session.lost) return reject(503, OPEN_ELSEWHERE_MESSAGE)
+    // What the field cannot store is refused, never saved in part (a Payload blocks field).
+    const storageProblems = codecOfTarget(session.target).problems(resolved.layout)
+    if (storageProblems.length > 0) {
+      return reject(422, storageProblems.join(' '))
+    }
+    const validateOptions = { localization: args.localization ?? null }
+    session.knownBlocking ??= new Set(splitLayoutErrors(validateLayout(session.layout, blocks, validateOptions)).blocking.map(errorKey))
+    const known = session.knownBlocking
+    const { blocking, warnings } = splitLayoutErrors(validateLayout(resolved.layout, blocks, validateOptions))
+    const added = blocking.filter((e) => !known.has(errorKey(e)))
+    if (added.length > 0) {
+      return reject(400, 'The resulting layout is invalid. Nothing was applied.', added)
+    }
+
+    session.layout = resolved.layout
+    session.seq += 1
+    session.knownBlocking = new Set(blocking.map(errorKey))
+    session.user = user
+    const event: LiveCommitEvent = {
+      type: 'commit',
+      seq: session.seq,
+      ops: resolved.ops,
+      actor,
+      ...(clientId ? { clientId } : {}),
+      ...(batchId ? { batchId } : {}),
+      at: new Date(timers.now()).toISOString(),
+    }
+    session.log.push(event)
+    if (session.log.length > logSize) session.log.splice(0, session.log.length - logSize)
+    session.unsaved.push({ seq: session.seq, ops: resolved.ops })
+
+    const afterCommit = actor.type === 'ai' ? touchAi(session, actor, lastChangedId(resolved.ops)) : null
+    deliver(session, event, eventId(session))
+    afterCommit?.()
+    markDirty(session)
+    return { ok: true, seq: session.seq, sessionId: session.sessionId, layout: session.layout, ops: resolved.ops, warnings }
+  }
+
   return {
     async connect(args) {
       const { target, store, clientId, user, after, send, close } = args
@@ -1278,7 +1143,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     },
 
     async commit(args) {
-      const { target, store, user, actor, clientId, batchId, baseSeq } = args
+      const { target, store } = args
       // A Payload blocks field checks against its own block types (a form's field blocks).
       const blocks = (target.codec?.blocks as BlockDefinition[] | undefined) ?? args.blocks
       return mutex.run(channelKey(target.collection, target.id), async (): Promise<CommitResult> => {
@@ -1289,106 +1154,12 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
           return { ok: false, status: statusOf(error), error: error instanceof Error ? error.message : String(error), seq: 0 }
         }
         cancelEvict(session)
-        const reject = (status: number, error: string, errors?: LayoutError[]): CommitResult => ({
-          ok: false,
-          status,
-          error,
-          seq: session.seq,
-          ...(errors ? { errors } : {}),
-        })
-
-        if (baseSeq !== undefined && (!Number.isInteger(baseSeq) || baseSeq > session.seq)) {
+        // Every way out puts the eviction back (it does nothing while someone is here or a save waits).
+        try {
+          return await commitTo(session, args, blocks)
+        } finally {
           maybeEvict(session)
-          return reject(409, 'The editing session restarted. Reload the document.')
         }
-        let ops: unknown[]
-        if (typeof args.ops === 'function') {
-          const built = args.ops(session.layout)
-          if (typeof built === 'string') return reject(400, built)
-          ops = built
-        } else {
-          ops = args.ops
-        }
-        let resolved = resolveOperations(session.layout, ops, blocks, args.localization)
-        if (!resolved.ok) {
-          maybeEvict(session)
-          return reject(409, resolved.error)
-        }
-        // The field's own rules for what it stores (copied rows of a Payload blocks field get new
-        // ids). Editors get these operations, so every copy of the layout matches.
-        const prepared = codecOfTarget(session.target).prepare?.(session.layout, resolved.ops, session.ownRowIds)
-        if (prepared && prepared !== resolved.ops) {
-          resolved = resolveOperations(session.layout, prepared, blocks, args.localization)
-          if (!resolved.ok) {
-            maybeEvict(session)
-            return reject(409, resolved.error)
-          }
-        }
-        if (args.contentOnly) {
-          const problem = contentModeProblem(session.layout, resolved.layout, blocks)
-          if (problem) {
-            maybeEvict(session)
-            return reject(403, problem)
-          }
-        }
-        if (args.access) {
-          // No other commit runs meanwhile (mutex), and hook changes queue behind this one. The
-          // document's other fields as stored now: a save that commits during the check runs it again.
-          const access = args.access
-          const { layout: before } = session
-          const after = resolved.layout
-          const changes = resolved.ops
-          let denied: string | null
-          try {
-            denied = await withCurrent(session, (doc) => access({ before, after, ops: changes, doc }))
-          } catch (error) {
-            logger.error(`[websiteBuilder] Could not check access for a commit to ${session.key}.`, error)
-            maybeEvict(session)
-            return reject(503, 'The document could not be checked. Try again.')
-          }
-          if (denied) {
-            maybeEvict(session)
-            return reject(403, denied)
-          }
-        }
-        // What the field cannot store is refused, never saved in part (a Payload blocks field).
-        const storageProblems = codecOfTarget(session.target).problems(resolved.layout)
-        if (storageProblems.length > 0) {
-          maybeEvict(session)
-          return reject(422, storageProblems.join(' '))
-        }
-        const validateOptions = { localization: args.localization ?? null }
-        session.knownBlocking ??= new Set(splitLayoutErrors(validateLayout(session.layout, blocks, validateOptions)).blocking.map(errorKey))
-        const known = session.knownBlocking
-        const { blocking, warnings } = splitLayoutErrors(validateLayout(resolved.layout, blocks, validateOptions))
-        const added = blocking.filter((e) => !known.has(errorKey(e)))
-        if (added.length > 0) {
-          maybeEvict(session)
-          return reject(400, 'The resulting layout is invalid. Nothing was applied.', added)
-        }
-
-        session.layout = resolved.layout
-        session.seq += 1
-        session.knownBlocking = new Set(blocking.map(errorKey))
-        session.user = user
-        const event: LiveCommitEvent = {
-          type: 'commit',
-          seq: session.seq,
-          ops: resolved.ops,
-          actor,
-          ...(clientId ? { clientId } : {}),
-          ...(batchId ? { batchId } : {}),
-          at: new Date(timers.now()).toISOString(),
-        }
-        session.log.push(event)
-        if (session.log.length > logSize) session.log.splice(0, session.log.length - logSize)
-        session.unsaved.push({ seq: session.seq, ops: resolved.ops })
-
-        const afterCommit = actor.type === 'ai' ? touchAi(session, actor, lastChangedId(resolved.ops)) : null
-        deliver(session, event, eventId(session))
-        afterCommit?.()
-        markDirty(session)
-        return { ok: true, seq: session.seq, sessionId: session.sessionId, layout: session.layout, ops: resolved.ops, warnings }
       })
     },
 
@@ -1518,6 +1289,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         // changes belong to the state the reset replaces, and puts back when `save` fails. The gate
         // is only passed, never held across `save`. Guarded saves that come after are refused.
         if (gate) await gate.run(writeKey(collection, id), {}, async () => {})
+        // Another server's editors would go on with the old layout and save it back.
+        if (!(await leases.confirm(key).catch(() => true))) throw openElsewhere()
         let before: ResetUndo | null = null
         await replaceState(key, (session, prior) => {
           before = {
@@ -1548,6 +1321,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         while (activeActions.has(key)) await activeActions.get(key)
         const session = sessions.get(key)
         if (!session) return { ok: true }
+        // Publish stores what this session holds: never when another server has newer edits.
+        if (!(await leases.confirm(key).catch(() => true))) return { ok: false, error: OPEN_ELSEWHERE_MESSAGE }
         // Hook changes of a committed save first (outside every lock): the layout must hold them
         // before it is saved or published.
         if (session.adopting) {
@@ -1566,6 +1341,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         if (activeActions.has(key) || session.adopting) continue
         // A save that started before the last commits leaves them dirty: save once more.
         if (dirty(session) && session.failures === 0) await save()
+        if (session.lost) return { ok: false, error: OPEN_ELSEWHERE_MESSAGE }
         if (activeActions.has(key) || session.adopting) continue
         if (!dirty(session)) return { ok: true }
         return { ok: false, error: session.saveError?.message ?? 'The draft could not be saved.' }
@@ -1576,6 +1352,23 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       while (activeActions.size > 0) await Promise.all(activeActions.values())
       await Promise.all([...sessions.values()].map((s) => this.flush(s.target.collection, s.target.id)))
     },
+
+    async stop() {
+      // From here on no document opens and no edit arrives: a server that still answers its last
+      // requests must not go on with a page that the next server may take.
+      stopping = true
+      await this.flushAll()
+      for (const session of sessions.values()) {
+        cancelEvict(session)
+        // Not saved (the database is away): the edits stay until the process ends.
+        if (dirty(session)) continue
+        sessions.delete(session.key)
+        closeEditors(session)
+      }
+      await leases.releaseAll()
+    },
+
+    leases: () => leases.size(),
 
     unsaved: () => [...sessions.values()].filter(dirty).length,
 

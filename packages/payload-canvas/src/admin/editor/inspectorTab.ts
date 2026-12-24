@@ -1,5 +1,6 @@
 // Which inspector tab a selected block opens on. Pure: no DOM, no React.
 
+import { AB_TEST_BLOCK, AB_VARIANT_BLOCK } from '../../abtests/shared'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { blockParts } from '../../core/classes'
 import type { BlockDefinition } from '../../core/types'
@@ -25,14 +26,17 @@ export function contentFirst(def: BlockDefinition | undefined): boolean {
  * 1. the tab the user picked by hand for this block type;
  * 2. the definition's `defaultTab`;
  * 3. Content for a block whose look is not class-driven (`contentFirst`);
- * 4. the tab the user picked last for any block (Styles at first, as in Webflow).
+ * 4. the tab the user picked last for any block;
+ * 5. before the first pick: Content for a block with content of its own (a heading, an image, a
+ *    button), Styles for a container.
  */
-export function preferredTab(def: BlockDefinition | undefined, type: string, picks: TabPicks, lastPick: BlockTab): BlockTab {
+export function preferredTab(def: BlockDefinition | undefined, type: string, picks: TabPicks, lastPick: BlockTab | null): BlockTab {
   const picked = picks[type]
   if (picked) return picked
   if (def?.defaultTab) return def.defaultTab
   if (contentFirst(def)) return 'content'
-  return lastPick
+  if (lastPick) return lastPick
+  return def && def.fields.length > 0 && !def.slots ? 'content' : 'styles'
 }
 
 /** True when the block or one of its parts takes classes, so the Styles tab has controls. */
@@ -49,6 +53,8 @@ export function hasStyles(def: BlockDefinition | undefined): boolean {
  */
 export function blockTabs(def: BlockDefinition | undefined, builderData: boolean): BlockTab[] {
   const tabs: BlockTab[] = ['content']
+  // An A/B test and its versions have no element of their own: nothing to style, move or name.
+  if (def?.type === AB_TEST_BLOCK || def?.type === AB_VARIANT_BLOCK) return tabs
   if (hasStyles(def)) tabs.push('styles')
   if (!builderData) return tabs
   if (def?.type !== SECTION_REF_BLOCK) tabs.push('motion')

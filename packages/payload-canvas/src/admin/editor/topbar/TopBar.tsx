@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 
 import { Icon } from '../icons'
 import { Presence } from '../live/PresenceUI'
+import { ChecksButton } from '../checks/ChecksButton'
 import { CommentsButton } from '../comments/CommentsPanel'
 import { useRuntime } from '../runtime'
 import { ShortcutList } from '../ShortcutList'
@@ -31,7 +32,7 @@ import { tabTitle } from './tabTitle'
 import { useDismiss } from './useDismiss'
 import { editViewPath, listViewPath } from '../../../plugin/links'
 import { forgetForm } from '../../formChoice'
-import './topbar.scss'
+import './topbar.css'
 
 /**
  * The `from` query parameter (where the editor came from, e.g. the page builder that opened a
@@ -111,6 +112,7 @@ export function TopBar({ icon }: { icon: ReactNode }) {
         <EditorError />
         <Presence widths={widths} />
         <CommentsButton />
+        <ChecksButton />
         <PreviewAsClientToggle />
         <PreviewButton />
         <PageSettings />

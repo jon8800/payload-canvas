@@ -6,7 +6,8 @@
 // reads, then all writes, so the browser lays out once), and writes a value only when it changed.
 // Blocks far from the window are not read: an IntersectionObserver turns them on and off.
 
-import { DEFAULT_PROGRESS_NAME, progressAt, type ProgressMotion } from '../../core'
+import type { ProgressMotion } from '../../core/motion'
+import { DEFAULT_PROGRESS_NAME, progressAt } from '../../core/motionPlan'
 
 type ProgressEntry = {
   el: HTMLElement

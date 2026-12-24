@@ -2,7 +2,6 @@ import type { CollectionConfig } from 'payload'
 
 import { authenticated } from '../access/authenticated'
 import { authenticatedOrPublished } from '../access/authenticatedOrPublished'
-import { revalidateTemplatePart } from '../hooks/revalidateTemplatePart'
 import { generatePreviewPath } from '../utilities/generatePreviewPath'
 
 export const TemplateParts: CollectionConfig = {
@@ -39,9 +38,6 @@ export const TemplateParts: CollectionConfig = {
   },
   trash: true,
   enableQueryPresets: true,
-  hooks: {
-    afterChange: [revalidateTemplatePart],
-  },
   fields: [
     {
       name: 'title',

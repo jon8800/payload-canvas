@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { AB_FORM_EVENT } from '../../../abtests/shared'
 import { joinClasses, labelOf, textOr } from '../../../blocks/client/helpers'
 import { POPUP_CLASS_MAP as C, POPUP_LABELS } from '../../../blocks/client/popup'
 import { CANVAS_CONTROL_ATTRIBUTE, REVEAL_EVENT, useCanvasReveal } from '../../render/reveal'
@@ -34,7 +35,7 @@ export function isOutside(box: { left: number; top: number; right: number; botto
  * A button (the "trigger" slot) that opens the "content" slot in a native modal <dialog>. The
  * dialog keeps the focus inside, makes the page inert and closes on Escape; a click on the
  * backdrop and the close button close it too, and the page does not scroll while it is open.
- * Links to `#<anchor>` open it as well. The content stays in the HTML.
+ * Links to `#<anchor>` open it as well, and with `openWhen` it opens by itself. The content stays in the HTML.
  *
  * On the canvas the dialog is a popover over the page, with the same backdrop, but not modal: the
  * editor can select and edit the blocks in it. It opens when the trigger is clicked or the editor
@@ -44,6 +45,8 @@ export function isOutside(box: { left: number; top: number; right: number; botto
 export function Popup({ block, props, className, attributes, partAttributes, slots, mode, labels }: BlockComponentProps & { labels?: PopupLabels }) {
   const root = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  /** Remembers that the visitor saw the popup (popupOpen.ts, loaded only by popups that open by themselves). */
+  const markSeenRef = useRef<((done?: boolean) => void) | null>(null)
   const [open, setOpen] = useState(false)
   const canvas = mode === 'canvas'
   const dialogId = `${useId()}popup`
@@ -95,6 +98,39 @@ export function Popup({ block, props, className, attributes, partAttributes, slo
     if (window.location.hash === href) setOpen(true)
     return () => document.removeEventListener('click', onClick)
   }, [canvas, href])
+
+  // Site: a popup that opens by itself (after a delay, on scroll, when the visitor leaves).
+  const { openWhen, openSeconds, openPercent, openRepeat, openDays, openPages } = props
+  const opensItself = !canvas && (openWhen === 'delay' || openWhen === 'scroll' || openWhen === 'leave')
+  useEffect(() => {
+    const el = dialog.current
+    if (!opensItself || !el) return
+    let stop: (() => void) | null = null
+    let left = false
+    // A form that was sent. The builder's forms say so themselves; another form counts when nothing
+    // stopped it (on `window`, after React's handlers).
+    const onSent = () => markSeenRef.current?.(true)
+    const onSubmit = (event: globalThis.SubmitEvent) => {
+      if (!event.defaultPrevented && event.target instanceof Node && el.contains(event.target)) onSent()
+    }
+    const onClose = () => markSeenRef.current?.()
+    el.addEventListener(AB_FORM_EVENT, onSent)
+    window.addEventListener('submit', onSubmit)
+    el.addEventListener('close', onClose)
+    void import('./popupOpen').then(({ popupRule, watchPopup, markSeen }) => {
+      if (left) return
+      markSeenRef.current = (done) => markSeen(block.id, done)
+      const rule = popupRule({ openWhen, openSeconds, openPercent, openRepeat, openDays, openPages })
+      if (rule) stop = watchPopup(block.id, rule, () => setOpen(true))
+    })
+    return () => {
+      left = true
+      stop?.()
+      el.removeEventListener(AB_FORM_EVENT, onSent)
+      window.removeEventListener('submit', onSubmit)
+      el.removeEventListener('close', onClose)
+    }
+  }, [opensItself, block.id, openWhen, openSeconds, openPercent, openRepeat, openDays, openPages])
 
   // Canvas: the open popup is a popover (the browser's top layer, so no parent clips it). Before
   // paint, so the backdrop never shows without the box.

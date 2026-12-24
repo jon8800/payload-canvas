@@ -12,7 +12,7 @@
     "release:dry": "node -e \"require('node:fs').rmSync('dist-packages',{recursive:true,force:true})\" && pnpm pack:packages && node scripts/publish.mjs --dry-run dist-packages"
   },
   "devDependencies": {
-    "turbo": "^2.11.7",
+    "turbo": "^2.11.17",
     "@babel/core": "7.29.7",
     "babel-plugin-macros": "3.1.0"
   },

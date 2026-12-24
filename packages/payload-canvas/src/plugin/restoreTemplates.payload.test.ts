@@ -11,6 +11,7 @@ import type { Layout } from '../core/types'
 import type { LiveDocStore } from '../live/apply'
 import { builderConfigOf, restoreDocumentVersion, runPublishAction } from '../live/document'
 import { LIVE_PATH, sessionTargetOf } from '../live/endpoints'
+import { updateEach } from '../live/updateEach'
 import { liveRuntimeOf } from '../live/runtime'
 import type { LiveSessionEvent, MultiplayerEvent } from '../live/types'
 import { memoryAdapter } from './memoryAdapter.test-data'
@@ -389,7 +390,7 @@ describe('bulk updates of a builder collection', () => {
       // The Local API, with overrideAccess (its default): Payload's own `disableBulkEdit` check does not run.
       const local = await failure(() => payload.update({ collection: collection as never, where, data: { title: 'Bulk' } as never }))
       assert.equal(local?.status, 409)
-      assert.match(local?.message ?? '', /Update each document by ID\./)
+      assert.match(local?.message ?? '', /update each document by ID\./)
       // An id of 0 runs the bulk update in the Local API.
       const zero = await failure(() => payload.update({ collection, id: 0, where, data: { title: 'Bulk' } } as never))
       assert.equal(zero?.status, 409)
@@ -416,6 +417,20 @@ describe('bulk updates of a builder collection', () => {
       // An update by ID works as before.
       await payload.update({ collection: collection as never, id, draft: true, data: { title: 'By ID' } as never })
       assert.equal((await storedDraft(collection, id)).title, 'By ID')
+    })
+
+    it(`updateEach updates the documents that match, one by one (${collection})`, { timeout: 10_000 }, async () => {
+      const [first, second] = [await publishedDoc(collection, 'v1'), await publishedDoc(collection, 'v1')]
+      const session = await openSession(collection, first)
+      const result = await updateEach(payload, {
+        collection: collection as never,
+        where: { id: { in: [first, second] } },
+        draft: true,
+        data: (doc) => ((doc as { id: unknown }).id === second ? null : { title: 'Each' }),
+      })
+      assert.deepEqual(result, { updated: [first], skipped: [second], errors: [] })
+      assert.equal((await storedDraft(collection, first)).title, 'Each')
+      assert.equal(textOf(session.layout()), 'v1', 'the open editor keeps its layout')
     })
   }
 })

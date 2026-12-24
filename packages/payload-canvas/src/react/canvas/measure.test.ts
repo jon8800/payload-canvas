@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it, test } from 'node:test'
 
 import type { CanvasMeasurement } from '../../core'
-import { clipRect, sameMeasurement, styleCache, unionRect } from './measure'
+import { clipRect, onlyPropsChanged, sameMeasurement, styleCache, unionRect } from './measure'
 
 const rect = (y: number) => ({ x: 0, y, width: 100, height: 20 })
 const measurement = (scrollY = 0, y = 10): CanvasMeasurement => ({
@@ -68,5 +68,19 @@ describe('styleCache', () => {
     styleOf(b)
     assert.equal(styleOf(a), styleOf(a))
     assert.deepEqual(reads, [a, b])
+  })
+})
+
+const page = (text: string, className = 'p-4', ids = ['a', 'b']) => [
+  { id: 'root', type: 'stack', className, slots: { children: ids.map((id) => ({ id, type: 'text', props: { text } })) } },
+]
+
+describe('onlyPropsChanged', () => {
+  it('is true for new text and false for a style, a moved, added or hidden block', () => {
+    assert.equal(onlyPropsChanged(page('x'), page('y')), true)
+    assert.equal(onlyPropsChanged(page('x'), page('x', 'p-8')), false)
+    assert.equal(onlyPropsChanged(page('x'), page('x', 'p-4', ['b', 'a'])), false)
+    assert.equal(onlyPropsChanged(page('x'), page('x', 'p-4', ['a', 'b', 'c'])), false)
+    assert.equal(onlyPropsChanged(page('x'), [{ ...page('x')[0]!, hidden: true }]), false)
   })
 })

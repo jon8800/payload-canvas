@@ -34,7 +34,7 @@ export type AiToolDefinition = {
 }
 
 /**
- * The content blocks of stored messages. Every adapter reads and writes these three. An adapter
+ * The content blocks of messages. Every adapter reads and writes text, tool_use and tool_result, and reads `image` when its API takes pictures. An adapter
  * may add its own block types (Anthropic "thinking", OpenAI-format "reasoning") and must skip the
  * types it does not know.
  */
@@ -42,6 +42,8 @@ export type AiContentBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean }
+  /** A picture in a user message (the page checks ask for alt text with one). Never in stored chats. */
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   | ({ type: string } & Record<string, unknown>)
 
 /** Why a model call ended. */
@@ -87,7 +89,7 @@ export type AiModelEvent =
 
 /**
  * Connects the assistant to a model API. Create one with a built-in factory
- * (`openRouterAdapter`, `anthropicAdapter`, …) or write your own. See the README, "AI adapters".
+ * (`openRouterAdapter`, `anthropicAdapter`, …) or write your own. See the docs, "AI adapters".
  */
 export type AiAdapter = {
   /** Short id, e.g. "openrouter". Part of the chat identity: changing it starts a new chat. */
@@ -310,6 +312,8 @@ export type AiChatRequest = {
   layout: Layout
   /** The selected block, so "make this bigger" has a target. */
   selectedId?: string | null
+  /** Every selected block when there are several ("make these three match"). */
+  selectedIds?: string[]
   /** Template mode: the sample document, so the assistant can bind and see real values. */
   context?: TemplateContext | null
   /** Canvas width in px, so the assistant knows which breakpoint the user is looking at. */

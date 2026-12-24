@@ -2,6 +2,7 @@
 // as an image, and the keys the DOM is compared with (normalized text, URL paths). No DOM globals,
 // so the tests run in Node.
 
+import { isRecord } from '../../../core/plainObject'
 import { dataFields, withFieldDefaults, type Block, type BlockDefinition, type DataField } from '../../../core'
 import type { InlineKind } from '../../../protocol'
 
@@ -14,9 +15,6 @@ export type TextCandidate = { path: string; kind: InlineKind; key: string }
 export type ImageCandidate = { path: string; urls: string[] }
 
 export type BlockCandidates = { texts: TextCandidate[]; images: ImageCandidate[] }
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Runs of whitespace (non-breaking spaces and line breaks too) become one space; the ends are trimmed. */
 export function normalizeText(text: string): string {
@@ -33,10 +31,10 @@ export function compactText(text: string): string {
  * Paragraphs, list items and line breaks become line breaks.
  */
 export function lexicalText(value: unknown): string | null {
-  const root = isObject(value) && isObject(value.root) ? value.root : null
+  const root = isRecord(value) && isRecord(value.root) ? value.root : null
   if (!root || !Array.isArray(root.children)) return null
   const walk = (node: unknown): string => {
-    if (!isObject(node)) return ''
+    if (!isRecord(node)) return ''
     if (typeof node.text === 'string') return node.text
     if (node.type === 'linebreak') return '\n'
     if (node.type === 'tab') return '\t'
@@ -83,22 +81,22 @@ export function cssUrls(value: string): string[] {
 
 /** Every URL of a loaded media document: the file, the thumbnail and each image size. */
 export function mediaUrls(doc: unknown): string[] {
-  if (!isObject(doc)) return []
+  if (!isRecord(doc)) return []
   const urls: string[] = []
   const add = (value: unknown) => {
     if (typeof value === 'string' && value) urls.push(value)
   }
   add(doc.url)
   add(doc.thumbnailURL)
-  if (isObject(doc.sizes)) for (const size of Object.values(doc.sizes)) if (isObject(size)) add(size.url)
+  if (isRecord(doc.sizes)) for (const size of Object.values(doc.sizes)) if (isRecord(size)) add(size.url)
   return urls
 }
 
 /** The media document of an upload value: a loaded document, or `{ relationTo, value }` holding one. */
 function uploadDoc(value: unknown): Record<string, unknown> | null {
-  if (!isObject(value)) return null
+  if (!isRecord(value)) return null
   if (typeof value.url === 'string') return value
-  return isObject(value.value) && typeof value.value.url === 'string' ? value.value : null
+  return isRecord(value.value) && typeof value.value.url === 'string' ? value.value : null
 }
 
 const join = (base: string, name: string) => (base ? `${base}.${name}` : name)
@@ -159,13 +157,13 @@ export function blockCandidates(block: Block, definition: BlockDefinition | unde
           } else addImage(path, value)
           break
         case 'group':
-          if (isObject(value)) walk(dataFields(field.fields), value, path)
+          if (isRecord(value)) walk(dataFields(field.fields), value, path)
           break
         case 'array':
           if (Array.isArray(value)) {
             const rowFields = dataFields(field.fields)
             value.forEach((row, i) => {
-              if (isObject(row)) walk(rowFields, row, `${path}.${i}`)
+              if (isRecord(row)) walk(rowFields, row, `${path}.${i}`)
             })
           }
           break

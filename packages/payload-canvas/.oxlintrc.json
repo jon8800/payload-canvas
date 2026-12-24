@@ -6,7 +6,14 @@
     "react/react-in-jsx-scope": "off",
     "no-underscore-dangle": "off",
     "import/no-unassigned-import": "off",
-    "unicorn/require-module-specifiers": "off"
+    "unicorn/require-module-specifiers": "off",
+    // The React Compiler's rules. This package is not compiled with it, and reads "latest value" refs
+    // from callbacks on purpose. `react-hooks/exhaustive-deps` checks the dependency lists.
+    "react/refs": "off",
+    "react/immutability": "off",
+    "react/set-state-in-effect": "off",
+    "react/memo-dependencies": "off",
+    "react/exhaustive-effect-dependencies": "off"
   },
   "env": { "browser": true, "node": true, "es2024": true }
 }

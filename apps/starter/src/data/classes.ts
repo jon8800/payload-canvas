@@ -1,6 +1,6 @@
 // The demo site's editable classes (the plugin's `builder-classes` collection). The seed creates
 // them, and the sections use them by name in `className`. An editor changes a class once in the
-// Styles panel, and every block that uses it changes. See the plugin README, "Editable classes".
+// Styles panel, and every block that uses it changes. See the plugin docs, "Editable classes".
 // Names must not be Tailwind classes: "site-container", because `container` is one.
 
 export type SiteClass = { name: string; label: string; group: string; styles: string }

@@ -39,6 +39,14 @@ describe('Icon', () => {
 
   test('keeps one component per icon map', () => {
     assert.equal(iconComponent(icons), iconComponent(icons))
-    assert.equal(builtinComponents().icon, undefined)
+  })
+
+  test('draws an own SVG in the text colour, with or without an icon set', () => {
+    const own = { name: 'check', image: { id: 1, url: '/media/a "b".svg', width: 24, height: 20 } }
+    const html = render(own)
+    assert.match(html, /^<svg aria-hidden="true" focusable="false" viewBox="0 0 24 20" class="size-6" style="/)
+    assert.match(html, /background-color:currentColor;mask:url\(&quot;\/media\/a %22b%22\.svg&quot;\) center/)
+    const Icon = builtinComponents().icon!
+    assert.match(renderToStaticMarkup(createElement(Icon, { block: { id: 'i', type: 'icon' }, props: own, slots: {}, attributes: {}, partAttributes: {}, mode: 'site' })), /mask:url/)
   })
 })

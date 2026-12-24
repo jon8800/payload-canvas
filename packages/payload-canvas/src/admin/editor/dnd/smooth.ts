@@ -13,6 +13,7 @@
 import { flushSync } from 'react-dom'
 
 import { canvasDropTarget, findBlock, findLocation, outlineDropTarget } from '../../../core'
+import { scrollMeasurement } from '../../../core/measurement'
 import type { CanvasMeasurement, DragSource, DropTarget, Layout, OutlineRow, Point, Rect } from '../../../core/types'
 import {
   flipFrom,
@@ -34,7 +35,6 @@ import {
   liftRows,
   outlinePreview,
   previewRowOrder,
-  scrolledMeasurement,
   type FlatRow,
   type Offsets,
 } from './displace'
@@ -673,7 +673,7 @@ function scrolledFor(runtime: Runtime, session: Session): CanvasMeasurement {
   const scroll = runtime.measurement.get()?.scroll ?? base.scroll
   const cached = session.scrolled
   if (cached && cached.scroll.x === scroll.x && cached.scroll.y === scroll.y) return cached
-  session.scrolled = scrolledMeasurement(base, scroll)
+  session.scrolled = scrollMeasurement(base, scroll)
   return session.scrolled
 }
 

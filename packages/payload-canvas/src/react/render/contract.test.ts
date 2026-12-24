@@ -31,7 +31,7 @@ const card = defineBlock({
   classes: ['shadow-sm hover:shadow-md'],
 })
 
-const blocks: BlockDefinition[] = [...defaultBlocks({ linkCollections: ['pages'] }), card]
+const blocks: BlockDefinition[] = [...defaultBlocks({ builtins: false, linkCollections: ['pages'] }), card]
 
 const lexical = (...children: unknown[]) => ({ root: { type: 'root', version: 1, format: '', indent: 0, direction: 'ltr', children } })
 const internalLink = {
@@ -51,7 +51,7 @@ const internalLink = {
 const everything: Layout = {
   version: 1,
   blocks: [
-    ...defaultBlocks({ linkCollections: ['pages'] }).map((def, i): Block => ({ id: `x${i}`, type: def.type, ...def.ai?.example })),
+    ...defaultBlocks({ builtins: false, linkCollections: ['pages'] }).map((def, i): Block => ({ id: `x${i}`, type: def.type, ...def.ai?.example })),
     { id: 'btn', type: 'button', props: { label: 'Go', link: pageRef } },
     { id: 'rt', type: 'richText', props: { content: lexical(internalLink) } },
     {

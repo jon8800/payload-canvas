@@ -4,6 +4,7 @@
 // the settings drawer saves), loads the sample document the canvas previews, and searches
 // documents for the "Preview with" picker.
 
+import { isRecord } from '../../../core/plainObject'
 import { useConfig } from '@payloadcms/ui'
 import { useEffect, useState } from 'react'
 
@@ -16,9 +17,6 @@ import type { Id, SampleDoc, TemplateState } from './state'
 
 const SEARCH_LIMIT = 20
 const SEARCH_DEBOUNCE_MS = 200
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isId = (value: unknown): value is Id => (typeof value === 'string' && value !== '') || typeof value === 'number'
 

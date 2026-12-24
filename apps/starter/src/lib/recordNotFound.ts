@@ -1,5 +1,4 @@
 import configPromise from '@payload-config'
-import { headers } from 'next/headers'
 import { after } from 'next/server'
 import { getPayload, type CollectionSlug, type Payload } from 'payload'
 import { cache } from 'react'
@@ -8,15 +7,13 @@ import { MAX_NOT_FOUND_ENTRIES, NOT_FOUND_LOG, NOT_FOUND_PRUNE_BATCH, nextNotFou
 
 /**
  * Counts a 404 in the `not-found-log` collection, after the response is sent (`after`), so the 404
- * page is not slower. `MissingPage` calls it: the catch-all route sends every unknown URL there.
- * Not `not-found.tsx`: Next renders that boundary with every page, also pages that exist.
- * Prefetches do not count: a link on screen is not a visit.
+ * page is not slower. The browser asks for the 404 page when it shows one (`loadNotFoundPage`), and
+ * that counts: not the page's render on the server, because the site's pages are static and may not
+ * read the request. So prefetches and most bots do not count.
  */
-export async function recordNotFound(pathname?: string): Promise<void> {
-  const list = await headers()
-  if (list.get('next-router-prefetch') || list.get('purpose') === 'prefetch') return
-  const path = notFoundPath(pathname ?? list.get('x-pathname'))
-  if (path) countOnce(path, notFoundReferrer(list.get('referer')))
+export function recordNotFound(pathname: string, referrer: string | null): void {
+  const path = notFoundPath(pathname)
+  if (path) countOnce(path, notFoundReferrer(referrer))
 }
 
 /** React `cache`: one call per path and request, whoever calls first. */

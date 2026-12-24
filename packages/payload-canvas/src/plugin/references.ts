@@ -250,6 +250,8 @@ export function referencesField(config: ReferencesServerConfig): RelationshipFie
     relationTo: config.relationTo as CollectionSlug[],
     hasMany: true,
     index: true,
+    // Only the IDs are read. Without this, a read with depth 1 loads every document the layout uses.
+    maxDepth: 0,
     label: 'Builder references',
     admin: {
       hidden: true,

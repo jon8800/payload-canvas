@@ -10,7 +10,7 @@ import {
   type Variant,
 } from './types'
 
-/** A parsed class plus its variant. `variant` is null when a prefix is unknown (dark:, group-hover:). */
+/** A parsed class plus its variant. `variant` is null when a prefix is unknown (dark:, peer-hover:). */
 export type ParsedStyleClass = ParsedClass & { variant: Variant | null }
 
 /** Splits on ":" outside brackets and parentheses: "[&>*]:bg-[url(a:b)]" → ["[&>*]", "bg-[url(a:b)]"]. */

@@ -1,6 +1,6 @@
 // Editable classes (the `builder-classes` collection): shared types, keys and pure helpers.
 // Browser-safe: no Node built-ins and no Payload runtime imports. The editor, the canvas, the
-// server and the MCP tools all use these. See the README section "Editable classes".
+// server and the MCP tools all use these. See the docs section "Editable classes".
 
 import type { SiteClass } from '../core/types'
 
