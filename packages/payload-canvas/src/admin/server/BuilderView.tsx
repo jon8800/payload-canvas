@@ -9,7 +9,7 @@ import { builderConfigOf, liveRuntimeOf, loadDocMeta, sessionTargetOf } from '..
 import { canEditDesign } from '../../live/contentMode'
 import { fieldRegistryOf } from '../../live/fieldChecks'
 import type { BuilderDocMeta } from '../../live/types'
-import { siteCssConfigOf } from '../../plugin'
+import { siteCssConfigOf } from '../../plugin/siteCss'
 import { builderViewPath, editViewPath } from '../../plugin/links'
 import { savedSectionsConfigOf } from '../../plugin/sections'
 import { BuilderScreen } from '../screen/LazyBuilderScreen'
