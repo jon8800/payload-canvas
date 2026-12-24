@@ -115,7 +115,9 @@ export const changeText = (value: number): string => {
 /** The chance as people should read it: never 0% or 100%. */
 export const chanceText = (value: number): string => (value > 0.99 ? 'over 99%' : value < 0.01 ? 'under 1%' : `${Math.round(value * 100)}%`)
 
+/** The version's name at the start of a sentence, and inside one ("version A"). */
 const name = (version: Pick<AbCount, 'label'>) => version.label
+const nameInside = (version: Pick<AbCount, 'label'>) => version.label.replace(/^Version (?=[A-D]$)/, 'version ')
 
 /**
  * The results of a test. `days`: how long it has run (null: not known, then the week is not
@@ -178,7 +180,7 @@ export function abResults(counts: readonly AbCount[], options: { days?: number |
       const left = Math.max(1, Math.ceil(AB_MIN_DAYS - days))
       return result('leading', `${name(leader)} is winning, but let the test run for a full week: ${left} more ${left === 1 ? 'day' : 'days'}.`, { leader: leader.id })
     }
-    return result('winner', `${name(leader)} wins: ${percentText(leader.rate!)} of its visitors reach the goal, against ${percentText(second.rate!)} for ${name(second)}.`, {
+    return result('winner', `${name(leader)} wins: ${percentText(leader.rate!)} of its visitors reach the goal, against ${percentText(second.rate!)} for ${nameInside(second)}.`, {
       leader: leader.id,
     })
   }

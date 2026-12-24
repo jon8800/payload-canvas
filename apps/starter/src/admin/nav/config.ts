@@ -3,6 +3,7 @@ import {
   ClipboardList,
   FileText,
   FileX,
+  FlaskConical,
   FolderTree,
   Image,
   Inbox,
@@ -36,7 +37,7 @@ import {
  * (or "Other") and appear after these groups. Add your own slugs here.
  */
 export const NAV_GROUPS: Array<{ label: string; slugs: string[] }> = [
-  { label: 'Site', slugs: ['pages', 'posts', 'template-parts', 'builder-templates', 'builder-sections', 'redirects', 'not-found-log'] },
+  { label: 'Site', slugs: ['pages', 'posts', 'template-parts', 'builder-templates', 'builder-sections', 'builder-ab-tests', 'redirects', 'not-found-log'] },
   {
     label: 'Content',
     slugs: [
@@ -78,6 +79,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   'template-parts': PanelsTopLeft,
   'builder-templates': LayoutTemplate,
   'builder-sections': Rows3,
+  'builder-ab-tests': FlaskConical,
   redirects: Signpost,
   'not-found-log': FileX,
   media: Image,

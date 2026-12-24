@@ -108,6 +108,16 @@ describe('the list of tests', () => {
     await payload.delete({ collection: 'pages' as never, id: copy.id })
     assert.equal((await list()).length, 1, 'a test that never ran goes with its page')
   })
+  it('keeps the status of a page made again after its first one is gone', async () => {
+    const make = () => payload.create({ collection: 'pages' as never, data: { title: 'Again', slug: 'again', _status: 'published', layout: layoutOf({ ...testBlock(), id: 'b_again' }) } as never })
+    const first = await make()
+    await payload.delete({ collection: 'pages' as never, id: first.id })
+    const second = await make()
+    const again = (await list()).filter((test) => test.blockId === 'b_again')
+    assert.deepEqual(again.map((test) => test.status).toSorted(), ['finished', 'running'], 'the old numbers stay with the old test')
+    await payload.delete({ collection: 'pages' as never, id: second.id })
+    for (const test of again) await payload.delete({ collection: 'builder-ab-tests' as never, id: test.id as number, overrideAccess: true })
+  })
   it('keeps running while only a draft changes', async () => {
     await save(pageId, { _status: 'draft', layout: layoutOf(testBlock({ status: 'finished', name: 'New name' })) }, true)
     const [test] = await list()

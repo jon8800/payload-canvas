@@ -267,12 +267,14 @@
   }
 
   /* The admin's list of tests and a test's own page. */
-  .builder-ab-cell {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  td .builder-ab-cell {
+    display: block;
     max-width: 44ch;
     white-space: normal;
+
+    > span {
+      display: block;
+    }
   }
 
   .builder-ab-cell__sub {

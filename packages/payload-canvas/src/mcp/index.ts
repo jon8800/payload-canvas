@@ -62,6 +62,7 @@ import { defaultBlocks } from '../blocks'
 import { SECTION_REF_BLOCK } from '../blocks/builtins/sectionRef'
 import { classesConfigOf, loadClasses, mergeSiteClasses } from '../classes'
 import { classMcpTools } from '../classes/mcp'
+import { abTestMcpTools } from '../abtests/mcp'
 import { FORM_FIELDS_FIELD } from '../plugin/forms'
 import { formMcpTools } from './forms'
 import {
@@ -133,6 +134,11 @@ export type BuilderMcpToolsOptions = {
    * `classes.slug` there.
    */
   classes?: { slug?: string } | boolean
+  /**
+   * The A/B test tools (createAbTest, getAbTestResults, pickAbTestWinner). On by default, as
+   * `websiteBuilder({ abTests })`; `false` leaves them out.
+   */
+  abTests?: object | boolean
   /**
    * The form tools (listForms, getForm, createForm, editFormFields, updateFormSettings) for the
    * forms of `websiteBuilder({ forms })`. Set the same value as there: `true`, or `{ collection }`.
@@ -967,7 +973,19 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
   const formTools = formsSlug
     ? formMcpTools({ slug: formsSlug, apply, currentLayout, loadDraft, warnings: touchedWarnings, siteOf, text, fail })
     : []
-  const tools = [listBlocks, getBlockSchema, listSections, insertSection, getLayout, applyOperationsTool, validateLayoutTool, getPreviewUrl, generateImage, ...classTools, ...formTools]
+  const abTools =
+    options.abTests === false
+      ? []
+      : abTestMcpTools({
+          collectionArg,
+          idArg,
+          blocksOf,
+          apply,
+          layoutOf: async (req, collection, id) => (await currentLayout(req, collection, await loadDraft(req, collection, id))).layout,
+          text,
+          fail,
+        })
+  const tools = [listBlocks, getBlockSchema, listSections, insertSection, getLayout, applyOperationsTool, validateLayoutTool, getPreviewUrl, generateImage, ...classTools, ...abTools, ...formTools]
   if (!templatesSlug) return tools
 
   const listTemplates: BuilderMcpTool = {

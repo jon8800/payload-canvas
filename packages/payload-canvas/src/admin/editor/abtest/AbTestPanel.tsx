@@ -70,6 +70,8 @@ export function AbTestPanel({ block }: { block: Block }) {
   const problem = startProblem(layout, block)
   const same = sameAsFirst(block)
   const versions = abVersions(block, { hidden: true })
+  const winnerAt = results?.verdict === 'winner' ? versions.findIndex((version) => version.id === results.leader) : -1
+  const winner = winnerAt < 0 ? null : { id: versions[winnerAt]!.id, letter: versionLetter(winnerAt) }
   const early = !results || results.verdict === 'none' || results.verdict === 'early'
   // The names and order of the editor, with the numbers of the site.
   const rows = versions.map((version, i): AbVersionResult => {
@@ -96,12 +98,17 @@ export function AbTestPanel({ block }: { block: Block }) {
 
       {contentMode ? null : (
         <div className="builder-ab__actions">
+          {winner ? (
+            <Button buttonStyle="primary" size="small" margin={false} disabled={working || busy !== null} onClick={() => applyVersion(runtime, block.id, winner.id)}>
+              Use version {winner.letter}
+            </Button>
+          ) : null}
           {status === 'running' && onSite ? (
             <Button buttonStyle="secondary" size="small" margin={false} disabled={working || busy !== null} onClick={() => openModal(stopSlug)}>
               Stop test
             </Button>
           ) : (
-            <Button buttonStyle="primary" size="small" margin={false} disabled={working || busy !== null || problem !== null} onClick={() => (meta.drafts ? openModal(startSlug) : void change('running'))}>
+            <Button buttonStyle={winner ? 'secondary' : 'primary'} size="small" margin={false} disabled={working || busy !== null || problem !== null} onClick={() => (meta.drafts ? openModal(startSlug) : void change('running'))}>
               {working ? 'Starting…' : 'Start test'}
             </Button>
           )}

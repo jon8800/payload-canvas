@@ -144,7 +144,8 @@ async function storedFor(req: PayloadRequest, options: AbSyncOptions, id: string
 export function abSyncHooks(options: AbSyncOptions): { beforeChange: CollectionBeforeChangeHook; afterChange: CollectionAfterChangeHook; afterDelete: CollectionAfterDeleteHook } {
   const { field, collection } = options
   return {
-    // A copied page has the block ids of the first one: its tests start again, with numbers of their own.
+    // A copied page has the block ids of the first one: its tests get numbers of their own. A copy of
+    // a test that runs now does not start by itself.
     beforeChange: async ({ data, operation, req }) => {
       const layout = operation === 'create' ? layoutOf(data[field]) : null
       const tests = layout ? findAbTests(layout.blocks) : []
@@ -157,13 +158,13 @@ export function abSyncHooks(options: AbSyncOptions): { beforeChange: CollectionB
         overrideAccess: true,
         req,
       })
-      const taken = new Set((docs as unknown as Doc[]).map((doc) => doc.key))
-      const copied = new Set(tests.filter((test) => taken.has(abTestKey(test))).map((test) => test.id))
+      const taken = new Map((docs as unknown as Doc[]).map((doc) => [doc.key, doc.status]))
+      const copied = new Map(tests.filter((test) => taken.has(abTestKey(test))).map((test) => [test.id, taken.get(abTestKey(test))]))
       if (copied.size === 0) return data
       const visit = (list: Block[]): Block[] =>
         list.map((block) => ({
           ...block,
-          ...(block.type === AB_TEST_BLOCK && copied.has(block.id) ? { props: { ...block.props, status: 'draft', key: `${block.id}-${createId().replace(/^b_/, '')}` } } : {}),
+          ...(block.type === AB_TEST_BLOCK && copied.has(block.id) ? { props: { ...block.props, ...(copied.get(block.id) === 'running' ? { status: 'draft' } : {}), key: `${block.id}-${createId().replace(/^b_/, '')}` } } : {}),
           ...(block.slots ? { slots: Object.fromEntries(Object.entries(block.slots).map(([name, children]) => [name, visit(children)])) } : {}),
         }))
       return { ...data, [field]: { ...(data[field] as Doc), blocks: visit(layout.blocks) } }

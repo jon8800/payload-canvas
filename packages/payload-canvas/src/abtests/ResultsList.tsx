@@ -37,7 +37,7 @@ export function ResultsList({ versions, leader, early, actions }: ResultsListPro
           <p className="builder-ab__counts">
             {count(version.visitors)} {version.visitors === 1 ? 'visitor' : 'visitors'}, {count(version.conversions)} reached the goal
           </p>
-          {early ? null : (
+          {early || version.rate === null ? null : (
             <div className="builder-ab__chance">
               <span className="builder-ab__bar" aria-hidden="true">
                 <span style={{ width: `${Math.round(version.best * 100)}%` }} />

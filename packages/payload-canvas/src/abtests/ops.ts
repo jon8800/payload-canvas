@@ -64,7 +64,7 @@ export function wrapProblem(layout: Layout, blocks: Blocks, ids: readonly string
  * "Test another version": a test around the blocks, which become version A (they keep their ids, so
  * comments and forms stay), and a copy of them as version B.
  */
-export function wrapInTestOps(layout: Layout, blocks: Blocks, ids: readonly string[], options: { name?: string; makeId?: () => string } = {}): AbOps {
+export function wrapInTestOps(layout: Layout, blocks: Blocks, ids: readonly string[], options: { name?: string; props?: Record<string, unknown>; makeId?: () => string } = {}): AbOps {
   if (!getBlockDefinition(blocks, AB_TEST_BLOCK)) return fail('A/B tests are not available here.')
   const places = [...new Set(ids)].map((id) => ({ id, at: findLocation(layout, id), block: findBlock(layout, id) }))
   const first = places[0]
@@ -88,14 +88,18 @@ export function wrapInTestOps(layout: Layout, blocks: Blocks, ids: readonly stri
   const versionA = fresh()
   const versionB = fresh()
   const originals = list.map(({ block }) => block)
+  const copyIds = new Map<string, string>()
+  const copied = copies(layout, blocks, originals, parentId, fresh, copyIds)
+  // A chosen block inside the test counts in its copy too.
+  const goalBlocks = abGoalBlocks({ props: options.props }).flatMap((id) => [id, ...(copyIds.has(id) ? [copyIds.get(id)!] : [])])
   const test: Block = {
     id: testId,
     type: AB_TEST_BLOCK,
-    props: { ...(options.name?.trim() ? { name: options.name.trim().slice(0, 80) } : {}), goal: 'click', status: 'draft' },
+    props: { ...(options.name?.trim() ? { name: options.name.trim().slice(0, 80) } : {}), goal: 'click', ...options.props, ...(goalBlocks.length > 0 ? { goalBlocks } : {}), status: 'draft' },
     slots: {
       [AB_VERSIONS_SLOT]: [
         { id: versionA, type: AB_VARIANT_BLOCK },
-        { id: versionB, type: AB_VARIANT_BLOCK, slots: { [AB_CONTENT_SLOT]: copies(layout, blocks, originals, parentId, fresh) } },
+        { id: versionB, type: AB_VARIANT_BLOCK, slots: { [AB_CONTENT_SLOT]: copied } },
       ],
     },
   }

@@ -79,7 +79,7 @@ describe('abResults', () => {
   it('names a winner with enough data, but not in the first week', () => {
     const counts = test([4000, 200], [4000, 280])
     assert.equal(abResults(counts, { days: 14 }).verdict, 'winner')
-    assert.equal(abResults(counts, { days: 14 }).sentence, 'Version B wins: 7% of its visitors reach the goal, against 5% for Version A.')
+    assert.equal(abResults(counts, { days: 14 }).sentence, 'Version B wins: 7% of its visitors reach the goal, against 5% for version A.')
     const young = abResults(counts, { days: 2.5 })
     assert.equal(young.verdict, 'leading')
     assert.match(young.sentence, /full week: 5 more days/)
