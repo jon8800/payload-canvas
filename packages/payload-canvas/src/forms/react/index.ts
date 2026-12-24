@@ -1,6 +1,6 @@
 // `payload-canvas/forms/react`: the running form for a site's own renderer. The hook and the
 // components hold the answers, checks, display conditions, spam values and the submission; the
-// site writes only its field views (README, "Render forms with your own components").
+// site writes only its field views (docs, "Render forms with your own components").
 // `values.ts` and `formBlock.ts` are pure, so server components may use them too.
 
 export {

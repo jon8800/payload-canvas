@@ -4,7 +4,7 @@
 //
 // The output holds two client components of this package, `LayoutOutlet` and `PayloadRoot`. Next
 // finds them in the route's client manifest because the canvas page is a server component that
-// imports the server action (README, "Add the canvas route"); a client page that imports the action
+// imports the server action (docs, "Add the canvas route"); a client page that imports the action
 // leaves them out ("Could not find the module … in the React Client Manifest").
 
 import type { Payload } from 'payload'

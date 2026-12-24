@@ -112,7 +112,7 @@ export function publishShortcut(): { keys: string[]; text: string; aria: string 
 }
 
 /** The user guide, linked from the shortcut help and the inspector's empty state. */
-export const GUIDE_URL = 'https://github.com/jon8800/payload-canvas/blob/main/packages/payload-canvas/README.md'
+export const GUIDE_URL = 'https://github.com/jon8800/payload-canvas/blob/main/docs/guide/editor.md'
 
 export type ShortcutId =
   | 'sidePanels'

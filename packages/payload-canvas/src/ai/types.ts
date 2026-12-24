@@ -87,7 +87,7 @@ export type AiModelEvent =
 
 /**
  * Connects the assistant to a model API. Create one with a built-in factory
- * (`openRouterAdapter`, `anthropicAdapter`, …) or write your own. See the README, "AI adapters".
+ * (`openRouterAdapter`, `anthropicAdapter`, …) or write your own. See the docs, "AI adapters".
  */
 export type AiAdapter = {
   /** Short id, e.g. "openrouter". Part of the chat identity: changing it starts a new chat. */

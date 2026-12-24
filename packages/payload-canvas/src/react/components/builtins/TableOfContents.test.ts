@@ -33,7 +33,7 @@ describe('TableOfContents', () => {
     )
   })
 
-  test('repeated heading texts link to their own ids: -2, -3 (README "Table of contents")', () => {
+  test('repeated heading texts link to their own ids: -2, -3 (docs "Table of contents")', () => {
     assert.match(render({ content: content('Pricing', 'Pricing', 'Pricing') }), /<a href="#pricing">Pricing<\/a><a href="#pricing-2">Pricing<\/a><a href="#pricing-3">Pricing<\/a>/)
   })
 

@@ -255,7 +255,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     icon: 'heading',
     category: 'Content',
     fields: [
-      // `localized`: with Payload localization on, each locale has its own text (README: "Localization").
+      // `localized`: with Payload localization on, each locale has its own text (docs: "Localization").
       { name: 'text', type: 'text', label: 'Text', required: true, localized: true },
       {
         name: 'level',

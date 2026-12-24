@@ -158,7 +158,7 @@ export type BuilderCollectionOptions = {
    * and lets editors edit these fields on the canvas and in the settings drawer. A region is
    * never dragged, duplicated or deleted. Paths go through groups and named tabs ("header.title");
    * fields in rows, collapsibles and unnamed tabs are named directly. Left out: the builder shows
-   * the layout alone. See the README's "Whole-page editing" section.
+   * the layout alone. See the docs' "Whole-page editing" section.
    */
   regions?: RegionOption[]
   /**
@@ -263,11 +263,11 @@ export type WebsiteBuilderOptions = {
   /**
    * The theme global (colors, fonts, radius, spacing) with color, font and slider pickers. On by
    * default; `false` leaves it out. Render it on the site with `ThemeStyle` from
-   * `payload-canvas/react/server`. See the README's "Theme" section.
+   * `payload-canvas/react/server`. See the docs' "Theme" section.
    */
   theme?: ThemeOptions | false
   /**
-   * Editor behaviour, e.g. `{ dragMode: 'smooth', dropOutlines: false }` (see the README's "Drag and
+   * Editor behaviour, e.g. `{ dragMode: 'smooth', dropOutlines: false }` (see the docs' "Drag and
    * drop" section), or `{ openInBuilder: true }`: opening a saved document goes straight to the builder.
    */
   editor?: EditorOptions
@@ -275,27 +275,27 @@ export type WebsiteBuilderOptions = {
    * References: a hidden `builderRefs` field on every builder collection lists the media and
    * documents its layout uses. Upload collections the blocks use (e.g. media) get a "Used in" list
    * and refuse to delete documents that are still used. On by default; `false` turns it off. See
-   * the README's "References and Used in" section.
+   * the docs' "References and Used in" section.
    */
   references?: ReferencesOptions | false
   /**
    * Editable classes: a collection of named classes (`card`, `btn-primary`) with Tailwind classes
    * and custom CSS, edited in the Styles panel. A change restyles every block that uses the class,
    * without a deploy. On by default; `false` turns it off. Render the stylesheet on the site with
-   * `ClassesStyle` from `payload-canvas/react/server`. See the README's "Editable classes" section.
+   * `ClassesStyle` from `payload-canvas/react/server`. See the docs' "Editable classes" section.
    */
   classes?: ClassesOptions | boolean
   /**
    * Comments on the canvas: people who may change a page leave comments on its blocks, reply and
    * resolve them in the builder, live for everyone. Stored in a `builder-comments` collection, never
-   * in the layout. On by default; `false` turns it off. See the README's "Comments" section.
+   * in the layout. On by default; `false` turns it off. See the docs' "Comments" section.
    */
   comments?: CommentsOptions | boolean
   /**
    * The form builder: a full-screen builder for the forms of `@payloadcms/plugin-form-builder`
    * (add that plugin before this one). The form's fields are its own `fields` blocks field; the
    * right panel edits the form's settings when no field is selected. The canvas shows the form
-   * through the app's page frame (`createCanvasServer({ frame })`). See the README's "Form builder".
+   * through the app's page frame (`createCanvasServer({ frame })`). See the docs' "Form builder".
    */
   forms?: FormsOptions | boolean
   /**
@@ -529,7 +529,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
     const duplicate = allTypes.find((b, i) => allTypes.findIndex((other) => other.type === b.type) !== i)
     if (duplicate?.type === FORM_BLOCK && forms) {
       throw new Error(
-        `[websiteBuilder] Two blocks have the type "${FORM_BLOCK}". With \`forms\` on, the Form block of formBlocks() takes this type. Rename your own "${FORM_BLOCK}" block, or remove it: layouts whose "${FORM_BLOCK}" block stores the form's id in \`props.form\` open as the Form block in "Use a saved form" mode. See "A site block with the type form" in the README.`,
+        `[websiteBuilder] Two blocks have the type "${FORM_BLOCK}". With \`forms\` on, the Form block of formBlocks() takes this type. Rename your own "${FORM_BLOCK}" block, or remove it: layouts whose "${FORM_BLOCK}" block stores the form's id in \`props.form\` open as the Form block in "Use a saved form" mode. See "A site block with the type form" in the docs.`,
       )
     }
     if (duplicate) {
@@ -936,7 +936,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         )
         if (unsupportedConditions.size > 0) {
           payload.logger.warn(
-            `[websiteBuilder] These block fields have an admin.condition the builder cannot read, so the inspector always shows them: ${[...unsupportedConditions].join(', ')}. Add admin.custom.builderCondition to each (see "Custom blocks" in the README).`,
+            `[websiteBuilder] These block fields have an admin.condition the builder cannot read, so the inspector always shows them: ${[...unsupportedConditions].join(', ')}. Add admin.custom.builderCondition to each (see "Custom blocks" in the docs).`,
           )
         }
         // Save unsaved live edits when the server stops.
@@ -1230,7 +1230,7 @@ function wrongFieldTypeMessage(collection: string, field: string, type: string):
     // The builder edits a top-level blocks field itself. Here the field is somewhere it cannot reach.
     return (
       `[websiteBuilder] Collection "${collection}" has a "blocks" field named "${field}" that is not at the top level (or in rows, collapsibles or unnamed tabs). ` +
-      'Move it there, and the builder edits that field itself. See "Using existing Payload blocks" in the payload-canvas README.'
+      'Move it there, and the builder edits that field itself. See "Using existing Payload blocks" in the payload-canvas docs.'
     )
   }
   return `${intro} Pick another name: websiteBuilder({ collections: { ${collection}: { field: '${suggestion}' } } }).`

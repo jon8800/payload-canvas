@@ -1,5 +1,5 @@
 // Dev fixture: a site's Payload blocks field that the builder edits in place, the one source of
-// truth (README: "Using existing Payload blocks"). Payload's editor and the builder read and write
+// truth (docs: "Using existing Payload blocks"). Payload's editor and the builder read and write
 // the same `layout` field: no second copy, nothing to migrate. Server only.
 import type { CollectionConfig } from 'payload'
 

@@ -564,7 +564,7 @@ export type EditorOptions = {
   openInBuilder?: boolean
   /**
    * Who may change the design. Users for whom it returns false get content mode: they change
-   * text, images and links only (see the README's "Content mode"). The server enforces it on every
+   * text, images and links only (see the docs' "Content mode"). The server enforces it on every
    * write. Default: everyone.
    */
   canEditDesign?: (args: { req: PayloadRequest; user: PayloadRequest['user'] }) => boolean | Promise<boolean>

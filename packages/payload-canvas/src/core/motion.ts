@@ -1,6 +1,6 @@
 // Block animations ("motion"): the data shape, the presets, checking, normalizing and the keyframe
 // plan the runtime plays. Pure TypeScript: no DOM, no React. See docs/architecture.md section 8,
-// "Motion", and the README section "Animations".
+// "Motion", and the docs section "Animations".
 //
 // A block stores `motion: { enter?, hover?, press?, scroll?, loop? }`. Each kind holds a `preset`
 // plus optional numbers. Times are milliseconds, distances CSS pixels. Canonical form: no empty

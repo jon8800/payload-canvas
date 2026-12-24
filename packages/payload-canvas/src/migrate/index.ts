@@ -411,7 +411,7 @@ export function formatMigrationReport(report: MigrateBlocksReport): string {
   for (const r of report.references) {
     line(`"Used in" records: ${r.checked} documents checked, ${r.updated} updated, ${r.draftsChecked} drafts checked, ${r.draftsUpdated} updated`)
   }
-  if (report.dryRun) line('Nothing was written. To write, run again with dryRun: false (the script in the README: add the word "write").')
+  if (report.dryRun) line('Nothing was written. To write, run again with dryRun: false (the script in the docs: add the word "write").')
   // Until the old field is removed, Publish in the builder must not publish its newer drafts.
   if (!report.legacyFields.includes(report.from)) {
     line(

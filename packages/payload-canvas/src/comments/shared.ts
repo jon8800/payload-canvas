@@ -1,6 +1,6 @@
 // Comments on the canvas (the `builder-comments` collection): shared types, keys and pure helpers.
 // Browser-safe: no Node built-ins and no Payload runtime imports. The editor, the server and the
-// live channel use these. See the README section "Comments on the canvas".
+// live channel use these. See the docs section "Comments on the canvas".
 
 /** Default slug of the comments collection. */
 export const DEFAULT_COMMENTS_SLUG = 'builder-comments'

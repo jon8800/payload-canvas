@@ -1,4 +1,4 @@
-// Dev fixture for "Using existing Payload blocks" (packages/payload-canvas/README.md): a `legacy-pages`
+// Dev fixture for "Using existing Payload blocks" (docs/guide/payload-blocks.md): a `legacy-pages`
 // collection with a Payload `blocks` field, its block configs used as builder blocks, and
 // components written for Payload's data. Off by default. Turn it on with
 // NEXT_PUBLIC_BUILDER_LEGACY_DEMO=1 (dev only), then:

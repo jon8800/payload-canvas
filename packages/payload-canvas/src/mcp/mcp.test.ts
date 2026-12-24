@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+
+import type { WebsiteBuilderOptions } from '../plugin'
 import type { PayloadRequest } from 'payload'
 import { z } from 'zod'
 
@@ -794,4 +796,10 @@ describe('listCollections', () => {
     const field = (list.props as Record<string, unknown>[]).find((p) => p.name === 'collection')!
     assert.deepEqual(field.options, ['pages', 'testimonials', 'team'])
   })
+})
+
+it('takes the options object of websiteBuilder as it is', () => {
+  const options: WebsiteBuilderOptions = { collections: { pages: {} }, css: { entry: 'globals.css' }, classes: true, forms: true }
+  const names = builderMcpTools(options).map(({ name }) => name)
+  assert.ok(['listBlocks', 'listClasses', 'listForms'].every((name) => names.includes(name)))
 })

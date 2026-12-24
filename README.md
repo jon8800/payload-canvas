@@ -76,7 +76,7 @@ Requirements: Payload 3.90+, Next.js 16.3+, React 19.2+, Tailwind CSS 4.3+, Node
 pnpm add payload-canvas tailwindcss @tailwindcss/postcss postcss
 ```
 
-Then follow the [install guide](packages/payload-canvas/README.md#install): add the plugin, a canvas route and a page route. It takes about ten minutes.
+Or add it to a Payload app you have: `npx payload-canvas init` in its folder ([install guide](docs/guide/install.md)).
 
 ### Or start a new project from the starter
 

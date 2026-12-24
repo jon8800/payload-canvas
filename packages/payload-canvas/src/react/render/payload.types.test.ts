@@ -20,7 +20,7 @@ declare class ClassComponent extends Component<HeadingProps> {}
 function typeChecks(): void {
   // Components with different props types in one map.
   fromPayloadComponents({ hero: HeroComponent, heading: HeadingLeaf }, [])
-  // A map typed `Record<string, ComponentType<P>>`, as in the README.
+  // A map typed `Record<string, ComponentType<P>>`, as in the docs.
   fromPayloadComponents(typedMap, [], { props: (block, context) => ({ block, context }) })
   // Async server components.
   fromPayloadComponents({ element: AsyncElement, node: AsyncNode }, [])

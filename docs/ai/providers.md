@@ -30,7 +30,7 @@ No API key at all? Use Claude Code or Codex with your Claude or ChatGPT plan. Se
 
 Image generation has its own adapter (`ai.images`), separate from the chat model. See [images.md](images.md).
 
-To write your own adapter, see the README, [Write your own adapter](../../packages/payload-canvas/README.md#write-your-own-adapter).
+To write your own adapter, see the README, [Write your own adapter](../guide/ai.md#write-your-own-adapter).
 
 ## API keys in the admin
 

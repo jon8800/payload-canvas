@@ -132,7 +132,7 @@ export type BuilderMcpToolsOptions = {
    * `websiteBuilder({ classes })`. On by default; `false` leaves them out. `slug`: the same as
    * `classes.slug` there.
    */
-  classes?: { slug?: string } | false
+  classes?: { slug?: string } | boolean
   /**
    * The form tools (listForms, getForm, createForm, editFormFields, updateFormSettings) for the
    * forms of `websiteBuilder({ forms })`. Set the same value as there: `true`, or `{ collection }`.
@@ -963,7 +963,7 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
   }
 
   // Editable classes: listClasses, getClass, upsertClass, deleteClass.
-  const classTools = options.classes === false ? [] : classMcpTools(options.classes)
+  const classTools = options.classes === false ? [] : classMcpTools(options.classes === true ? {} : options.classes)
   const formTools = formsSlug
     ? formMcpTools({ slug: formsSlug, apply, currentLayout, loadDraft, warnings: touchedWarnings, siteOf, text, fail })
     : []

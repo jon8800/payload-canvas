@@ -4,6 +4,10 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
+**Upgrading from 0.6:** three defaults changed. Users of a login other than the admin's can no longer change the theme, classes and saved sections (see Security). `defaultBlocks()` holds every built-in block, so editors see new ones: `defaultBlocks({ builtins: false })` keeps the old list. And check your page route for unpublished pages (see Security), or run `npx payload-canvas doctor`, which finds it.
+
 ### Security
 
 - **Shared design is for admin users only.** By default, any signed-in user could change the theme, the editable classes (with custom CSS) and saved sections, also users of another login such as `customers`. Now the default is users of the admin collection (`admin.user`) and MCP keys. A site that gives another collection these rights sets `access` in the `theme`, `classes` or `savedSections` option.
@@ -12,6 +16,10 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ### Changed
 
+- **Every built-in block is there by default.** `defaultBlocks()` holds tabs, carousel, accordion, popup, marquee and the others, and `defaultComponents` has their components. `icon` and `embed` need their option: `defaultBlocks({ icons, embed })`. A block of the site with the same type wins, and a list with both `defaultBlocks()` and `builtinBlocks()` still works.
+- **One block list.** The site, the canvas and the MCP tools read the plugin's list, so `blocks` is optional for `loadLayoutData` and `BuilderCanvas`. `builderMcpTools()` takes the same options object as `websiteBuilder()`.
+- A saved section's card says what a click does: "Each page gets its own copy" or "Stays in sync on every page".
+- The docs moved from one long README to [docs/guide](docs/guide), one page per topic.
 - **Much smaller pages.** A linked document loads without its layout, generated CSS and references. Before, a menu carried the whole layout and stylesheet of every page it linked to. A block with a relationship field to a builder collection still gets the layout. The hidden references field is never populated (`maxDepth: 0`).
 - **A faster editor on long pages.** Scrolling and hovering no longer restyle the whole admin, scrolling the canvas no longer measures every block per frame, an edit measures the page once instead of twice, and typing does not wait for Layers.
 - **Other admin pages no longer download the editor** (about 185 KB of compressed JavaScript less on each).
@@ -22,11 +30,16 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ### Added
 
+- **`npx payload-canvas init`** adds the builder to an existing Payload app: the packages, the plugin, the canvas route, the theme in the site's layout and a page route. It never replaces a file, and prints what it cannot do. `--dry-run` shows the changes first.
+- **`npx payload-canvas doctor`** finds setup mistakes that give no error: missing shared classes or theme, a page route that shows drafts, a missing canvas route, an old import map, standalone output without the CSS files, two copies of Payload or React.
+- **`loadPage`, `BuilderPage` and `BuilderHead`** (`payload-canvas/react/server`): a page route in three lines. They follow access and publishing, resolve links by the `url` option, and serve the page's CSS as a cached file.
+- **`staticPages`**: clears the site's static pages when content they show is published, unpublished or deleted, also from a scheduled publish. Drafts clear nothing.
 - `BuilderStyle` takes `cssHref`, so a page with several layouts can use `pageCssLink`.
 - `cssFieldName` moved to the core; the export from the package root stays.
 
 ### Fixed
 
+- A missing saved section shows "Saved section not found" on the canvas. Before, it said "Component".
 - The block name on the canvas no longer cuts off the bottom of letters such as "g".
 
 ## [0.6.39] - 2026-12-15

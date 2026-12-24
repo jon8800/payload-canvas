@@ -46,7 +46,7 @@ export type ThemeStyleProps = {
  *
  * The database read sits in its own `<Suspense>` boundary (fallback: nothing), so a route with
  * Next's Cache Components (`cacheComponents: true`) does not fail on it. To keep the theme in the
- * static shell, render it inside your own `'use cache'` component (see the README's "Cache
+ * static shell, render it inside your own `'use cache'` component (see the docs' "Cache
  * Components").
  */
 export function ThemeStyle(props: ThemeStyleProps) {
