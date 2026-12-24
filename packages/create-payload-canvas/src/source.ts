@@ -1,10 +1,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
-import { x as extractTar } from 'tar'
+import { extract } from 'tar'
 
 import { DOCS_SUBDIR, GITHUB_OWNER, GITHUB_REPO, SKIP_NAMES, SKIP_PATHS, STARTER_SUBDIR, tarballUrl } from './config.js'
 
@@ -70,17 +68,15 @@ export async function downloadRepo(ref: string): Promise<string> {
   try {
     // GitHub puts everything in one top folder, `strip: 1` removes it.
     const wanted = [`${STARTER_SUBDIR}/`, `${DOCS_SUBDIR}/`]
-    await pipeline(
-      Readable.fromWeb(response.body as never),
-      extractTar({
-        cwd: temp,
-        strip: 1,
-        filter: (entryPath) => {
-          const inner = entryPath.split('/').slice(1).join('/')
-          return wanted.some((prefix) => inner.startsWith(prefix))
-        },
-      }),
-    )
+    await extract({
+      input: response.body,
+      cwd: temp,
+      strip: 1,
+      filter: (entryPath) => {
+        const inner = entryPath.split('/').slice(1).join('/')
+        return wanted.some((prefix) => inner.startsWith(prefix))
+      },
+    })
   } catch (error) {
     fs.rmSync(temp, { recursive: true, force: true })
     throw error

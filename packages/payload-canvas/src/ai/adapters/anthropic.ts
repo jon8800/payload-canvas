@@ -11,7 +11,7 @@ import Anthropic, { APIError, APIUserAbortError, AuthenticationError, RateLimitE
 
 import type { AiAdapter, AiContentBlock, AiEffort, AiMessage, AiModelEvent, AiStopReason, AiToolDefinition, AiUsage } from '../types'
 
-type MessageParam = Anthropic.Beta.BetaMessageParam
+type MessageParam = Anthropic.Beta.BetaUserMessageParam | Anthropic.Beta.BetaAssistantMessageParam
 type StreamParams = Anthropic.Beta.Messages.MessageCreateParamsStreaming
 type StreamEvent = Anthropic.Beta.BetaRawMessageStreamEvent
 type Message = Anthropic.Beta.BetaMessage
@@ -247,7 +247,12 @@ export function anthropicAdapter(options: AnthropicAdapterOptions = {}): AiAdapt
       const usage = usageOf(message)
       if (usage) yield { type: 'usage', usage }
       if (message.stop_reason === 'refusal') {
-        yield { type: 'done', stopReason: 'refusal', content: [], refusal: { explanation: message.stop_details?.explanation ?? null } }
+        yield { type: 'done', stopReason: 'refusal', content: [], refusal: { explanation: message.stop_details?.type === 'refusal' ? message.stop_details.explanation : null } }
+        return
+      }
+      // The output never matched a strict tool's schema: none of it may run. The loop asks again.
+      if (message.stop_reason === 'schema_enforcement_failed') {
+        yield { type: 'error', code: 'invalid_output', message: "The model's tool call did not match the tool's schema." }
         return
       }
       const content = sanitizeFallback(message.content)

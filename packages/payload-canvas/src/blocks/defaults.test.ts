@@ -174,7 +174,7 @@ describe('defaultBlocks', () => {
     for (const def of defaultBlocks()) {
       assert.ok(def.description, `${def.type} has no description`)
       assert.ok(def.description.split(' ').length <= 12, `${def.type}: description is too long`)
-      assert.doesNotMatch(def.description, /[<>{}"$|]|[a-z]+-[a-z0-9]+/, `${def.type}: description has code`)
+      assert.doesNotMatch(def.description, /[<>{}"$|]|\b[a-z]+-[a-z0-9]+\b/, `${def.type}: description has code`)
     }
   })
 
