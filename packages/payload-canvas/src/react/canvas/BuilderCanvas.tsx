@@ -16,6 +16,7 @@ import {
 } from '../../core'
 import type { CanvasCssInput, TailwindPlugins } from '../../css'
 import { responseErrorMessage } from '../../core/responseError'
+import { uniqueBlocks } from '../../core/uniqueBlocks'
 import { createCanvasCompiler, type CanvasCompiler } from '../../css/browser'
 import { BUILDER_CSS_CLASS } from '../../css/marker'
 import { THEME_CHANNEL } from '../../theme/config'
@@ -309,7 +310,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   const observed = useRef(new Set<Element>())
   const pluginsRef = useRef(plugins)
   // Read once, so a new array on every parent render does not reload the layout data.
-  const [ownBlocks] = useState(blocks)
+  const [ownBlocks] = useState(() => blocks && uniqueBlocks(blocks))
   const selectedRef = useRef<string | null>(null)
   const [freeze, setFreeze] = useState<Freeze | null>(null)
   const activeRef = useRef<ActiveSession | null>(null)

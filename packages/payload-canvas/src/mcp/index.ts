@@ -58,6 +58,7 @@ import { DEFAULT_SAVED_SECTIONS_SLUG, loadSavedSections, savedSectionsConfigOf }
 import { templatesConfigOf } from '../plugin/templates'
 import { generateImageToMedia, imageServiceOf } from '../ai/images/service'
 import { IMAGE_ASPECT_RATIOS } from '../ai/images/ratios'
+import { defaultBlocks } from '../blocks'
 import { SECTION_REF_BLOCK } from '../blocks/builtins/sectionRef'
 import { classesConfigOf, loadClasses, mergeSiteClasses } from '../classes'
 import { classMcpTools } from '../classes/mcp'
@@ -104,8 +105,13 @@ export type BuilderMcpCollection = {
   templates?: boolean
 }
 
+/**
+ * The options of `websiteBuilder` fit here as they are, so both can take one object:
+ * `websiteBuilder(builder)` and `builderMcpTools(builder)`.
+ */
 export type BuilderMcpToolsOptions = {
-  blocks: BlockDefinition[]
+  /** Default: `defaultBlocks()`, as in `websiteBuilder`. */
+  blocks?: BlockDefinition[]
   sections?: SectionDefinition[]
   /** The same collections map as `websiteBuilder({ collections })`. */
   collections: Record<string, BuilderMcpCollection>
@@ -119,6 +125,8 @@ export type BuilderMcpToolsOptions = {
   templates?: { slug?: string }
   /** The upload collection `generateImage` saves to: the same as `websiteBuilder({ ai: { mediaCollection } })`. Default "media". */
   mediaCollection?: string
+  /** `websiteBuilder({ ai })`: only its `mediaCollection` is read. */
+  ai?: { mediaCollection?: string }
   /**
    * The class tools (listClasses, getClass, upsertClass, deleteClass) for the editable classes of
    * `websiteBuilder({ classes })`. On by default; `false` leaves them out. `slug`: the same as
@@ -381,7 +389,7 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
   // The same block list the plugin validates against (collection list: the collections with a url
   // and `listCollections`; the live saved section block, which the plugin adds when saved sections are on;
   // simple `admin.condition` functions as JSON rules, so a hidden field is not required).
-  const appBlocks = blocksWithBuilderConditions(prepareBlocks(options.blocks, listable, DEFAULT_SAVED_SECTIONS_SLUG))
+  const appBlocks = blocksWithBuilderConditions(prepareBlocks(options.blocks ?? defaultBlocks(), listable, DEFAULT_SAVED_SECTIONS_SLUG))
   /**
    * The block list of a request: the plugin's own (forms on pages completed: the Form block's
    * settings and the field blocks of the forms collection), else the app's list.
@@ -912,7 +920,7 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
     },
   }
 
-  const mediaCollection = options.mediaCollection ?? 'media'
+  const mediaCollection = options.mediaCollection ?? options.ai?.mediaCollection ?? 'media'
   const generateImage: BuilderMcpTool = {
     name: 'generateImage',
     routing: { kind: 'collection', action: 'create' },

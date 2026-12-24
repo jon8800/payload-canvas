@@ -1,9 +1,10 @@
-// Opt-in built-in blocks: `builtinBlocks()` from `payload-canvas/blocks`. Client-safe, like the
-// default blocks: plain data, no React. The components come from `builtinComponents()` in
-// `payload-canvas/react`. The live saved section block (`sectionRef`) is not one of them: the
+// The built-in blocks besides the basic ones. `defaultBlocks()` holds them; `builtinBlocks()` gives
+// them alone. Client-safe, like the default blocks: plain data, no React. `defaultComponents` has
+// their components; `builtinComponents()` makes them with the site's icons and labels. The live saved section block (`sectionRef`) is not one of them: the
 // plugin adds it when saved sections are on.
 
 import type { BlockDefinition } from '../../core/types'
+import { markPackageBlocks } from '../../core/uniqueBlocks'
 import { adjacentLinksBlock } from './adjacentLinks'
 import { carouselBlock } from './carousel'
 import { accordionBlock, disclosureBlock } from './disclosure'
@@ -53,9 +54,8 @@ export type BuiltinBlocksOptions = {
 }
 
 /**
- * The opt-in built-in blocks. Add them next to `defaultBlocks()`:
- * `[...defaultBlocks(), ...builtinBlocks({ include: ['carousel'] })]`. To replace one with your
- * own block of the same type, leave it out of `include`.
+ * The built-in blocks besides the basic ones. `defaultBlocks()` holds them already, so most sites
+ * do not call this. Next to `defaultBlocks()`, the ones made here win.
  */
 export function builtinBlocks(options: BuiltinBlocksOptions = {}): BlockDefinition[] {
   const icons = options.icons ?? []
@@ -81,7 +81,7 @@ export function builtinBlocks(options: BuiltinBlocksOptions = {}): BlockDefiniti
     embed: () => [embedBlock(options.embed)],
     stickyRunway: () => [runwayBlock()],
   }
-  return BUILTIN_TYPES.filter((type) => include.has(type)).flatMap((type) => make[type]())
+  return markPackageBlocks(BUILTIN_TYPES.filter((type) => include.has(type)).flatMap((type) => make[type]()))
 }
 
 export { ADJACENT_LINKS_BLOCK, ADJACENT_LINKS_LABELS, adjacentLinksBlock } from './adjacentLinks'

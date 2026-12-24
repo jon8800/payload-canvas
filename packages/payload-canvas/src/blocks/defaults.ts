@@ -3,6 +3,9 @@ import { defineBlock } from '../core/blocks'
 import { COLLECTION_LIST_BLOCK, FIELD_BLOCK, INDEX_PATH, ITEM_PATH, LIST_EMPTY_SLOT, LIST_ITEM_SLOT, PAGE_PATH, PARENT_PATH, REPEAT_BLOCK } from '../core/bindings'
 import { TEXT_LIST_BLOCK, TEXT_LIST_ITEM_BLOCK, TEXT_LIST_SLOT } from '../core/textList'
 import type { BlockDefinition } from '../core/types'
+import { markPackageBlocks } from '../core/uniqueBlocks'
+import { builtinBlocks, type BuiltinType } from './builtins'
+import type { EmbedOptions } from './builtins/embed'
 import { classesOf, INTERACTIVE, labelField } from './builtins/shared'
 import { iconLabel } from './builtins/icon'
 import { linkField, when } from './link'
@@ -32,6 +35,19 @@ export type DefaultBlocksOptions = {
    * label, drawn by `builtinComponents({ icons })` in an element with the part name `icon`.
    */
   button?: { icons?: readonly string[] }
+  /**
+   * The names of the site's icons: turns on the `icon` block and the button's icon. Give the
+   * components `builtinComponents({ icons })` with the same names.
+   */
+  icons?: readonly string[]
+  /** Turns on the `embed` block (custom HTML) and sets who may change its code. `{}`: everyone who may edit the page. */
+  embed?: EmbedOptions
+  /**
+   * The built-in blocks besides the basic ones: tabs, carousel, accordion, popup and more
+   * (`BUILTIN_TYPES`). Default: all of them, `icon` and `embed` only with their options. A list
+   * takes only those; `false` takes none. A block of your own with the same type replaces one.
+   */
+  builtins?: readonly BuiltinType[] | boolean
 }
 
 /**
@@ -156,7 +172,8 @@ function buttonIconFields(names: readonly string[]): Field[] {
 
 /**
  * The default blocks: stack, grid, heading, text, richText, image, button, link, menu, list (with
- * its listItem blocks), divider, video, and the dynamic blocks field, collectionList and repeat.
+ * its listItem blocks), divider, video, the dynamic blocks field, collectionList and repeat, and
+ * the built-in blocks (`builtins`).
  */
 export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[] {
   const mediaCollection = (options?.mediaCollection ?? 'media') as CollectionSlug
@@ -378,7 +395,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     },
   })
 
-  const buttonIcons = options?.button?.icons ?? []
+  const buttonIcons = options?.button?.icons ?? options?.icons ?? []
   const button = defineBlock({
     type: 'button',
     label: 'Button',
@@ -1091,5 +1108,14 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
     },
   })
 
-  return [stack, grid, heading, text, richText, image, button, link, menu, list, listItem, divider, video, field, collectionList, repeat]
+  const builtins = options?.builtins ?? true
+  const extra =
+    builtins === false
+      ? []
+      : builtinBlocks({
+          ...(Array.isArray(builtins) ? { include: builtins } : {}),
+          ...(options?.icons ? { icons: options.icons } : {}),
+          ...(options?.embed ? { embed: options.embed } : {}),
+        })
+  return markPackageBlocks([stack, grid, heading, text, richText, image, button, link, menu, list, listItem, divider, video, field, collectionList, repeat, ...extra])
 }

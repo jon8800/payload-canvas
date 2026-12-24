@@ -270,6 +270,8 @@ function SectionCard({ section }: { section: SectionDefinition }) {
   // Versions flip in place: the card keeps one height (one label line, two description lines).
   const flips = versions.length > 1
   const description = isSaved ? section.category : shown.description
+  // What a click does: only a saved section with properties goes in as a copy that stays in sync.
+  const savedNote = !isSaved ? null : copy ? 'Stays in sync on every page' : 'Each page gets its own copy'
   return (
     <div className="builder-editor__card-wrap" data-versions={flips || undefined}>
       <button
@@ -287,8 +289,8 @@ function SectionCard({ section }: { section: SectionDefinition }) {
             {copy && <Icon name="component" size={12} className="builder-editor__card-component" />}
             {shown.label}
           </span>
-          {(description || copy || (flips && versions.some((v) => v.description))) && (
-            <span className="builder-editor__card-desc">{description ?? (copy ? 'Stays in sync on every page' : undefined)}</span>
+          {(description || savedNote || (flips && versions.some((v) => v.description))) && (
+            <span className="builder-editor__card-desc">{[description, savedNote].filter(Boolean).join(' · ')}</span>
           )}
         </span>
       </button>

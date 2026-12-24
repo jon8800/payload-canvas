@@ -165,7 +165,7 @@ describe('component copies', () => {
     const y = x.slots![SECTION_REF_SLOT]![0]!
     assert.equal(y.props![SECTION_REF_MISSING], true)
     assert.equal(y.slots, undefined)
-    assert.match(render(out, 'canvas'), /Component not found/)
+    assert.match(render(out, 'canvas'), /Saved section not found/)
   })
 })
 

@@ -15,7 +15,7 @@ export function SectionRef({ block, slots, attributes, mode }: BlockComponentPro
   const loaded = (block.slots?.[SECTION_REF_SLOT]?.length ?? 0) > 0
   if (mode !== 'canvas') return loaded ? slots[SECTION_REF_SLOT] : null
   if (block.props?.[SECTION_REF_MISSING]) {
-    return <PlaceholderBox attributes={attributes} label="Component not found: it was deleted, or it would contain itself" />
+    return <PlaceholderBox attributes={attributes} label="Saved section not found: it was deleted, or it would contain itself" />
   }
   if (!loaded) return <PlaceholderBox attributes={attributes} label="Component: pick one in the Content tab" />
   return (

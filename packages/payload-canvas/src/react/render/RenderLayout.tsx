@@ -23,6 +23,7 @@ import {
   type TemplateContext,
 } from '../../core'
 import { ACCORDION_BLOCK, defaultBlocks, faqItems, faqJsonLd, isLinkField, SECTION_REF_SLOT, withBuilderCssClass } from '../../blocks'
+import { uniqueBlocks } from '../../core/uniqueBlocks'
 import { defaultComponents } from '../components'
 import { fieldFor } from '../components/Field'
 import { richTextFor } from '../components/RichText'
@@ -237,7 +238,7 @@ function warnMissingComponent(type: string): void {
   missingComponents.add(type)
   console.warn(
     `[payload-canvas] The page has a "${type}" block, but RenderLayout has no component for it, so nothing shows. ` +
-      'Add it to the `components` prop (built-in extra blocks: `builtinComponents()`).',
+      'Add it to the `components` prop.',
   )
 }
 
@@ -368,7 +369,7 @@ function createContext(
     mode,
     // The built-in rich text and Field blocks get the resolver through a closure, never through props.
     components: { ...defaultComponents, richText: richTextFor(resolveLink), field: fieldFor(resolveLink), ...components },
-    definitions: new Map((blocks ?? DEFAULT_DEFINITIONS).map((definition) => [definition.type, definition])),
+    definitions: new Map((blocks ? uniqueBlocks(blocks) : DEFAULT_DEFINITIONS).map((definition) => [definition.type, definition])),
     resolveLinks: linkVisitor(resolveLink),
     binding: { url: urlResolver(resolveLink), ...(relations ? { relations } : {}) },
     context,

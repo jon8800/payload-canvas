@@ -85,8 +85,8 @@ describe('builtinBlocks', () => {
     }
   })
 
-  it('has no type of the default blocks', () => {
-    const defaults = new Set(defaultBlocks().map((b) => b.type))
+  it('has no type of the basic blocks', () => {
+    const defaults = new Set(defaultBlocks({ builtins: false }).map((b) => b.type))
     assert.deepEqual(builtinBlocks({ icons: ICONS }).filter((b) => defaults.has(b.type)), [])
   })
 

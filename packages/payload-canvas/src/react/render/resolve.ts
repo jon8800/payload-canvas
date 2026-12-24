@@ -7,6 +7,7 @@ import type { BuilderServerConfig } from '../../live/document'
 import type { Payload, Where } from 'payload'
 import { isLinkField } from '../../blocks/link'
 import { cssFieldName } from '../../core/blocks'
+import { uniqueBlocks } from '../../core/uniqueBlocks'
 import { resolveBindings, type Block, type BlockDefinition, type Layout, type TemplateContext } from '../../core'
 import { isRecord, mapFieldValues, type FieldLike, type VisitField } from './fields'
 import {
@@ -231,10 +232,12 @@ export type LoadLayoutOptions = RenderLocale & {
  */
 export async function loadLayoutData(
   layout: Layout,
-  blocks: BlockDefinition[],
+  blockList: BlockDefinition[] | null | undefined,
   payload: Payload,
   options?: LoadLayoutOptions,
 ): Promise<Layout> {
+  // Without a list: the one the plugin runs with.
+  const blocks = blockList ? uniqueBlocks(blockList) : ((payload.config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.blocks ?? [])
   const draft = options?.draft ?? false
   const context = options?.context ?? null
   // Localized sites: the layout and its documents in the render's locale (render/locale.ts).

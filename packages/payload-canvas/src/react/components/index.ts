@@ -1,5 +1,6 @@
 import { withBlockShape, withClientLinks, withLinkComponent } from '../render/marks'
 import type { BlockComponents } from '../render/types'
+import { builtinComponents } from './builtins'
 import { SectionRef } from './builtins/SectionRef'
 import { Button } from './Button'
 import { CollectionList } from './CollectionList'
@@ -17,6 +18,8 @@ import { Text } from './Text'
 import { Video } from './Video'
 
 export const defaultComponents: BlockComponents = {
+  // Tabs, carousel, accordion, … The interactive ones load their JavaScript only on pages that show them.
+  ...builtinComponents(),
   stack: Container,
   grid: Container,
   heading: Heading,
