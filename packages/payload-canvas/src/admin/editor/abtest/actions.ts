@@ -76,6 +76,13 @@ export function abTestMenu(runtime: Runtime, block: Block): MenuEntry[] {
   return [{ icon: 'abTest', label: 'Test another version', run: () => testAnotherVersion(runtime, [block.id]) }]
 }
 
+/** The entry for several selected blocks: they become one version. Only for blocks next to each other. */
+export function abTestSelectionMenu(runtime: Runtime, ids: readonly string[]): MenuEntry[] {
+  if (!offersAbTests(runtime)) return []
+  const possible = wrapInTestOps(runtime.store.getState().layout, runtime.config.blocks, ids).ok
+  return [{ icon: 'abTest', label: 'Test another version', disabled: !possible, run: () => testAnotherVersion(runtime, ids) }]
+}
+
 /** "Use this version": its blocks take the place of the test. The page still has to be published. */
 export function applyVersion(runtime: Runtime, testId: string, versionId: string): void {
   const { layout } = runtime.store.getState()

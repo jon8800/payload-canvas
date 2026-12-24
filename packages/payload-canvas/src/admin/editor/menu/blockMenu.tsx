@@ -35,7 +35,7 @@ import {
   toggleSelectionHidden,
   ungroupBlock,
 } from '../actions'
-import { abTestMenu } from '../abtest/actions'
+import { abTestMenu, abTestSelectionMenu } from '../abtest/actions'
 import { contentModeAllows } from '../contentMode'
 import type { IconName } from '../icons'
 import { useRuntime, type Runtime } from '../runtime'
@@ -86,8 +86,10 @@ function selectionMenuEntries(runtime: Runtime): MenuEntry[] {
     { icon: ERASER, label: 'Reset styles', disabled: !styled || blocks.every((b) => normalizeClasses(b.className) === ''), run: () => resetStyles(runtime, all) },
     'separator',
     ...(storesBuilderData(runtime)
-      ? [{ icon: (hidden ? 'eye' : 'eyeOff') as IconName, label: hidden ? 'Show on the site' : 'Hide on the site', keys: keys('hide'), run: () => toggleSelectionHidden(runtime) }, 'separator' as const]
+      ? [{ icon: (hidden ? 'eye' : 'eyeOff') as IconName, label: hidden ? 'Show on the site' : 'Hide on the site', keys: keys('hide'), run: () => toggleSelectionHidden(runtime) }]
       : []),
+    ...abTestSelectionMenu(runtime, ids),
+    'separator',
     { icon: 'delete', label: 'Delete', keys: keys('delete'), danger: true, run: () => removeSelection(runtime) },
   ]
 }

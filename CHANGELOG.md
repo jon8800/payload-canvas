@@ -4,9 +4,11 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-24
+## [0.8.0] - 2026-12-24
 
-**Upgrading from 0.6:** three defaults changed. Users of a login other than the admin's can no longer change the theme, classes and saved sections (see Security). `defaultBlocks()` holds every built-in block, so editors see new ones: `defaultBlocks({ builtins: false })` keeps the old list. And check your page route for unpublished pages (see Security), or run `npx payload-canvas doctor`, which finds it.
+The big one: several blocks at once, page checks that fix what they find, A/B tests, form integrations, popups that open by themselves, colour schemes, and lighter pages. (0.7.0 was never released. Its changes are here.)
+
+**Upgrading from 0.6:** make a migration (`payload migrate:create`). New: the theme's `schemes`, the forms' `integrations`, the global `builder-form-integrations`, and the collections `builder-ab-tests`, `builder-ab-counts`, `builder-form-deliveries` and `builder-form-delivery-attempts`. Leave a feature out and its tables go too: `abTests: false`, `forms: { integrations: false }`. Run `generate:importmap` and `generate:types`. A layout with its own `ThemeStyle` and `ClassesStyle` (without `BuilderHead`) adds `<AbTestScript>` to use A/B tests. Three defaults changed. Users of a login other than the admin's can no longer change the theme, classes and saved sections (see Security). `defaultBlocks()` holds every built-in block, so editors see new ones: `defaultBlocks({ builtins: false })` keeps the old list. And check your page route for unpublished pages (see Security), or run `npx payload-canvas doctor`, which finds it.
 
 ### Security
 
@@ -16,6 +18,10 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ### Changed
 
+- **Public pages load less JavaScript.** In the starter, the part a page adds on top of Next.js and React is a third smaller with animations (183 to 169 KB in total, 142 KB of it Next.js and React), and the contact form page went from 298 to 250 KB. The motion runtime no longer brings checks and labels, and `payload-canvas/forms/react` has every helper a form renderer needs (`formPicks`, `isLabelShown`, `acceptPatterns`, `formRichText`, …), so a renderer never imports `payload-canvas/forms` in the browser.
+- **Publish checks the page first** and offers to fix problems. `editor.checkBeforePublish: false` turns it off.
+- **Two servers never edit the same document at once.** The server that opens a page takes a lease on it in Payload's key-value store; another one says so and takes over within 30 seconds after it stops. Rolling deploys are safe.
+- The admin styles are plain CSS. The package ships no `.scss` files.
 - **Every built-in block is there by default.** `defaultBlocks()` holds tabs, carousel, accordion, popup, marquee and the others, and `defaultComponents` has their components. `icon` and `embed` need their option: `defaultBlocks({ icons, embed })`. A block of the site with the same type wins, and a list with both `defaultBlocks()` and `builtinBlocks()` still works.
 - **One block list.** The site, the canvas and the MCP tools read the plugin's list, so `blocks` is optional for `loadLayoutData` and `BuilderCanvas`. `builderMcpTools()` takes the same options object as `websiteBuilder()`.
 - A saved section's card says what a click does: "Each page gets its own copy" or "Stays in sync on every page".
@@ -30,6 +36,17 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ### Added
 
+- **Select several blocks.** Shift, Ctrl or ⌘ and a click on the canvas or in Layers; Shift+Up and Shift+Down in Layers; Ctrl/⌘+A for a whole level. Move, duplicate, copy, hide, delete and style them together, each as one undo step. **Group** (Ctrl/⌘+G) puts them in a Stack, Ctrl/⌘+Shift+G takes one away. The assistant knows the whole selection.
+- **Page checks with one-click fixes.** The checklist button in the top bar looks at the page on a laptop and a phone: contrast, headings, pictures without a description, links that go nowhere, a page wider than a phone, small text, search title and description, the main picture's loading. **Fix all** is one undo step. The AI adapter writes missing texts, and looks at the picture for its description. See the [editor guide](docs/guide/editor.md#page-checks).
+- **A/B tests.** "Test another version" in a block's menu. Up to four versions, a split, five goals, and results in plain words. Pages stay static. On by default. See [A/B tests](docs/guide/ab-testing.md). For sites: `trackGoal`, `setAbTestConsent`, `AbTestScript`, `AB_TEST_SCRIPT_HASHES`, and the `lazy` prop for block components.
+- **Form integrations.** Forms send each answer to Slack, Discord, Mailchimp, Brevo, HubSpot or a webhook (Zapier, Make, n8n). Fields are matched for you, "Send a test" shows the service's real answer, failed sends are tried again for about 8 hours, and a submission shows where it went, with "Send again". Keys are stored encrypted in the new global "Form integrations", or come from code. `FormIntegration` adds a service of your own. See [Integrations](docs/guide/forms.md#integrations).
+- **Popups that open by themselves**: after some time, after scrolling, or when the visitor is about to leave, with how often and on which pages.
+- **Colour schemes.** The Theme global holds other sets of your colours (a new one starts as the dark version of your theme), and a section picks one under Styles > Background. Everything inside follows.
+- **Parent hover** in the Styles panel (`group-hover:`), and **Change: Smoothly** for every state.
+- **Move a page from any platform with AI.** The MCP tool `getTransferGuide` and `npx payload-canvas skill` teach an agent to rebuild a page from Webflow, Framer, WordPress or a screenshot with your blocks.
+- MCP and assistant tools for A/B tests (`createAbTest`, `getAbTestResults`, `pickAbTestWinner`) and form integrations (`listIntegrationChoices`).
+- `updateEach()` (`payload-canvas/live`): the bulk update for builder collections.
+- `{ all: [...] }` in `builderCondition`.
 - **`npx payload-canvas init`** adds the builder to an existing Payload app: the packages, the plugin, the canvas route, the theme in the site's layout and a page route. It never replaces a file, and prints what it cannot do. `--dry-run` shows the changes first.
 - **`npx payload-canvas doctor`** finds setup mistakes that give no error: missing shared classes or theme, a page route that shows drafts, a missing canvas route, an old import map, standalone output without the CSS files, two copies of Payload or React.
 - **`loadPage`, `BuilderPage` and `BuilderHead`** (`payload-canvas/react/server`): a page route in three lines. They follow access and publishing, resolve links by the `url` option, and serve the page's CSS as a cached file.
@@ -39,6 +56,8 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ### Fixed
 
+- A key removed from a JSON field in a settings panel came back after saving.
+- The editor's live connection waits longer between tries when the server refuses it, and shows why.
 - A missing saved section shows "Saved section not found" on the canvas. Before, it said "Component".
 - The block name on the canvas no longer cuts off the bottom of letters such as "g".
 

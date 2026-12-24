@@ -10,7 +10,7 @@ export function tarballUrl(ref: string): string {
 }
 
 // Version range for the payload-canvas package when it comes from npm.
-export const PUBLISHED_VERSION = '^0.7.0'
+export const PUBLISHED_VERSION = '^0.8.0'
 
 // The starter of the same release: `main` may use code that is not on npm yet.
 export const DEFAULT_REF = `v${PUBLISHED_VERSION.slice(1)}`

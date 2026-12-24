@@ -269,7 +269,7 @@ import { icons } from './icons'
 export const components: BlockComponents = { ...builtinComponents({ icons, labels }), pricingTable: PricingTable }
 ```
 
-- Before 0.7.0 these blocks came from `builtinBlocks()`. A list with both still works: each block counts once, with the options of `builtinBlocks()`.
+- Before 0.8.0 these blocks came from `builtinBlocks()`. A list with both still works: each block counts once, with the options of `builtinBlocks()`.
 - The MCP tools and the AI assistant read the same `blocks` list, so they see each built-in you include, with its description and example.
 - Every built-in takes its look from `className`. The definitions have plain `defaultClassName`s without colours. Inner elements that have their own entry in the **Style target** select are parts (see [Classes on inner elements](./styling.md#classes-on-inner-elements)). The other inner elements have `data-*` attributes, so you style them from the block's `className` with variants such as `[&_[data-page-gap]]:opacity-50`.
 - **Replace a built-in** with your own block of the same type: add yours to the list. It wins over the built-in, before or after it. In the components map, a key of yours wins too. Two blocks of your own with the same type are an error.
