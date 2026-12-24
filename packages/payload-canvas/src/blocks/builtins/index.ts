@@ -37,8 +37,8 @@ export type BuiltinType = (typeof BUILTIN_TYPES)[number]
 
 export type BuiltinBlocksOptions = {
   /**
-   * The built-ins to add. Default: all of them, but `icon` only when `icons` is given and `embed`
-   * only when `embed` is given.
+   * The built-ins to add. Default: all of them, but `icon` only with `icons` or `mediaCollection`,
+   * and `embed` only with `embed`.
    */
   include?: readonly BuiltinType[]
   /**
@@ -46,6 +46,8 @@ export type BuiltinBlocksOptions = {
    * `builtinComponents({ icons })`. Plain strings, so the Payload config loads no React.
    */
   icons?: readonly string[]
+  /** The upload collection for own icons (SVG files) in the `icon` block. `defaultBlocks()` passes its own. */
+  mediaCollection?: string
   /**
    * Turns on the `embed` block (custom HTML) and sets who may change its code. `{}`: everyone who
    * may edit the document. Custom code runs on the site, so it is never on by default.
@@ -59,16 +61,13 @@ export type BuiltinBlocksOptions = {
  */
 export function builtinBlocks(options: BuiltinBlocksOptions = {}): BlockDefinition[] {
   const icons = options.icons ?? []
-  const byDefault = (type: BuiltinType) => (type !== 'icon' || icons.length > 0) && (type !== 'embed' || options.embed !== undefined)
+  const byDefault = (type: BuiltinType) => (type !== 'icon' || icons.length > 0 || options.mediaCollection !== undefined) && (type !== 'embed' || options.embed !== undefined)
   const include = new Set<string>(options.include ?? BUILTIN_TYPES.filter(byDefault))
   for (const type of include) {
     if (!(BUILTIN_TYPES as readonly string[]).includes(type)) throw new Error(`builtinBlocks: there is no built-in block "${type}".`)
   }
-  if (include.has('icon') && icons.length === 0) {
-    throw new Error('builtinBlocks: the "icon" block needs `icons`, the names of your icon set.')
-  }
   const make: Record<BuiltinType, () => BlockDefinition[]> = {
-    icon: () => [iconBlock(icons)],
+    icon: () => [iconBlock(icons, { mediaCollection: options.mediaCollection })],
     disclosure: () => [disclosureBlock()],
     accordion: () => [accordionBlock()],
     popup: () => [popupBlock()],
@@ -90,7 +89,7 @@ export { ACCORDION_BLOCK, accordionBlock, DISCLOSURE_BLOCK, DISCLOSURE_CLASS_MAP
 export { FILTER_LINK_BLOCK, filterHref, filterLinkBlock, type FilterLinkTarget, type FilterQuery } from './filterLink'
 export { EMBED_BLOCK, EMBED_LABELS, EMBED_MAX_LENGTH, embedBlock, type EmbedOptions } from './embed'
 export { faqItems, faqJsonLd, type FaqItem } from './faq'
-export { ICON_BLOCK, iconBlock } from './icon'
+export { ICON_BLOCK, iconBlock, type IconBlockOptions } from './icon'
 export { MARQUEE_BLOCK, MARQUEE_CSS, MARQUEE_SECONDS, marqueeBlock } from './marquee'
 export { POPUP_BLOCK, POPUP_CLASS_MAP, POPUP_LABELS, popupBlock } from './popup'
 export { RUNWAY_BLOCK, RUNWAY_CSS, RUNWAY_LENGTHS, RUNWAY_TOP, runwayBlock } from './runway'

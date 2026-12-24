@@ -53,7 +53,7 @@ export function resolveForms(option: FormsOptions | boolean | undefined, collect
   const source = collections.find((c) => c.slug === slug)
   if (!source) {
     throw new Error(
-      `[websiteBuilder] \`forms\`: there is no "${slug}" collection. Add formBuilderPlugin() to \`plugins\` before websiteBuilder(), or set \`forms.collection\` to its slug.`,
+      `[websiteBuilder] \`forms\`: there is no "${slug}" collection. Forms need Payload's form plugin: install @payloadcms/plugin-form-builder (the same version as payload) and add formBuilderPlugin() to \`plugins\` before websiteBuilder(). Or set \`forms.collection\` to its slug.`,
     )
   }
   if (listed[slug]) {

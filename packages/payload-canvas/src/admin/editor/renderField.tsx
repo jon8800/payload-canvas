@@ -290,7 +290,8 @@ export function RenderBlockField({ field, onChange, path, value, siblings, onSib
           serverURL={config.serverURL}
           value={(current ?? undefined) as never}
         />
-        <GenerateImage hasMany={hasMany} onChange={onChange} relationTo={field.relationTo} value={value} />
+        {/* An icon takes an SVG, which image models do not make. */}
+        {field.admin?.custom?.builderGenerate === false ? null : <GenerateImage hasMany={hasMany} onChange={onChange} relationTo={field.relationTo} value={value} />}
         </>
       )
     }

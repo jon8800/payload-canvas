@@ -3,6 +3,7 @@
 
 import { slotAccepts } from './blocks'
 import { blockParts } from './classes'
+import { readCondition } from './conditions'
 import { dataFields, fieldBlocks, optionValues, textOf, type DataField, type LooseField } from './fields'
 import { isPlainObject } from './tree'
 import { motionJsonSchema } from './motion'
@@ -222,7 +223,8 @@ export function objectSchema(fields: readonly unknown[], extra: Schema = {}): Sc
   const required: string[] = []
   for (const field of dataFields(fields)) {
     properties[field.name] = fieldSchema(field)
-    if (field.required) required.push(field.name)
+    // A field that only shows under a condition is required only then: validateLayout checks it.
+    if (field.required && !readCondition(field)) required.push(field.name)
   }
   const schema: Schema = { type: 'object', properties }
   if (required.length > 0) schema.required = required

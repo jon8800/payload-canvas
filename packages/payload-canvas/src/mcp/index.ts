@@ -16,6 +16,7 @@ import { imageTool } from './imageTool'
 import { layoutTools } from './layoutTools'
 import { libraryTools } from './libraryTools'
 import { templateTools } from './templateTools'
+import { svgTool } from './svgTool'
 import { TRANSFER_GUIDE } from './transferGuide'
 import type { BuilderMcpTool, BuilderMcpToolsOptions } from './types'
 
@@ -57,6 +58,7 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
     ...layoutTools(context),
     getTransferGuide,
     ...imageTool(context),
+    ...svgTool(context),
     // Editable classes: listClasses, getClass, upsertClass, deleteClass.
     ...(options.classes === false ? [] : classMcpTools(options.classes === true ? {} : options.classes)),
     ...abTools,

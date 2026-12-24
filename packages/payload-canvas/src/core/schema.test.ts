@@ -167,6 +167,11 @@ describe('schema: blocks and layouts', () => {
     assert.deepEqual(Object.keys(stack.$defs), ['$motion'])
   })
 
+  it('does not require a field that a condition can hide', () => {
+    const icon: BlockDefinition = { type: 'icon', label: 'Icon', fields: [{ name: 'name', type: 'text', required: true, admin: { custom: { builderCondition: { field: 'image', truthy: false } } } }, { name: 'image', type: 'text' }] as Field[] }
+    assert.equal((blockJsonSchema(icon, [icon]) as S).properties.props.required, undefined)
+  })
+
   it('omits className when styles is false', () => {
     const text = blockJsonSchema(blocks[3], blocks) as S
     assert.equal(text.properties.className, undefined)

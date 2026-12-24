@@ -23,7 +23,7 @@ describe('inline blocks', () => {
     assert.match(String(placementError(blocks, layout, 'l', 'children', 'badge')), /cannot go inside Link/)
   })
   it('keeps the list as it is without inline blocks, and never overrides disallow', () => {
-    const plain = defaultBlocks()
+    const plain = defaultBlocks({ builtins: false })
     assert.equal(withInlineBlocks(plain), plain)
     const button = { ...icon, type: 'button' }
     const blocks = withInlineBlocks([...plain.filter((b) => b.type !== 'button'), button])
@@ -41,10 +41,10 @@ describe('prepareBlocks', () => {
       ],
     }
     const codes = (blocks: BlockDefinition[]) => validateLayout(page, blocks).map((e) => `${e.blockId} ${e.code}`)
-    const raw = [...defaultBlocks(), icon]
+    const raw = [...defaultBlocks({ builtins: false }), icon]
     assert.ok(!codes(raw).some((c) => c.startsWith('i ')), 'validateLayout applies withInlineBlocks itself')
     assert.ok(codes(raw).some((c) => c.startsWith('c ')), 'without listCollections, ids are text')
-    assert.deepEqual(codes([...defaultBlocks({ listCollections: ['posts', 'products'] }), icon]), [])
+    assert.deepEqual(codes([...defaultBlocks({ builtins: false, listCollections: ['posts', 'products'] }), icon]), [])
     const prepared = prepareBlocks(raw, ['posts', 'products'])
     assert.deepEqual(codes(prepared), [])
     assert.deepEqual(prepareBlocks(prepared, ['posts', 'products']), prepared)

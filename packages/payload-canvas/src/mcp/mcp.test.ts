@@ -115,6 +115,7 @@ describe('builderMcpTools', () => {
         'getPreviewUrl:read',
         'getTransferGuide:read',
         'generateImage:create',
+        'uploadSvg:create',
         'listClasses:read',
         'getClass:read',
         'upsertClass:update',

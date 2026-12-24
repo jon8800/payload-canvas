@@ -39,10 +39,10 @@ describe('uniqueBlocks', () => {
 })
 
 describe('defaultBlocks', () => {
-  it('holds the built-ins that need no options, and icon and embed with theirs', () => {
+  it('holds the built-ins that need no options, and embed with its own', () => {
     assert.ok(['tabs', 'tab', 'carousel', 'accordion', 'popup', 'marquee'].every((type) => types().includes(type)))
-    assert.ok(!types().includes('icon') && !types().includes('embed'))
-    assert.ok(types({ icons: ['check'], embed: {} }).includes('icon') && types({ icons: ['check'], embed: {} }).includes('embed'))
+    assert.ok(types().includes('icon') && !types().includes('embed'))
+    assert.ok(types({ embed: {} }).includes('embed'))
     assert.ok(!types({ builtins: false }).includes('tabs'))
     assert.deepEqual(types({ builtins: ['carousel'] }).filter((type) => ['tabs', 'carousel'].includes(type)), ['carousel'])
   })

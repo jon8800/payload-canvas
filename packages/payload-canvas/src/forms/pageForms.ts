@@ -202,7 +202,7 @@ export function formBlocks(options: FormBlocksOptions = {}): BlockDefinition[] {
         admin: { placeholder: 'The form’s submit button label', description: 'Empty: the label in the form’s settings.' },
       },
     ],
-    ai: { description: 'The send button of the Form block it sits in. `label` is its text. Its classes style the button; empty classes use the form\'s button classes.' },
+    ai: { description: 'The send button of the Form block it sits in. `label` is its text. Its className is the row around the button. The button itself: partClassName { "button": "…" }, else the form\'s button classes.' },
   }
   return [form, submit]
 }

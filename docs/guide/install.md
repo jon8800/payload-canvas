@@ -27,6 +27,7 @@ It installs the packages, writes the files below, adds the plugin to your Payloa
 | `--dry-run` | Shows what it would change, and changes nothing |
 | `--collection posts` | Builds pages in your `posts` collection. Default `pages`, which it makes when your app does not have it |
 | `--site "(marketing)"` | The route group of your site, when there are several |
+| `--forms`, `--no-forms` | Sets up forms on pages, or not. Without it, `init` asks (and without a terminal it leaves them out) |
 | `--no-install` | Writes the files only, and prints the commands |
 
 Then start the app (`pnpm dev`), create a page with a title and a slug, and click **Builder**. Click **Publish** and open `/<slug>`.
@@ -40,6 +41,15 @@ npx payload-canvas doctor
 It finds mistakes that give no error of their own: shared classes or the theme missing on the site, a page route that shows drafts to visitors, a missing canvas route, an old import map, standalone output without the CSS files, and two copies of Payload or React.
 
 If your app has one `app/layout.tsx` for everything, move your site into a route group first (`app/(frontend)`). The addresses stay the same. The canvas needs a root layout of its own.
+
+### Forms on pages
+
+With `--forms`, `init` also installs Payload's own form plugin (`@payloadcms/plugin-form-builder`, in your Payload version), or uses the one your app has. It writes:
+
+- `src/components/builder/forms.tsx`: how forms look. Change it freely.
+- `src/components/builder/components.ts`: the components of your own blocks, for the pages and the canvas. Add yours here.
+
+Editors then build a form right on a page, or in the **Forms** collection, and find the answers in **Form Submissions**. File uploads, spam protection, emails and integrations are in [Form builder](./forms.md).
 
 ## What init writes
 

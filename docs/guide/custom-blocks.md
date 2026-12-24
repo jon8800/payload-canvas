@@ -247,12 +247,12 @@ Limits:
 
 ## Built-in blocks
 
-`defaultBlocks()` holds more than the basic blocks: `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next) and `stickyRunway` (**Sticky scroll section** in the editor, see [Scroll progress and the sticky runway](./animations.md#scroll-progress-and-the-sticky-runway)). Two more need an option: `icon` your icon set, and `embed` (custom HTML) your permission. The site has their components already.
+`defaultBlocks()` holds more than the basic blocks: `disclosure`, `accordion`, `popup`, `tabs` (with its `tab` blocks), `carousel`, `marquee`, `tableOfContents`, `filterLink`, `adjacentLinks` (previous / next), `icon` and `stickyRunway` (**Sticky scroll section** in the editor, see [Scroll progress and the sticky runway](./animations.md#scroll-progress-and-the-sticky-runway)). `embed` (custom HTML) needs your permission: `defaultBlocks({ embed: {} })`. The site has their components already.
 
 ```ts
 defaultBlocks({
   mediaCollection: 'media',
-  icons: ['arrowRight', 'check'], // turns on the icon block and the button's icon
+  icons: ['arrowRight', 'check'], // your icon set, for the icon block and the button's icon
   embed: {},                      // turns on custom HTML, for everyone who may edit the page
   builtins: ['tabs', 'carousel'], // only these; `false` for none. Default: all of them
 })
@@ -298,7 +298,7 @@ builtinComponents({ labels })
 
 ### Icon
 
-`icon` draws one icon of your own icon set. `defaultBlocks({ icons })` takes the names as plain strings, so `payload.config.ts` loads no React. `builtinComponents({ icons })` takes the components by the same names. Let TypeScript check that both lists match:
+`icon` draws one icon in the text colour: an SVG file from the media library (**Your own icon**), or an icon of your site's icon set. For the set, `defaultBlocks({ icons })` takes the names as plain strings, so `payload.config.ts` loads no React. `builtinComponents({ icons })` takes the components by the same names. Let TypeScript check that both lists match:
 
 ```ts
 // src/icons/names.ts (no React here)
@@ -309,9 +309,11 @@ import type { IconMap } from 'payload-canvas/react'
 export const icons = { arrowRight: ArrowRight, check: Check, close: Close } satisfies IconMap<(typeof ICON_NAMES)[number]>
 ```
 
-- Props: `name` (one of the names) and `label`. Without a label the icon is decoration (`aria-hidden="true"`). With a label it is an image (`role="img"`, `aria-label`).
+- Props: `name` (one of the names), `image` (an SVG from the media library, which wins over `name`) and `label`. Without a label the icon is decoration (`aria-hidden="true"`). With a label it is an image (`role="img"`, `aria-label`).
 - Each icon component gets `className`, the ARIA attributes and, on the canvas, the editor attributes. Spread its props on the `<svg>`.
 - An unknown name renders nothing on the site and a note on the canvas.
+- An own SVG should have one colour: the file is a mask over the text colour. Use the image block for an SVG with several colours. When your media files come from another address (a CDN), it must send CORS headers, or browsers show no icon.
+- The upload collection must accept SVG files (`image/svg+xml`), when it limits `mimeTypes`. Payload refuses SVG files that hold scripts.
 
 **A button with an icon.** Put a `text` block and an `icon` block in a `link` block. An icon is an inline block, so it may go straight into a link. Give the link the button's classes (`inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2`). The `button` block takes an icon too, with `defaultBlocks({ button: { icons } })`.
 

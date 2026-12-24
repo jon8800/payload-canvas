@@ -126,6 +126,29 @@ describe('init', () => {
     assert.ok(plan.changes.every((change) => change.edit || !(change.file in files)))
     assert.deepEqual(plan.manual.map((item) => item.title), ['Add Tailwind to postcss.config.mjs', "Show the builder's layout in src/app/(frontend)/[...slug]/page.tsx"])
   })
+  it('sets up forms on pages: the plugin first, the components on the site and the canvas', () => {
+    const plan = planInit(appOf(BLANK), { forms: true })
+    assert.deepEqual(plan.manual, [])
+    assert.ok(plan.packages.includes('@payloadcms/plugin-form-builder'))
+    const config = contentOf(plan, 'src/payload.config.ts')
+    assert.ok(config.indexOf('formBuilderPlugin({') > 0 && config.indexOf('formBuilderPlugin({') < config.indexOf('websiteBuilder({'))
+    assert.match(config, /blocks: \[\.\.\.defaultBlocks\(.*\), \.\.\.formBlocks\(\)\],/)
+    assert.match(config, /forms: true/)
+    assert.match(contentOf(plan, 'src/app/(frontend)/[slug]/page.tsx'), /from '\.\.\/\.\.\/\.\.\/components\/builder\/components'[\s\S]*components=\{blockComponents\}/)
+    assert.match(contentOf(plan, 'src/app/(builder-canvas)/builder-canvas/page.tsx'), /<CanvasClient server/)
+    assert.ok(plan.changes.some((change) => change.file === 'src/app/(builder-canvas)/builder-canvas/actions.tsx'))
+    const files = applied(BLANK, plan)
+    files['src/app/(payload)/admin/importMap.js'] = "import x from 'payload-canvas/client'"
+    assert.deepEqual(diagnose(appOf(files, ['payload', 'next', 'payload-canvas'])), [])
+  })
+  it('uses the form plugin the app has, and refuses other forms', () => {
+    const plugin = { ...BLANK, 'src/payload.config.ts': CONFIG.replace('  plugins: [],', '  plugins: [formBuilderPlugin({})],') }
+    const config = contentOf(planInit(appOf(plugin), { forms: true }), 'src/payload.config.ts')
+    assert.equal(config.match(/formBuilderPlugin\(/g)?.length, 1)
+    assert.match(config, /forms: true/)
+    const own = { ...BLANK, 'src/collections/Forms.ts': "export const Forms = { slug: 'forms' }" }
+    assert.throws(() => planInit(appOf(own), { forms: true }), /--no-forms/)
+  })
   it('stops with a reason when it cannot work', () => {
     assert.throws(() => planInit(appOf(BLANK, ['next'])), /not a Payload app/)
     assert.throws(() => planInit(appOf({ ...BLANK, 'src/app/layout.tsx': '' })), /Move your site into a route group first/)

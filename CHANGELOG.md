@@ -24,7 +24,7 @@ The big one: several blocks at once, page checks that fix what they find, A/B te
 - **Publish checks the page first** and offers to fix problems. `editor.checkBeforePublish: false` turns it off.
 - **Two servers never edit the same document at once.** The server that opens a page takes a lease on it; another one says so and takes over within 30 seconds after it stops. Rolling deploys are safe.
 - The admin styles are plain CSS. The package ships no `.scss` files.
-- **Every built-in block is there by default.** `defaultBlocks()` holds tabs, carousel, accordion, popup, marquee and the others, and `defaultComponents` has their components. `icon` and `embed` need their option: `defaultBlocks({ icons, embed })`. A block of the site with the same type wins, and a list with both `defaultBlocks()` and `builtinBlocks()` still works.
+- **Every built-in block is there by default.** `defaultBlocks()` holds tabs, carousel, accordion, popup, marquee and the others, and `defaultComponents` has their components. `embed` needs its option: `defaultBlocks({ embed })`. `icon` takes an SVG from the media library, and your icon set with `defaultBlocks({ icons })`. A block of the site with the same type wins, and a list with both `defaultBlocks()` and `builtinBlocks()` still works.
 - **One block list.** The site, the canvas and the MCP tools read the plugin's list, so `blocks` is optional for `loadLayoutData` and `BuilderCanvas`. `builderMcpTools()` takes the same options object as `websiteBuilder()`.
 - A saved section's card says what a click does: "Each page gets its own copy" or "Stays in sync on every page".
 - The docs moved from one long README to [docs/guide](docs/guide), one page per topic.
@@ -45,11 +45,12 @@ The big one: several blocks at once, page checks that fix what they find, A/B te
 - **Popups that open by themselves**: after some time, after scrolling, or when the visitor is about to leave, with how often and on which pages.
 - **Colour schemes.** The Theme global holds other sets of your colours (a new one starts as the dark version of your theme), and a section picks one under Styles > Background. Everything inside follows.
 - **Parent hover** in the Styles panel (`group-hover:`), and **Change: Smoothly** for every state.
-- **Move a page from any platform with AI.** The MCP tool `getTransferGuide` and `npx payload-canvas skill` teach an agent to rebuild a page from Webflow, Framer, WordPress or a screenshot with your blocks.
+- **Move a page from any platform with AI.** The MCP tool `getTransferGuide` and `npx payload-canvas skill` teach an agent to rebuild a page from Webflow, Framer, WordPress or a screenshot with your blocks. SVG logos, drawings and icons come over exactly, with the new tool `uploadSvg`.
+- **Your own icons.** The icon block takes an SVG file from the media library and draws it in the text colour, so size, colour and hover effects work.
 - MCP and assistant tools for A/B tests (`createAbTest`, `getAbTestResults`, `pickAbTestWinner`) and form integrations (`listIntegrationChoices`).
 - `updateEach()` (`payload-canvas/live`): the bulk update for builder collections.
 - `{ all: [...] }` in `builderCondition`.
-- **`npx payload-canvas init`** adds the builder to an existing Payload app: the packages, the plugin, the canvas route, the theme in the site's layout and a page route. It never replaces a file, and prints what it cannot do. `--dry-run` shows the changes first.
+- **`npx payload-canvas init`** adds the builder to an existing Payload app: the packages, the plugin, the canvas route, the theme in the site's layout and a page route. It never replaces a file, and prints what it cannot do. `--dry-run` shows the changes first. With `--forms` (it asks), it also sets up forms on pages with Payload's own form plugin.
 - **`npx payload-canvas doctor`** finds setup mistakes that give no error: missing shared classes or theme, a page route that shows drafts, a missing canvas route, an old import map, standalone output without the CSS files, two copies of Payload or React.
 - **`loadPage`, `BuilderPage` and `BuilderHead`** (`payload-canvas/react/server`): a page route in three lines. They follow access and publishing, resolve links by the `url` option, and serve the page's CSS as a cached file.
 - **`staticPages`**: clears the site's static pages when content they show is published, unpublished or deleted, also from a scheduled publish. Drafts clear nothing.

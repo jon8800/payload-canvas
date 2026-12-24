@@ -24,7 +24,7 @@ import type { BuilderMcpTool } from './types'
 export const LAYOUT_GUIDE = layoutGuide('listBlocks')
 
 const THEME_NOTE =
-  'The site\'s look. Use it through classes: bg-background, text-foreground, bg-primary text-primary-foreground, bg-muted, text-muted-foreground, border-border; font-sans for text, font-heading for headings (when set).'
+  'The site\'s look. Use it through classes: bg-background, text-foreground, bg-primary text-primary-foreground, bg-muted, text-muted-foreground, border-border; font-sans for text. For headings use the site\'s own class for the heading font (listClasses, or a design variable); font-heading works only on sites whose CSS defines it.'
 
 /** The site's own `@utility` classes for `listBlocks`, or nothing without the plugin's CSS config. */
 async function siteClassesOf(req: PayloadRequest | undefined): Promise<Record<string, unknown>> {

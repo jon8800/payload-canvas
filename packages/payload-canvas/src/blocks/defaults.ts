@@ -36,7 +36,8 @@ export type DefaultBlocksOptions = {
    */
   button?: { icons?: readonly string[] }
   /**
-   * The names of the site's icons: turns on the `icon` block and the button's icon. Give the
+   * The names of the site's icons, for the `icon` block (which also takes an editor's own SVG) and
+   * the button's icon. Give the
    * components `builtinComponents({ icons })` with the same names.
    */
   icons?: readonly string[]
@@ -1115,6 +1116,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       : builtinBlocks({
           ...(Array.isArray(builtins) ? { include: builtins } : {}),
           ...(options?.icons ? { icons: options.icons } : {}),
+          mediaCollection: options?.mediaCollection ?? 'media',
           ...(options?.embed ? { embed: options.embed } : {}),
         })
   return markPackageBlocks([stack, grid, heading, text, richText, image, button, link, menu, list, listItem, divider, video, field, collectionList, repeat, ...extra])

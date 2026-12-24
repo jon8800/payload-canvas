@@ -20,7 +20,10 @@ Only transfer pages the user owns or may copy. Say so once if it is unclear.
 
 ## 3. Bring the pictures
 - Upload each picture once with uploadMedia, from its largest version (take the biggest candidate of srcset, and drop resize parameters). Write real alt text: what the picture shows. Reuse the returned id.
-- Inline SVG icons become icon blocks with the closest icon of the list. uploadMedia takes no SVG: an SVG logo or illustration, and an icon without a close match, go into an embed block with their code when the site has that block; say that editors cannot swap them like a picture. Otherwise ask the user for a PNG. A background picture is an image block placed first in a stack with "relative isolate", "absolute inset-0 -z-10 size-full object-cover". A colour over it is an empty stack between the two, "absolute inset-0 -z-10 bg-black/50".
+- SVGs come over exactly with uploadSvg: { "name": "Globe icon", "url": "https://…/globe.svg" }, or "code" instead of "url". Find them all: inline <svg>, <img src="….svg">, CSS backgrounds, <use> sprites (put the symbol's shapes into the code) and icon fonts (take the same icon as SVG from the icon project).
+  - A logo or an illustration, with one colour or many: an image block with the returned id. When it uses currentColor, pass \`color\`: the colour it has on the source page.
+  - An icon of one colour: an icon block with the returned id as "image", and its size and colour as classes ("size-8 text-primary"). Use an icon of the site's own set ("name") only when it is the same icon. Do not settle for one that is merely close.
+  - Upload each different SVG once and reuse its id. A background picture is an image block placed first in a stack with "relative isolate", "absolute inset-0 -z-10 size-full object-cover". A colour over it is an empty stack between the two, "absolute inset-0 -z-10 bg-black/50".
 - Decorative shapes (waves, blobs, gradient lines) are empty blocks with attrs.ariaHidden, a height and a background: a gradient class, or an SVG data address in a CSS variable (attrs.style {"--wave": "url(...)"}) with "bg-(image:--wave) bg-cover".
 
 ## 4. Build one section at a time
@@ -30,7 +33,7 @@ Only transfer pages the user owns or may copy. Say so once if it is unclear.
 - Styles are Tailwind classes, mobile first: write the 390 px layout, then md: and lg: for the wider one. Use grid or flex with gap, never margins to line things up. Use scale steps (py-20, text-4xl, max-w-6xl); an arbitrary value ([37px]) only when the design depends on it.
 - Three or more equal cards: build one, check it, then copy it, so they match.
 - Hover effects: hover: classes, group and group-hover: for a card that changes as a whole, with "transition duration-200". Entrance animations: the block's motion. Skip effects that only decorate.
-- The header and footer belong to the site, not to the page. Tell the user if they differ. A hero of 100vh in the source sits under the site's own header here: take the header's height off (min-h-[calc(100svh-5rem)]).
+- The header and footer belong to the site, not to the page. Tell the user if they differ. A hero of 100vh in the source sits under the site's own header here: take the header's measured height off (69 px: min-h-[calc(100svh-69px)]).
 - Blocks and parts start without classes over MCP: copy defaultClassName from listBlocks where you want the usual look (a popup's close button, a form's fields). On a form field, a part's classes replace the ones the form gives that part: send the full list.
 - Links to other pages of the old site: point them at the matching page here (a reference, not a URL). List the ones that have no page yet.
 

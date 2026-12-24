@@ -13,6 +13,8 @@ The form's `fields` stay a Payload `blocks` field: the builder edits it in place
 
 ## Turn it on
 
+`npx payload-canvas init --forms` does all of this on a new setup ([Forms on pages](./install.md#forms-on-pages)). By hand:
+
 1. Add `formBuilderPlugin()` before `websiteBuilder()`, and set `forms: true` (or `{ collection: 'my-forms' }` for another slug):
 
    ```ts

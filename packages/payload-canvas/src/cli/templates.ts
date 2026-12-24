@@ -64,11 +64,11 @@ export const ${name}: CollectionConfig = {
 }
 `
 
-export const pluginCall = ({ collection, css, media }: { collection: string; css: string; media: boolean }): string => `// Keep websiteBuilder last: it must see the fields other plugins move.
+export const pluginCall = ({ collection, css, media, forms }: { collection: string; css: string; media: boolean; forms: boolean }): string => `// Keep websiteBuilder last: it must see the fields other plugins move.
 websiteBuilder({
   collections: { ${/^[a-z]\w*$/i.test(collection) ? collection : `'${collection}'`}: { url: (doc) => \`/\${doc.slug}\` } },
-  blocks: defaultBlocks({ ${media ? "mediaCollection: 'media', " : ''}linkCollections: ['${collection}'] }),
-  css: { entry: '${css}' },
+  blocks: ${forms ? '[...' : ''}defaultBlocks({ ${media ? "mediaCollection: 'media', " : ''}linkCollections: ['${collection}'] })${forms ? ', ...formBlocks()]' : ''},
+${forms ? '  // Forms: build them on a page, or in the Forms collection.\n  forms: true,\n' : ''}  css: { entry: '${css}' },
   // Pages are static: the plugin clears them when content they show is published or deleted.
   staticPages: true,
 })`
@@ -96,8 +96,16 @@ export default function CanvasLayout({ children }: { children: ReactNode }) {
 
 /** Not written into the template: the package build would take the line for an import of its own. */
 const ACTIONS = './actions'
+const CLIENT = './canvas-client'
 
-export const canvasPage = (): string => `import { BuilderCanvas } from 'payload-canvas/react/canvas'
+export const canvasPage = (forms = false): string => forms ? `import { builderCanvas } from '${ACTIONS}'
+import { CanvasClient } from '${CLIENT}'
+
+// Keep this a server component: Next then finds the client components of server-rendered blocks.
+export default function CanvasPage() {
+  return <CanvasClient server={builderCanvas} />
+}
+` : `import { BuilderCanvas } from 'payload-canvas/react/canvas'
 
 import { builderCanvas } from '${ACTIONS}'
 
@@ -109,7 +117,37 @@ export default function CanvasPage() {
 }
 `
 
-export const canvasActions = (): string => `'use server'
+export const canvasActions = (components?: string): string => components ? `'use server'
+
+import config from '@payload-config'
+import { FORM_SETTINGS_REGION } from 'payload-canvas/forms'
+import { LayoutOutlet } from 'payload-canvas/react'
+import { createCanvasServer, type CanvasServerRequest } from 'payload-canvas/react/server'
+
+import { blockComponents } from '${components}'
+
+const canvas = createCanvasServer({
+  config,
+  components: blockComponents,
+  // The form builder (Forms collection): the form around its fields.
+  frame: ({ document, doc, region }) =>
+    document.collection === 'forms' ? (
+      <main className="mx-auto w-full max-w-2xl px-6 py-12">
+        <LayoutOutlet className="flex flex-wrap gap-x-4 gap-y-5" />
+        <div className="pt-5">
+          {region(
+            FORM_SETTINGS_REGION,
+            <span className="inline-flex min-h-11 items-center rounded-md bg-primary px-6 font-medium text-primary-foreground">{String(doc.submitButtonLabel || 'Send')}</span>,
+          )}
+        </div>
+      </main>
+    ) : null,
+})
+
+export async function builderCanvas(request: CanvasServerRequest) {
+  return canvas(request)
+}
+` : `'use server'
 
 import config from '@payload-config'
 import { createCanvasServer, type CanvasServerRequest } from 'payload-canvas/react/server'
@@ -140,12 +178,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 `
 
-export const pageRoute = (collection: string): string => `import { BuilderPage, loadPage } from 'payload-canvas/react/server'
+export const pageRoute = (collection: string, components?: string): string => `import { BuilderPage, loadPage } from 'payload-canvas/react/server'
 import config from '@payload-config'
 import { draftMode } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
-
+${components ? `\nimport { blockComponents } from '${components}'\n` : ''}
 type Props = { params: Promise<{ slug: string }> }
 
 // No page at build time: each one is made on its first visit and kept until its content changes
@@ -160,6 +198,6 @@ export default async function Page({ params }: Props) {
   const payload = await getPayload({ config })
   const page = await loadPage(payload, { collection: '${collection}', slug, draft })
   if (!page) notFound()
-  return <BuilderPage payload={payload} collection="${collection}" doc={page} draft={draft} />
+  return <BuilderPage payload={payload} collection="${collection}" doc={page} draft={draft}${components ? ' components={blockComponents}' : ''} />
 }
 `
