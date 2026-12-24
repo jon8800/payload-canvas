@@ -713,6 +713,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
             dragMode: options.editor?.dragMode ?? 'indicator',
             dropOutlines: options.editor?.dropOutlines ?? true,
             openInBuilder: options.editor?.openInBuilder ?? false,
+            checkBeforePublish: options.editor?.checkBeforePublish ?? true,
           },
           validateTypes: [...fieldRegistry.types('validate')],
           localization: localizationOf(collection.slug),

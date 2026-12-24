@@ -20,7 +20,8 @@ import { publishShortcut } from '../shortcuts'
 import { Popover, usePopover } from '../styles/popover'
 import { useCollectionLabel } from '../templates/useTemplate'
 import { useModalA11y } from '../ui/modalA11y'
-import { useValue } from '../valueStore'
+import { useValue, useValueSelector } from '../valueStore'
+import { checksState, publishPage } from '../checks/state'
 import { publishState } from './document'
 import type { PublishProblem } from './problems'
 import { formatSaveTime } from './saveTime'
@@ -264,6 +265,8 @@ export function PublishButton() {
   const published = meta.publishedAt !== null
   const { changed, canPublish } = publishState(meta, busy, live)
   const shortcut = publishShortcut()
+  // Publish checks the page first (checks/state.ts).
+  const checking = useValueSelector(checksState(runtime), (s) => s.publishing && !s.open)
 
   // Safe actions first; the ones that change what the site shows last, after a separator.
   // Versions and API open Payload's screens in a drawer, so the builder stays open.
@@ -309,12 +312,12 @@ export function PublishButton() {
         <button
           type="button"
           className="builder-bar__publish-main"
-          disabled={!canPublish}
+          disabled={!canPublish || checking}
           data-tooltip={changed ? `Publish the draft to the site · ${shortcut.text}` : 'Nothing changed since the last publish'}
           aria-keyshortcuts={shortcut.aria}
-          onClick={() => void runtime.doc.run('publish')}
+          onClick={() => void publishPage(runtime)}
         >
-          {busy ? busyLabel[busy] : publishLabel}
+          {checking ? 'Checking…' : busy ? busyLabel[busy] : publishLabel}
         </button>
       )}
       <MenuButton

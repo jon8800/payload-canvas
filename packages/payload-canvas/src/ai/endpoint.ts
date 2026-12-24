@@ -17,12 +17,13 @@ import { createImageService, generateImageToMedia, type GenerateImageOutcome, ty
 import { adapterIdentity, runAgent } from './loop'
 import { classesConfigOf, loadClasses } from '../classes'
 import { breakpointsPx, contextText, formSystemPrompt, systemPrompt } from './prompt'
+import { AI_PATH } from './path'
+import { suggestEndpoint } from './suggest'
 import { withSettingsKey, type AiSettingsRuntime } from './settings'
 import { toolDefinitions, Workspace, type MediaItem, type ToolEnv } from './tools'
 import type { AiChatRequest, AiMessage, AiOptions, AiStreamEvent, AiSystemPart } from './types'
 
-/** Path of the assistant endpoints below the API route. */
-export const AI_PATH = '/builder/ai'
+export { AI_PATH } from './path'
 
 const DEFAULT_MAX_STEPS = 12
 const MAX_MESSAGES = 400
@@ -237,6 +238,19 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
     return prompt.value
   }
 
+  const canUpdate = (req: PayloadRequest, collection: string, id: string | number) => {
+    const target = collections[collection]
+    return target ? (options.canUpdate ?? defaultCanUpdate)(req, collection, id, target.field) : Promise.resolve(false)
+  }
+
+  /** The adapter with the key from the AI settings, read now: a new key works without a restart. */
+  const adapterFor = async (req: PayloadRequest) => {
+    if (!adapter) return missingAdapterProblem(ai)
+    const settings = options.settings ?? null
+    const key = settings && adapter.acceptsApiKey ? await settings.keyFor(req.payload, 'chat') : undefined
+    return withSettingsKey(adapter, key, settings ? SETTINGS_KEY_HINT : null)
+  }
+
   const chat: Endpoint = {
     path: `${AI_PATH}/chat`,
     method: 'post',
@@ -277,7 +291,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
       }
       let allowed = false
       try {
-        allowed = await (options.canUpdate ?? defaultCanUpdate)(req, body.collection, body.id, target.field)
+        allowed = await canUpdate(req, body.collection, body.id)
       } catch {
         allowed = false
       }
@@ -296,10 +310,8 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
       const prompted = await getPrompt(req)
       const system = isForm ? formSystem : prompted.system
       const { breakpoints } = prompted
-      // The key from the AI settings, read now: a new key works without a restart.
-      const settings = options.settings ?? null
-      const settingsKey = settings && adapter.acceptsApiKey ? await settings.keyFor(req.payload, 'chat') : undefined
-      const model = withSettingsKey(adapter, settingsKey, settings ? SETTINGS_KEY_HINT : null)
+      const model = await adapterFor(req)
+      if (typeof model === 'string') return errorResponse(500, 'no_api_key', model)
 
       const layout = normalizeLayout(body.layout)
       // Localized layouts: the assistant reads and writes the editor's locale.
@@ -435,7 +447,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
     },
   }
 
-  return [chat, image]
+  return [chat, image, suggestEndpoint({ adapterFor, canUpdate, instructions: ai.instructions })]
 }
 
 /** The assistant's image generator for one chat request: at most `perRequest` images per reply. */

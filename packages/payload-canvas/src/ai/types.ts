@@ -34,7 +34,7 @@ export type AiToolDefinition = {
 }
 
 /**
- * The content blocks of stored messages. Every adapter reads and writes these three. An adapter
+ * The content blocks of messages. Every adapter reads and writes text, tool_use and tool_result, and reads `image` when its API takes pictures. An adapter
  * may add its own block types (Anthropic "thinking", OpenAI-format "reasoning") and must skip the
  * types it does not know.
  */
@@ -42,6 +42,8 @@ export type AiContentBlock =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; tool_use_id: string; content: string; is_error?: boolean }
+  /** A picture in a user message (the page checks ask for alt text with one). Never in stored chats. */
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   | ({ type: string } & Record<string, unknown>)
 
 /** Why a model call ended. */

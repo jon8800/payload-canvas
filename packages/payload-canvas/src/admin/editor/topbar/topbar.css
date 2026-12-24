@@ -566,6 +566,22 @@
     }
   }
 
+  .builder-checks__button {
+    position: relative;
+  }
+
+  /* Problems found by the last page check. */
+  .builder-checks__dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border: 1.5px solid var(--be-panel);
+    border-radius: 50%;
+    background: var(--theme-error-500);
+  }
+
   /* ---- Publish problems --------------------------------------------------------------------------- */
 
   .builder-bar__problems {

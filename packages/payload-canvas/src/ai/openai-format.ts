@@ -157,7 +157,14 @@ export function toChatMessages(system: AiSystemPart[] | string, history: AiMessa
         if (block.type === 'tool_result') out.push({ role: 'tool', tool_call_id: String(block.tool_use_id), content: resultText(block.content) })
       }
       const text = textOf(blocks)
-      if (text) out.push({ role: 'user', content: text })
+      const images = blocks.flatMap((b) => {
+        const source = b.type === 'image' && isPlainObject(b.source) ? b.source : null
+        return typeof source?.data === 'string' && typeof source.media_type === 'string'
+          ? [{ type: 'image_url', image_url: { url: `data:${source.media_type};base64,${source.data}` } }]
+          : []
+      })
+      if (images.length > 0) out.push({ role: 'user', content: [...images, ...(text ? [{ type: 'text', text }] : [])] })
+      else if (text) out.push({ role: 'user', content: text })
       continue
     }
     const text = textOf(blocks)

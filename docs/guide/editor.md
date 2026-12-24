@@ -88,6 +88,35 @@ Mark a list. Select the block that holds the items, open the **Advanced** tab an
 
 The server enforces it. Every write checks the change against the layout before it: the live editor's commits, the operations endpoint, the MCP tools, the AI assistant, editable class renames, and saves through REST, GraphQL or the Edit view. A design change from a user in content mode is refused with a 403 and a message such as `In content mode you can change only text, images and links. "Hero" cannot be moved.` The editable classes collection and the theme global are design too: content mode cannot create, update or delete them. Payload's **Restore** of a version is checked the same way: a version with another design is refused with `This version has a different design, so only a designer can restore it.`, and a version that differs only in content restores. (Payload's Restore button shows its own generic error; the API response carries the message.) Publishing, unpublishing and **Revert to published** stay allowed: they never bring back a design that is not already published.
 
+### Several blocks at once
+
+Hold Shift (or Ctrl / ⌘) and click to add a block to the selection, on the canvas or in Layers. A click on the text of another card adds that card. In Layers, Shift selects a range, and Shift with the arrow keys grows it. Ctrl/⌘+A selects every block at the same level.
+
+- The inspector shows what is selected and the actions on all of it: **Group** (a new Stack around the blocks, Ctrl/⌘+G), **Duplicate**, **Copy**, **Hide** and **Delete**. Each is one undo step.
+- A style you set in the inspector goes to every selected block. The other classes of each block stay.
+- Drag one of the blocks and all of them move, in their order. Alt+Up and Alt+Down move them one place.
+- Ctrl/⌘+Shift+G removes a Stack and keeps the blocks in it.
+
+### Page checks
+
+The checklist button in the top bar looks at the page as a visitor sees it, on a laptop and on a phone, and lists what is wrong. Most problems have a button that fixes them, and **Fix all** fixes them together, as one undo step.
+
+| Checks | What the fix does |
+| --- | --- |
+| Text with too little contrast | Uses the closest theme colour that is readable, or a stronger shade of the same colour |
+| No main heading, two of them, or a skipped level | Changes the heading levels. The look stays |
+| Pictures without a description | Writes one (the AI assistant looks at the picture), or you type it, or mark it as decoration |
+| Links and buttons without a name | Writes a name for screen readers |
+| Buttons without a link, links to pages that do not exist, `#links` without a target | Links to the page the words mean ("Contact us" goes to Contact), or gives the section its name |
+| A page wider than a phone | One column, wrapped rows or a maximum width on phones. Each fix was tried on a copy of the page first |
+| Very small text and links that are hard to tap on phones | Makes them larger |
+| No title, description or picture for search and sharing | Writes them from the page. Needs a `meta` group with `title`, `description` and `image`, as the SEO plugin adds |
+| The main picture loads late | Loads it first |
+
+**Publish** runs the checks too. Without problems it publishes at once. With problems, the list opens and offers **Fix all and publish** or **Publish anyway**. Tips never hold up a publish. The small cross on a row ignores that check on this page, in this browser. `editor.checkBeforePublish: false` turns the check on Publish off.
+
+Texts are written by your AI adapter (`ai` in the plugin options). For a picture, the browser sends a small copy of it, at most 512 px. Without an adapter you type the texts yourself, and everything else still works.
+
 ## Inline editing
 
 Text and images edit in place on the canvas, in every block: the default blocks, your own components, and existing Payload components adopted with `fromPayloadComponents`. You do not need to change your components.

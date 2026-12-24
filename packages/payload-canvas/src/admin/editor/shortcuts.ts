@@ -28,6 +28,7 @@ import { panelsKeyCaps } from './layout/collapse'
 import { BLOCK_KEYS, isMac, keyCaps } from './menu/keys'
 import { openSelectionMenu, requestRename } from './menu/requests'
 import type { Runtime } from './runtime'
+import { publishPage } from './checks/state'
 import { allSelected, siblingIds } from './selection'
 import { publishState } from './topbar/document'
 
@@ -366,7 +367,7 @@ export function bindShortcuts(runtime: Runtime, doc: Document, { forwarded }: { 
       case 'publish': {
         // The same checks as the Publish button; say why when it is disabled.
         const { changed, pending, canPublish } = publishState(runtime.doc.meta.get(), runtime.doc.busy.get(), runtime.live.get())
-        if (canPublish) void runtime.doc.run('publish')
+        if (canPublish) void publishPage(runtime)
         else if (!runtime.doc.meta.get().canUpdate) runtime.notify('You cannot publish this document.')
         else if (!changed) runtime.notify('Nothing changed since the last publish.')
         else if (pending) runtime.notify('Your last change is still saving. Publish again in a moment.')

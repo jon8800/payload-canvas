@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 
 import { Icon } from '../icons'
 import { Presence } from '../live/PresenceUI'
+import { ChecksButton } from '../checks/ChecksButton'
 import { CommentsButton } from '../comments/CommentsPanel'
 import { useRuntime } from '../runtime'
 import { ShortcutList } from '../ShortcutList'
@@ -111,6 +112,7 @@ export function TopBar({ icon }: { icon: ReactNode }) {
         <EditorError />
         <Presence widths={widths} />
         <CommentsButton />
+        <ChecksButton />
         <PreviewAsClientToggle />
         <PreviewButton />
         <PageSettings />

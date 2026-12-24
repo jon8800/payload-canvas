@@ -4311,10 +4311,10 @@ export interface BuilderClassesSheet {
  */
 export interface BuilderAiSetting {
   id: number;
-  /**
-   * Used for the AI assistant and image generation. It wins over OPENROUTER_API_KEY in the server environment. Saved encrypted. Nobody can read it back here.
-   */
   chatApiKey?: string | null;
+  /**
+   * Used for image generation. It wins over OPENROUTER_API_KEY in the server environment. Saved encrypted. Nobody can read it back here.
+   */
   imageApiKey?: string | null;
   keyStatus?:
     | {

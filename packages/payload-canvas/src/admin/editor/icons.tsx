@@ -452,6 +452,8 @@ const PATHS = {
   rename: <path d="M2.5 12.5h11M3.5 10.5 10 4l2 2-6.5 6.5h-2v-2Z" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
   check: <path d="m3 8.5 3 3 7-7" />,
+  checklist: <path d="m2 4.25 1.25 1.25L5.5 3M2 10.75 3.25 12l2.25-2.5M8.5 4.5H14M8.5 11H14" />,
+  refresh: <path d="M13.5 8a5.5 5.5 0 1 1-1.75-4M13.5 1.75V4.5h-2.75" />,
   hash: <path d="M3 6h10.5M2.5 10H13M6.75 2.5l-1 11M10.25 2.5l-1 11" />,
   keyboard: (
     <>

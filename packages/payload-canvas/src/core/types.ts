@@ -563,6 +563,12 @@ export type EditorOptions = {
    */
   openInBuilder?: boolean
   /**
+   * Publish checks the page first: contrast, headings, picture descriptions, links, the phone
+   * layout. With problems, the page checks open and offer to fix them, or to publish anyway.
+   * `false`: Publish never checks (the "Check the page" button stays). Default true.
+   */
+  checkBeforePublish?: boolean
+  /**
    * Who may change the design. Users for whom it returns false get content mode: they change
    * text, images and links only (see the docs' "Content mode"). The server enforces it on every
    * write. Default: everyone.
@@ -570,7 +576,7 @@ export type EditorOptions = {
   canEditDesign?: (args: { req: PayloadRequest; user: PayloadRequest['user'] }) => boolean | Promise<boolean>
 }
 
-export type EditorClientConfig = { dragMode: DragMode; dropOutlines: boolean; openInBuilder: boolean }
+export type EditorClientConfig = { dragMode: DragMode; dropOutlines: boolean; openInBuilder: boolean; checkBeforePublish: boolean }
 
 // ---------------------------------------------------------------------------
 // Design tokens from the app's Tailwind theme (for the Styles panel)
