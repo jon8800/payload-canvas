@@ -80,10 +80,10 @@ export function aiKeySlots(ai: AiOptions): AiKeySlot[] {
 
 const ALL_FIELDS: AiKeyFieldName[] = ['chatApiKey', 'imageApiKey']
 
-/** The status of one stored value. */
-export function keyStatusOf(stored: unknown, secret: string): AiKeyStatus {
+/** The status of one stored value. `label`: the one it was sealed with (`sealSecret`). */
+export function keyStatusOf(stored: unknown, secret: string, label?: string): AiKeyStatus {
   if (typeof stored !== 'string' || !stored) return { state: 'unset' }
-  const key = openSecret(stored, secret)
+  const key = openSecret(stored, secret, label)
   if (key === null) return { state: 'unreadable' }
   return { state: 'set', last4: key.length >= 12 ? key.slice(-4) : null }
 }
@@ -91,18 +91,19 @@ export function keyStatusOf(stored: unknown, secret: string): AiKeyStatus {
 /**
  * What to store for one field. A non-empty string replaces the key, `null` clears it, anything
  * else (left out, empty) keeps the stored value. Throws a readable message for a bad key.
+ * `multiline`: the value may hold spaces and line breaks (a list of headers).
  */
-export function nextStoredKey(incoming: unknown, stored: unknown, secret: string): string | null {
+export function nextStoredKey(incoming: unknown, stored: unknown, secret: string, options: { label?: string; multiline?: boolean } = {}): string | null {
   const keep = typeof stored === 'string' && stored ? stored : null
   if (incoming === null) return null
   if (typeof incoming !== 'string' || !incoming.trim()) return keep
   const value = incoming.trim()
   // A value that is already encrypted with this secret (a copy of the raw row) stays as it is.
-  if (isSealed(value) && openSecret(value, secret) !== null) return value
+  if (isSealed(value) && openSecret(value, secret, options.label) !== null) return value
   if (value.length > MAX_KEY_LENGTH) throw new Error(`The API key is too long (more than ${MAX_KEY_LENGTH} characters).`)
   // Spaces and control characters would break the request header.
-  if (/\s/.test(value) || [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) throw new Error('An API key has no spaces or line breaks. Paste only the key.')
-  return sealSecret(value, secret)
+  if (!options.multiline && (/\s/.test(value) || [...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127))) throw new Error('An API key has no spaces or line breaks. Paste only the key.')
+  return sealSecret(value, secret, options.label)
 }
 
 /** Encrypts new keys, keeps the others. Runs on every write (admin, REST, Local API). */

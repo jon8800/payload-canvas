@@ -20,6 +20,8 @@ import { resolveOperations, splitLayoutErrors } from '../live/apply'
 import { componentListing, isRootParentId, missingContent, sectionInsertOps, sectionToInsert, variantsListing } from '../mcp/shared'
 import { findSectionVersion } from '../core/sections'
 import { formFieldSlug } from '../forms/blocks'
+import type { AgentIntegrations } from '../forms/integrations/agents'
+import { FORM_INTEGRATIONS_GUIDE } from '../forms/integrations/guide'
 import { formFieldOps, formFieldsOf, formFieldTypes, FORM_FIELDS_GUIDE, type FormFieldChange } from '../forms/fieldOps'
 
 /** One image (or file) of the media library, as the assistant sees it. */
@@ -57,6 +59,8 @@ export type ToolEnv = {
    * the tools are getForm, getBlockSchema and editFormFields (forms/fieldOps.ts).
    */
   form?: boolean
+  /** The open form's integrations (forms/integrations/agents.ts). Left out: they are off. */
+  formIntegrations?: AgentIntegrations
 }
 
 /** Result of one tool call. `ops` is set when the call changed the layout. */
@@ -363,6 +367,32 @@ function formToolDefinitions(env: ToolEnv): AiToolDefinition[] {
         },
         required: ['changes'],
       },
+    },
+    ...(env.formIntegrations ? integrationToolDefinitions() : []),
+  ]
+}
+
+function integrationToolDefinitions(): AiToolDefinition[] {
+  return [
+    {
+      name: 'getFormIntegrations',
+      description: 'Returns where the open form sends its answers (Slack, Mailchimp, a webhook, …): its integrations, whether each is ready, the services this site offers (`integrationTypes`) and the connections by id and name. Never a key.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      strict: true,
+    },
+    {
+      name: 'listIntegrationChoices',
+      description: 'Reads the choices of an integration option from the service, e.g. type "mailchimp", option "audience". Leave `option` out for the service\'s contact fields (the keys of `mapping`).',
+      inputSchema: {
+        type: 'object',
+        properties: { type: { type: 'string' }, option: { type: 'string' }, connection: { type: 'string' }, options: { type: 'object', description: 'The options chosen so far.' } },
+        required: ['type'],
+      },
+    },
+    {
+      name: 'setFormIntegrations',
+      description: `Sets the integrations of the open form. It saves at once, and the user's undo of your reply does not undo it: say so when you use it. Call getFormIntegrations first.\n\n${FORM_INTEGRATIONS_GUIDE}`,
+      inputSchema: { type: 'object', properties: { integrations: { type: 'array', items: { type: 'object' } } }, required: ['integrations'] },
     },
   ]
 }
@@ -834,6 +864,23 @@ export async function runTool(name: string, rawInput: unknown, workspace: Worksp
         describeFormOps(result.ops),
         result.ops,
       )
+    }
+
+    case 'getFormIntegrations': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      return ok(await env.formIntegrations.read(), 'Read the integrations')
+    }
+
+    case 'listIntegrationChoices': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      const answer = await env.formIntegrations.choices(input)
+      return 'error' in answer ? fail(String(answer.error), 'Integrations') : ok(answer, 'Read the choices of a service')
+    }
+
+    case 'setFormIntegrations': {
+      if (!env.formIntegrations) return fail('Form integrations are off on this site.', 'Integrations')
+      const result = await env.formIntegrations.write(parseJson(input.integrations))
+      return 'error' in result ? fail(String(result.error), 'Integrations not saved') : ok(result, 'Saved the integrations')
     }
 
     case 'getBlockSchema': {

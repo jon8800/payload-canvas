@@ -288,7 +288,7 @@ export function withSavedFormFields(layout: Layout): Layout {
 const PUBLIC_FORM_SETTINGS = ['title', 'submitButtonLabel', 'confirmationType', 'confirmationMessage'] as const
 
 /** Settings a Form block never sends to the browser, whatever the forms collection holds. */
-const PRIVATE_FORM_SETTINGS = ['emails', 'spamProtection'] as const
+const PRIVATE_FORM_SETTINGS = ['emails', 'integrations', 'spamProtection'] as const
 
 /**
  * A form document as the visitor's browser may see it: its id, title, fields, submit button label,

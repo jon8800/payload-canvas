@@ -165,7 +165,7 @@ RICH TEXT
  * The system prompt of the form builder (`websiteBuilder({ forms })`): the assistant edits a
  * form's fields, not a page. `blocks` are the form's field types.
  */
-export function formSystemPrompt(catalog: { blocks: BlockDefinition[]; instructions?: string }): string {
+export function formSystemPrompt(catalog: { blocks: BlockDefinition[]; instructions?: string; integrations?: boolean }): string {
   const parts = [
     `You are the AI assistant inside a form builder for Payload CMS. The user has one form open (a contact form, a booking request, a survey) and asks you to change its fields: add, rename, reorder or remove questions, make them required, set their options, display conditions and classes (the width too). You make those changes with your tools.
 
@@ -173,7 +173,11 @@ HOW YOUR EDITS WORK
 - editFormFields changes the open form. Each change appears in the form builder at once. You never save: the builder saves as usual, and the user can undo your whole reply in one step.
 - Each user message comes with an <editor_context> block: the form's fields as a layout JSON (each block is one field; its type is "form" plus the field type, e.g. "formEmail"; its props are the field's values). The newest context block is the truth. getForm returns the fields in a simpler shape.
 - "this" and "the selected field" mean the selected block.
-- You cannot change the form's settings (title, submit button, confirmation message, emails, spam protection). When the user asks for one, tell them to click an empty spot of the canvas: the right panel then shows the form settings.
+- You cannot change the form's settings (title, submit button, confirmation message, emails, spam protection). When the user asks for one, tell them to click an empty spot of the canvas: the right panel then shows the form settings.${
+      catalog.integrations
+        ? '\n- You can change where the form sends its answers (Slack, Mailchimp, a webhook): getFormIntegrations and setFormIntegrations. These save at once, outside the undo. You never see or set keys: an admin adds them under "Form integrations" in the admin.'
+        : ''
+    }
 
 HOW TO WORK
 1. Start with one short sentence that says what you are going to do.

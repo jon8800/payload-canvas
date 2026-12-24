@@ -78,11 +78,13 @@ import { pageCssEndpoint } from '../css/pageSheet'
 import { resolveComments, type CommentsOptions } from '../comments'
 import { blocksWithBuilderConditions, withBuilderConditions } from '../core/conditions'
 import { resolveForms, type FormsOptions } from './forms'
+import { withFormIntegrations } from './formIntegrations'
 import { formClaimEndpoint, formLiveCheck, formSourceField, pageFormSync, type SourceField } from './formsSync'
 import { FORM_BLOCK, FORM_SLOT, withPageForms } from '../forms/pageForms'
 
 export type { GeneratedCss } from './hook'
 export type { FormsOptions } from './forms'
+export type { FormIntegrationsOptions } from './formIntegrations'
 export type { SavedSectionsOptions } from './sections'
 export type { ReferencesOptions } from './references'
 
@@ -347,7 +349,9 @@ export function withMaintenanceCommands(bin: Config['bin'], cwd = process.cwd())
  * without Payload's nav and header). The document's "Builder" tab and the layout field link there.
  */
 export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
-  return (config: Config): Config => {
+  return (incoming: Config): Config => {
+    // Form integrations add a field, a global and the delivery log, before the forms are read below.
+    const { config, globalSlug: formIntegrationsSlug } = withFormIntegrations(incoming, options.forms)
     // First: without the CSS entry nothing in the builder works.
     const css = resolveCssOptions(options.css)
     const apiRoute = config.routes?.api ?? '/api'
@@ -814,7 +818,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
               savedSections,
               getTokens: (req) => (req ? themeStyleTokens(req.payload, css) : getStyleTokens(css)),
               templates: templates ? { slug: templatesSlug, sources: templates.sources } : null,
-              forms: forms ? { slug: forms.slug, blocks: formFieldBlocks } : null,
+              forms: forms ? { slug: forms.slug, blocks: formFieldBlocks, integrations: formIntegrationsSlug !== null } : null,
             })
           : []),
         ...styleEndpoints({ css, theme, fontFamilies: options.css.fontFamilies }),
@@ -857,7 +861,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
     }
     if (!options.staticPages) return next
     const start = [...Object.keys(builderOptions), ...(options.listCollections ?? []), ...(forms ? [forms.slug] : [])]
-    const ownGlobals = [theme?.slug, classes?.global.slug, aiSettings?.slug].filter((slug): slug is string => Boolean(slug))
+    const ownGlobals = [theme?.slug, classes?.global.slug, aiSettings?.slug, formIntegrationsSlug].filter((slug): slug is string => Boolean(slug))
     return withStaticPages(next, options.staticPages === true ? {} : options.staticPages, start, ownGlobals)
   }
 }

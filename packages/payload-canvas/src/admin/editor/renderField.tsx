@@ -34,6 +34,8 @@ import { MergeTagsFrame } from './fields/MergeTags'
 import { FIELD_NAME_MARKER, FieldNameNote, FormBlockActions } from './fields/FormBlock'
 import { FORM_ACTIONS_MARKER, PANEL_SECTION_MARKER, PLAIN_GROUP_MARKER } from '../../forms/pageForms'
 import { MERGE_TAGS_MARKER } from '../../forms/fieldConfigs'
+import { FORM_INTEGRATIONS_MARKER } from '../../forms/integrations/types'
+import { FormIntegrationsPanel } from './fields/FormIntegrations'
 import { SortField } from './fields/SortField'
 import { fieldMergeKey } from './fields/undoPath'
 import { asId, formatProblem, fromRelationshipInput, isFieldVisible, isRecord, toRelationshipInput, type FieldShape } from './fields/values'
@@ -323,6 +325,8 @@ export function RenderBlockField({ field, onChange, path, value, siblings, onSib
     }
 
     case 'json': {
+      // `admin.custom.builderFormIntegrations`: a form's integrations (Slack, Mailchimp, …).
+      if (field.admin?.custom?.[FORM_INTEGRATIONS_MARKER]) return <FormIntegrationsPanel onChange={onChange} path={path} siblings={siblings} value={value} />
       // `admin.custom.builderWhere`: a Payload where query, edited as condition rows.
       const where = field.admin?.custom?.builderWhere as { collectionField?: string } | undefined
       if (where) {

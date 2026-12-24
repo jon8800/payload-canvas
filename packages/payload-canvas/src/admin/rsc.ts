@@ -6,9 +6,12 @@
 //   'payload-canvas/rsc#SubmissionView'        — a form submission: answers with the form's labels, files, reply link; marks it read
 //   'payload-canvas/rsc#SubmissionSummaryCell' — the submissions list's Message column
 //   'payload-canvas/rsc#SubmissionReadCell'    — the submissions list's "New" badge / opened date
+//   'payload-canvas/rsc#SubmissionDeliveries'     — where a submission was sent, with "Send again"
+//   'payload-canvas/rsc#SubmissionDeliveriesCell' — the submissions list's "Sent to" column
 export { BuilderView } from './server/BuilderView'
 export { BuilderRedirect } from './server/BuilderRedirect'
 export { LayoutDiff } from './diff/LayoutDiff'
 export { NoDiff } from './diff/NoDiff'
+export { SubmissionDeliveries, SubmissionDeliveriesCell } from './integrations/SubmissionDeliveries'
 export { SubmissionView } from './forms/SubmissionView'
 export { SubmissionReadCell, SubmissionSummaryCell } from './forms/SubmissionCells'

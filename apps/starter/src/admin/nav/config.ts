@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Newspaper,
   Palette,
+  Plug,
   PanelsTopLeft,
   Rows3,
   Search,
@@ -65,6 +66,7 @@ export const NAV_GROUPS: Array<{ label: string; slugs: string[] }> = [
       // @end:reviews
       'users',
       'builder-ai-settings',
+      'builder-form-integrations',
       'payload-mcp-api-keys',
       'search',
     ],
@@ -91,6 +93,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   'site-settings': Settings,
   users: Users,
   'builder-ai-settings': Sparkles,
+  'builder-form-integrations': Plug,
   'payload-mcp-api-keys': KeyRound,
   search: Search,
   // @feature:workflows

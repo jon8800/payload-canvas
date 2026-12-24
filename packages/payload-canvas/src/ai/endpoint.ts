@@ -11,6 +11,7 @@ import { indexLayout, isPlainObject, normalizeLayout } from '../core/tree'
 import type { BindingField, BlockDefinition, Layout, LocaleSettings, SectionDefinition, StyleTokens, TemplateContext } from '../core/types'
 import { canEditDesign } from '../live/contentMode'
 import { SSE_HEADERS, sseFrame } from '../live/endpoints'
+import { agentIntegrations, NO_INTEGRATIONS } from '../forms/integrations/agents'
 import { loadSavedSections } from '../plugin/sections'
 import { missingAdapterProblem, SETTINGS_KEY_HINT } from './config'
 import { createImageService, generateImageToMedia, type GenerateImageOutcome, type ImageService } from './images/service'
@@ -45,7 +46,7 @@ export type AiEndpointOptions = {
   /** The AI settings global: its chat key is read on every request and wins over the adapter's own key. Null: off. */
   settings?: AiSettingsRuntime | null
   /** The form builder: the forms collection and its field types. The assistant edits a form's fields there. */
-  forms?: { slug: string; blocks: BlockDefinition[] } | null
+  forms?: { slug: string; blocks: BlockDefinition[]; integrations?: boolean } | null
   /** Tests: replaces the update-access check (default: Payload's docAccessOperation). */
   canUpdate?: (req: PayloadRequest, collection: string, id: string | number, field: string) => Promise<boolean>
 }
@@ -212,8 +213,8 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
   const formEnv: Omit<ToolEnv, 'searchMedia'> | null = forms
     ? { blocks: forms.blocks, sections: [], savedSections: false, bindingSources: null, mediaCollection, form: true }
     : null
-  const formTools = formEnv ? toolDefinitions({ ...formEnv, searchMedia: async () => [] }) : []
-  const formSystem: AiSystemPart[] = forms ? [{ text: formSystemPrompt({ blocks: forms.blocks, instructions: ai.instructions }), cache: true }] : []
+  const formTools = formEnv ? toolDefinitions({ ...formEnv, searchMedia: async () => [], ...(forms?.integrations ? { formIntegrations: NO_INTEGRATIONS } : {}) }) : []
+  const formSystem: AiSystemPart[] = forms ? [{ text: formSystemPrompt({ blocks: forms.blocks, instructions: ai.instructions, integrations: forms.integrations }), cache: true }] : []
 
   // The system prompt is reused byte for byte while the theme's tokens stay the same (a theme save
   // that changes the design variables builds it again).
@@ -375,6 +376,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
               env: {
                 ...(isForm ? formEnv : env),
                 sections: isForm ? [] : [...sections, ...saved],
+                ...(isForm && forms.integrations ? { formIntegrations: agentIntegrations(req, { collection: forms.slug, id: body.id, server: target, layout: () => workspace.view }) } : {}),
                 searchMedia: mediaSearch(req, mediaCollection),
                 generateImage: assistantImageGenerator(req, images, controller.signal),
               },

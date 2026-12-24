@@ -42,7 +42,10 @@ import { BuilderRedirect as BuilderRedirect_57c6923ff8049349bee2a220c5ac4c2a } f
 import { BuilderTab as BuilderTab_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { ArrayRowLabel as ArrayRowLabel_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { FromField as FromField_a92a4075a1ccfafb152a468cf888d804 } from '../../../admin/redirects/FromField'
+import { FormIntegrationsField as FormIntegrationsField_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { SubmissionView as SubmissionView_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
+import { SubmissionDeliveries as SubmissionDeliveries_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
+import { SubmissionDeliveriesCell as SubmissionDeliveriesCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { SubmissionSummaryCell as SubmissionSummaryCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { SubmissionReadCell as SubmissionReadCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { WorkflowBuilderField as WorkflowBuilderField_a3836b20c3a95277cbc5bfbe16460db1 } from 'payload-workflows/rsc'
@@ -74,6 +77,7 @@ import { QueryPresetsColumnField as QueryPresetsColumnField_2b8867833a34864a02dd
 import { QueryPresetsGroupByCell as QueryPresetsGroupByCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { QueryPresetsGroupByField as QueryPresetsGroupByField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { SyncReviewsButton as SyncReviewsButton_a0103a84fea3d048b214b4423e8d7069 } from 'payload-google-reviews/client'
+import { FormConnectionsField as FormConnectionsField_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { ThemeColorField as ThemeColorField_d408ea8a7b9c9e7b6f237d6bc68a93d5 } from 'payload-canvas/theme-client'
 import { ThemeFontField as ThemeFontField_d408ea8a7b9c9e7b6f237d6bc68a93d5 } from 'payload-canvas/theme-client'
 import { ThemeSliderField as ThemeSliderField_d408ea8a7b9c9e7b6f237d6bc68a93d5 } from 'payload-canvas/theme-client'
@@ -150,7 +154,10 @@ export const importMap = {
   "payload-canvas/client#BuilderTab": BuilderTab_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/client#ArrayRowLabel": ArrayRowLabel_1611a9327f20600aee6a9d537ba4315b,
   "/admin/redirects/FromField#FromField": FromField_a92a4075a1ccfafb152a468cf888d804,
+  "payload-canvas/client#FormIntegrationsField": FormIntegrationsField_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/rsc#SubmissionView": SubmissionView_57c6923ff8049349bee2a220c5ac4c2a,
+  "payload-canvas/rsc#SubmissionDeliveries": SubmissionDeliveries_57c6923ff8049349bee2a220c5ac4c2a,
+  "payload-canvas/rsc#SubmissionDeliveriesCell": SubmissionDeliveriesCell_57c6923ff8049349bee2a220c5ac4c2a,
   "payload-canvas/rsc#SubmissionSummaryCell": SubmissionSummaryCell_57c6923ff8049349bee2a220c5ac4c2a,
   "payload-canvas/rsc#SubmissionReadCell": SubmissionReadCell_57c6923ff8049349bee2a220c5ac4c2a,
   "payload-workflows/rsc#WorkflowBuilderField": WorkflowBuilderField_a3836b20c3a95277cbc5bfbe16460db1,
@@ -182,6 +189,7 @@ export const importMap = {
   "@payloadcms/next/client#QueryPresetsGroupByCell": QueryPresetsGroupByCell_2b8867833a34864a02ddf429b0728a40,
   "@payloadcms/next/client#QueryPresetsGroupByField": QueryPresetsGroupByField_2b8867833a34864a02ddf429b0728a40,
   "payload-google-reviews/client#SyncReviewsButton": SyncReviewsButton_a0103a84fea3d048b214b4423e8d7069,
+  "payload-canvas/client#FormConnectionsField": FormConnectionsField_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/theme-client#ThemeColorField": ThemeColorField_d408ea8a7b9c9e7b6f237d6bc68a93d5,
   "payload-canvas/theme-client#ThemeFontField": ThemeFontField_d408ea8a7b9c9e7b6f237d6bc68a93d5,
   "payload-canvas/theme-client#ThemeSliderField": ThemeSliderField_d408ea8a7b9c9e7b6f237d6bc68a93d5,

@@ -32,6 +32,8 @@ export { formSubmissionConditions, applyFormConditions, FORM_CHECKED_CONTEXT, ty
 export { formEmails, type FormEmailsOptions } from './forms/emails'
 export { FORM_FILES_CONTEXT, formFileUploads, formFileUploadsCleanup, removeStoredFormFiles, type FormFileUploadsOptions } from './forms/uploads'
 export { FORM_FIELDS_FIELD, FORM_SETTINGS_REGION, type FormsOptions } from './plugin/forms'
+export { SUBMISSION_DELIVERIES_FIELD, type FormIntegrationsOptions } from './plugin/formIntegrations'
+export * from './forms/integrations'
 export {
   formSpamProtection,
   spamProtectionField,

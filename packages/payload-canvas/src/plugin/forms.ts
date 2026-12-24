@@ -13,13 +13,20 @@ import { fromPayloadBlocks } from '../blocks/payload'
 import type { BlockDefinition } from '../core/types'
 import type { RegionOption } from '../core/regions'
 import { FORM_SETTINGS_REGION, formFieldBlocks } from '../forms/blocks'
-import { FORM_SETTINGS_SECTIONS, formSettingNames, formSettingsFields } from '../forms/pageForms'
+import type { FormIntegrationsOptions } from './formIntegrations'
+import { formSettingNames, formSettingsFields, formSettingsSections } from '../forms/pageForms'
 
 export { FORM_SETTINGS_REGION }
 
 export type FormsOptions = {
   /** Slug of the form-builder plugin's forms collection. Default "forms". */
   collection?: string
+  /**
+   * Sending submissions to other services: Slack, Discord, Mailchimp, Brevo, HubSpot, a webhook or
+   * your own. On by default with the built-in services; `false` turns it off. See the docs'
+   * "Integrations" section of the form builder.
+   */
+  integrations?: FormIntegrationsOptions | boolean
 }
 
 /** The blocks field of a form: the form-builder plugin names it `fields`. */
@@ -58,7 +65,7 @@ export function resolveForms(option: FormsOptions | boolean | undefined, collect
   }
   const configs = (field.blocks ?? []).filter((b): b is PayloadBlockConfig => typeof b === 'object' && b !== null)
   const names = new Set(source.fields.flatMap((f) => ('name' in f && typeof f.name === 'string' ? [f.name] : [])))
-  const sections = FORM_SETTINGS_SECTIONS.map((section) => ({ label: section.label, fields: section.fields.filter((name) => names.has(name)) })).filter((s) => s.fields.length > 0)
+  const sections = formSettingsSections(source.fields).map((section) => ({ label: section.label, fields: section.fields.filter((name) => names.has(name)) })).filter((s) => s.fields.length > 0)
   // Other top-level groups (spam protection, …) fold on their own after the sections.
   const settings = formSettingNames(source.fields)
   // The same setting fields as Form block props: simple `admin.condition` functions become builder conditions.
@@ -79,7 +86,7 @@ export function resolveForms(option: FormsOptions | boolean | undefined, collect
 }
 
 /** True when a data field of this name is in the list, also inside rows, collapsibles and unnamed tabs. */
-function hasFieldNamed(fields: readonly Field[], name: string): boolean {
+export function hasFieldNamed(fields: readonly Field[], name: string): boolean {
   return fields.some((f) => {
     if ('name' in f && f.name === name) return true
     if (!('name' in f && f.name) && 'fields' in f && Array.isArray(f.fields)) return hasFieldNamed(f.fields, name)
