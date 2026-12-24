@@ -76,6 +76,8 @@ import { templateEndpoint } from './templateEndpoint'
 import { CLASSES_CONFIG_KEY, resolveClasses, type ClassesOptions } from '../classes'
 import { pageCssEndpoint } from '../css/pageSheet'
 import { resolveComments, type CommentsOptions } from '../comments'
+import { resolveAbTests, withAbTestBlocks, type AbTestsOptions } from '../abtests'
+import { AB_COLLECTOR_KEY, AB_CONFIG_KEY } from '../abtests/shared'
 import { blocksWithBuilderConditions, withBuilderConditions } from '../core/conditions'
 import { resolveForms, type FormsOptions } from './forms'
 import { formClaimEndpoint, formLiveCheck, formSourceField, pageFormSync, type SourceField } from './formsSync'
@@ -85,6 +87,7 @@ export type { GeneratedCss } from './hook'
 export type { FormsOptions } from './forms'
 export type { SavedSectionsOptions } from './sections'
 export type { ReferencesOptions } from './references'
+export type { AbTestsOptions } from '../abtests'
 
 /**
  * Server-only key in `config.custom`: what the site needs to compile one stylesheet for every
@@ -272,6 +275,13 @@ export type WebsiteBuilderOptions = {
    */
   comments?: CommentsOptions | boolean
   /**
+   * A/B tests: visitors see one of up to four versions of a block or section, and the editor shows
+   * which one works best. Pages stay static. Adds the test blocks, a list of tests in the admin and
+   * a hidden collection with the daily numbers. On by default; `false` turns it off. See the docs'
+   * "A/B tests" page.
+   */
+  abTests?: AbTestsOptions | boolean
+  /**
    * The form builder: a full-screen builder for the forms of `@payloadcms/plugin-form-builder`
    * (add that plugin before this one). The form's fields are its own `fields` blocks field; the
    * right panel edits the form's settings when no field is selected. The canvas shows the form
@@ -454,7 +464,9 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
       options.savedSections === false ? null : { slug: options.savedSections?.slug ?? DEFAULT_SAVED_SECTIONS_SLUG }
     // Inline blocks (`inline: true`) may sit in a link: they join its `allow` list. With saved
     // sections on, the live saved section block (`sectionRef`) joins the list, pointed at their collection.
-    const prepared = prepareBlocks(options.blocks ?? defaultBlocks(), listable, savedSections?.slug ?? null)
+    // A/B tests: their blocks join the list (or leave it, with `abTests: false`).
+    const abTests = resolveAbTests(options.abTests, { apiRoute, collections, linkCollections: [...withUrl] })
+    const prepared = prepareBlocks(withAbTestBlocks(options.blocks ?? defaultBlocks(), abTests?.server ?? null), listable, savedSections?.slug ?? null)
     // Simple `admin.condition` functions of block fields become JSON rules, so the inspector shows
     // and hides those fields (the functions do not survive toJsonSafe). Every server check uses the
     // same list, so a field the inspector hides is not required there either. Others are listed at startup.
@@ -709,6 +721,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           // A Payload blocks field stores no classes.
           classes: classes && !storage ? classes.client : null,
           comments: comments ? comments.client : null,
+          // A Payload blocks field has no place for the test blocks; a form's fields are not tested.
+          abTests: abTests && !storage ? abTests.client : null,
           editor: {
             dragMode: options.editor?.dragMode ?? 'indicator',
             dropOutlines: options.editor?.dropOutlines ?? true,
@@ -751,10 +765,13 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         // After the layout hook, so the references follow the layout the session guard put in.
         // Publishing a page publishes the classes it uses that have unpublished changes.
         const withClasses = classes && !storage ? classes.withPublish(withForms, field) : withForms
-        return references ? addReferences(withClasses, references) : withClasses
+        // The list of A/B tests follows the pages.
+        const withTests = abTests && !storage ? abTests.withSync(withClasses, field) : withClasses
+        return references ? addReferences(withTests, references) : withTests
       })
         .concat(classes ? [withDesignAccess(classes.collection)] : [])
-        .concat(comments ? [comments.collection] : []),
+        .concat(comments ? [comments.collection] : [])
+        .concat(abTests ? abTests.collections : []),
       // Server-only: the MCP tools read the live runtime from here, so they share the bus and lock.
       custom: {
         ...config.custom,
@@ -766,6 +783,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         ...(classes ? { [CLASSES_CONFIG_KEY]: classes.server } : {}),
         ...(templates ? { [TEMPLATES_CONFIG_KEY]: templates } : {}),
         ...(theme ? { [THEME_CONFIG_KEY]: theme } : {}),
+        ...(abTests ? { [AB_CONFIG_KEY]: abTests.server, [AB_COLLECTOR_KEY]: abTests.collector } : {}),
         ...(savedSections ? { [SAVED_SECTIONS_CONFIG_KEY]: savedSections } : {}),
         ...(references ? { [REFERENCES_CONFIG_KEY]: references } : {}),
         ...(imageService ? { [AI_IMAGES_KEY]: imageService } : {}),
@@ -801,6 +819,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
         // "Move into this page": the Form block takes over a saved form that no other page uses.
         ...(pageForms && forms ? [formClaimEndpoint({ forms: forms.slug, settings: forms.settings, collections: liveCollections, runtime: live })] : []),
         ...(classes ? classes.endpoints : []),
+        ...(abTests ? abTests.endpoints : []),
         // The page stylesheets of `pageCssLink` (`payload-canvas/react/server`).
         pageCssEndpoint(),
         ...(options.ai
@@ -842,7 +861,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           )
         }
         // Save unsaved live edits when the server stops.
-        installShutdownFlush(live.sessions)
+        installShutdownFlush(abTests ? abTests.shutdownWork(live.sessions, payload) : live.sessions)
         for (const [slug, field] of Object.entries(fieldNames)) {
           // A Payload blocks field stays where the collection put it.
           if (blocksStorageOf[slug]) continue

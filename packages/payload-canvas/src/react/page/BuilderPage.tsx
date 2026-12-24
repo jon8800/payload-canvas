@@ -11,6 +11,7 @@ import type { BlockDefinition, Layout, TemplateContext } from '../../core/types'
 import { builderConfigOf, type BuilderServerConfig } from '../../live/document'
 import { codecOf } from '../../live/storage'
 import { siteCssConfigOf } from '../../plugin'
+import { AbTestScript } from '../abtests/AbTestScript'
 import { ClassesStyle } from '../classes/ClassesStyle'
 import { isRecord } from '../render/fields'
 import { defaultResolveLink } from '../render/link'
@@ -193,12 +194,16 @@ export type BuilderHeadProps = {
   payload: Payload | Promise<Payload>
 }
 
-/** For the site's `<head>`, after your CSS: the theme (`ThemeStyle`) and the editable classes (`ClassesStyle`). */
+/**
+ * For the site's `<head>`, after your CSS: the theme (`ThemeStyle`), the editable classes
+ * (`ClassesStyle`) and, while an A/B test needs it, the file that counts its goals (`AbTestScript`).
+ */
 export function BuilderHead({ payload }: BuilderHeadProps) {
   return (
     <>
       <ThemeStyle payload={payload} />
       <ClassesStyle payload={payload} />
+      <AbTestScript payload={payload} />
     </>
   )
 }

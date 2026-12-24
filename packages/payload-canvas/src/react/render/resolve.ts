@@ -32,6 +32,7 @@ import { localeArgs, localizeLayout, type LocaleArgs, type RenderLocale } from '
 import { relationsOf, withRelations } from './relations'
 import { savedSectionsSlugOf } from '../../blocks/builtins/sectionRef'
 import { attachSections } from './sections'
+import { markAbTests, withAbTestDefinitions } from '../abtests/live'
 
 type Id = string | number
 type Resolve = (collection: string, id: Id) => unknown
@@ -237,7 +238,7 @@ export async function loadLayoutData(
   options?: LoadLayoutOptions,
 ): Promise<Layout> {
   // Without a list: the one the plugin runs with.
-  const blocks = blockList ? uniqueBlocks(blockList) : ((payload.config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.blocks ?? [])
+  const blocks = blockList ? withAbTestDefinitions(uniqueBlocks(blockList), payload.config) : ((payload.config?.custom?.websiteBuilder as Partial<BuilderServerConfig> | undefined)?.blocks ?? [])
   const draft = options?.draft ?? false
   const context = options?.context ?? null
   // Localized sites: the layout and its documents in the render's locale (render/locale.ts).
@@ -296,7 +297,9 @@ export async function loadLayoutData(
   // A redirect to a page becomes the page's address here: the browser gets `{ url }` only.
   const redirects = await formRedirectResolver(payload, formRedirectReferences(withFields), fetchDocs, options?.resolveLink)
   // Form blocks are client components, so their props go into the page: only the public part goes.
-  return withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+  const publicForms = withPublicForms(withFields, formSettingsOf(payload.config), redirects)
+  // Running A/B tests get their settings: without them a test renders version A only.
+  return markAbTests(publicForms, payload.config, draft)
 }
 
 /** The URL query without one parameter, as `URLSearchParams`. */

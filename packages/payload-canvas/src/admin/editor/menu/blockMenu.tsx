@@ -26,6 +26,7 @@ import {
   storesClasses,
   toggleHidden,
 } from '../actions'
+import { abTestMenu } from '../abtest/actions'
 import { contentModeAllows } from '../contentMode'
 import type { IconName } from '../icons'
 import { useRuntime, type Runtime } from '../runtime'
@@ -108,6 +109,7 @@ export function blockMenuEntries(runtime: Runtime, id: string, origin: MenuOrigi
       disabled: parseClipboard(storedClipboard()) === null,
       run: () => pasteStoredBlocks(runtime),
     },
+    ...abTestMenu(runtime, block),
     'separator',
     { icon: BRUSH, label: 'Copy styles', keys: keys('copyStyles'), disabled: !styled, run: () => copyStyles(runtime, id) },
     {

@@ -65,6 +65,10 @@ import { LinkToDoc as LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloa
 import { ReindexButton as ReindexButton_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { TemplateDefaultCell as TemplateDefaultCell_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
 import { TemplateConditionsField as TemplateConditionsField_1611a9327f20600aee6a9d537ba4315b } from 'payload-canvas/client'
+import { AbTestNameCell as AbTestNameCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
+import { AbTestResultsView as AbTestResultsView_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
+import { AbTestLeaderCell as AbTestLeaderCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
+import { AbTestPageCell as AbTestPageCell_57c6923ff8049349bee2a220c5ac4c2a } from 'payload-canvas/rsc'
 import { RunView as RunView_a3836b20c3a95277cbc5bfbe16460db1 } from 'payload-workflows/rsc'
 import { QueryPresetsAccessCell as QueryPresetsAccessCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { QueryPresetsWhereCell as QueryPresetsWhereCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
@@ -173,6 +177,10 @@ export const importMap = {
   "@payloadcms/plugin-search/client#ReindexButton": ReindexButton_aead06e4cbf6b2620c5c51c9ab283634,
   "payload-canvas/client#TemplateDefaultCell": TemplateDefaultCell_1611a9327f20600aee6a9d537ba4315b,
   "payload-canvas/client#TemplateConditionsField": TemplateConditionsField_1611a9327f20600aee6a9d537ba4315b,
+  "payload-canvas/rsc#AbTestNameCell": AbTestNameCell_57c6923ff8049349bee2a220c5ac4c2a,
+  "payload-canvas/rsc#AbTestResultsView": AbTestResultsView_57c6923ff8049349bee2a220c5ac4c2a,
+  "payload-canvas/rsc#AbTestLeaderCell": AbTestLeaderCell_57c6923ff8049349bee2a220c5ac4c2a,
+  "payload-canvas/rsc#AbTestPageCell": AbTestPageCell_57c6923ff8049349bee2a220c5ac4c2a,
   "payload-workflows/rsc#RunView": RunView_a3836b20c3a95277cbc5bfbe16460db1,
   "@payloadcms/next/client#QueryPresetsAccessCell": QueryPresetsAccessCell_2b8867833a34864a02ddf429b0728a40,
   "@payloadcms/next/client#QueryPresetsWhereCell": QueryPresetsWhereCell_2b8867833a34864a02ddf429b0728a40,

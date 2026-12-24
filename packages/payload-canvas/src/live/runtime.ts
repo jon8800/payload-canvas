@@ -84,7 +84,10 @@ export function liveRuntimeOf(payload: { config: { custom?: Record<string, unkno
 const SHUTDOWN_KEY = Symbol.for('payload-canvas/shutdown-flush')
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const
 
-type ShutdownState = { sessions: SessionManager; timeoutMs: number; exits: number; flushing: boolean }
+/** What must finish before the process ends: the sessions, and with A/B tests the counts in memory. */
+export type ShutdownWork = Pick<SessionManager, 'stop' | 'unsaved' | 'leases'>
+
+type ShutdownState = { sessions: ShutdownWork; timeoutMs: number; exits: number; flushing: boolean }
 
 /**
  * Saves unsaved session changes and gives the open documents free before the process ends: on SIGINT and SIGTERM, and on
@@ -93,7 +96,7 @@ type ShutdownState = { sessions: SessionManager; timeoutMs: number; exits: numbe
  * Next's own signal handlers call `process.exit` at once. So while the flush runs (at most
  * `timeoutMs`), a `process.exit` call is held back and runs when the flush ends.
  */
-export function installShutdownFlush(sessions: SessionManager, timeoutMs = 3000): void {
+export function installShutdownFlush(sessions: ShutdownWork, timeoutMs = 3000): void {
   const store = globalThis as unknown as Record<symbol, ShutdownState | undefined>
   const existing = store[SHUTDOWN_KEY]
   if (existing) {

@@ -39,6 +39,10 @@ import { readsBlockShape, readsBoundProps, readsClientLinks, readsLinkComponent,
 import { blockShape } from './blockShape'
 import { relationsIn, RELATIONS_PROP } from './relations'
 import { urlResolver } from './resolve'
+import { AB_CONTENT_SLOT, AB_TEST_BLOCK, abVersionId, abVersions } from '../../abtests/shared'
+import { anchorsOf } from '../../abtests/ops'
+import { goalBlocksOf, liveAbTest, runsHere } from '../abtests/live'
+import { AbTestSite } from '../components/lazy'
 import type { BlockComponents, BlockComponentProps, LinkComponent, PageData, RenderLayoutProps, RenderMode, ResolveLink } from './types'
 
 type Context = {
@@ -78,6 +82,10 @@ type Context = {
    * section, so the count runs in page order. `null` outside the first section.
    */
   priority: { left: number } | null
+  /** Site only, inside a running A/B test: nothing loads ahead (`BlockComponentProps.lazy`). */
+  lazy: boolean
+  /** Site only: blocks whose clicks count for a running A/B test, by id, with the tests' keys. */
+  goalBlocks: Map<string, string> | null
 }
 
 const PLACEHOLDER_STYLE = { minHeight: 48, minWidth: 48 }
@@ -213,6 +221,7 @@ function componentPropsOf(block: Block, ctx: Context): Record<string, unknown> {
  * `priority` field with `custom.builderAutoPriority: false` (the video block's) is never set this way.
  */
 function takesPriority(block: Block, ctx: Context): boolean {
+  if (ctx.lazy) return false
   const own = block.props?.priority
   if (!ctx.priority || ctx.priority.left <= 0 || own === false) return own === true
   const definition = ctx.definitions.get(block.type)
@@ -243,6 +252,30 @@ function warnMissingComponent(type: string): void {
 }
 
 /**
+ * An A/B test on the site. A test that runs renders every version for its client component, which
+ * shows one (`AbTest`). Any other test costs nothing: version A renders as if the test was not there.
+ */
+function renderAbTest(block: Block, ctx: Context, item: boolean): ReactNode {
+  const versions = abVersions(block)
+  if (!runsHere(block)) return <Fragment key={block.id}>{renderBlocks(versions[0]?.slots?.[AB_CONTENT_SLOT] ?? [], ctx, item)}</Fragment>
+  const goal = ctx.resolveLinks({ type: 'group', admin: { custom: { builderLink: true } } } as FieldLike, block.props?.goalPage)
+  const href = (goal as { href?: unknown } | null | undefined)?.href
+  const inside: Context = { ...ctx, lazy: true, priority: null }
+  return (
+    <AbTestSite
+      key={block.id}
+      test={liveAbTest(block, href)}
+      versions={versions.map((version) => {
+        // `#pricing` in version A works in every version: only one of them is on the page.
+        const anchors = new Map(anchorsOf(block, version).map(({ id, anchor }) => [id, anchor]))
+        const children = (version.slots?.[AB_CONTENT_SLOT] ?? []).map((child) => (anchors.has(child.id) ? { ...child, attrs: { ...child.attrs, id: anchors.get(child.id)! } } : child))
+        return <Fragment key={abVersionId(version)}>{renderBlocks(children, inside, item)}</Fragment>
+      })}
+    />
+  )
+}
+
+/**
  * One block. `preview`: the block renders on the server for the canvas (`renderPreviewBlock`).
  * It gets no editor attributes (the canvas adds them to its first element), and each slot is
  * `ctx.slotOutlet`, where the canvas shows the children it rendered itself.
@@ -257,6 +290,7 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
     : stored
   // Visibility conditions that do not match hide the block (the canvas shows it dimmed).
   if (block.hidden && !editor) return null
+  if (block.type === AB_TEST_BLOCK && ctx.mode === 'site' && !preview) return renderAbTest(block, ctx, item)
 
   const attributes: BlockElementAttributes = preview
     ? {}
@@ -276,6 +310,9 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
   }
   // Animations: settings for the motion runtime (the canvas plays them only on request).
   if (!preview && (stored.motion || item)) Object.assign(attributes, motionAttributes(stored.motion, item))
+
+  const goals = ctx.goalBlocks?.get(block.id)
+  if (goals) attributes['data-ab-goal'] = goals
 
   const Component = ctx.components[block.type]
   if (!Component) {
@@ -334,7 +371,7 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
   const componentProps: BlockComponentProps = {
     // A marked client component gets only the outline of the blocks inside it (`withBlockShape`).
     block: !editor && !preview && readsBlockShape(Component) ? blockShape(stored) : stored,
-    props: priority && props.priority !== true ? { ...props, priority: true } : props,
+    props: priority !== (props.priority === true) ? { ...props, priority } : props,
     // The marker class: the generated CSS styles only elements that have it.
     className: withBuilderCssClass(block.className),
     slots,
@@ -344,6 +381,7 @@ function renderBlock(stored: Block, ctx: Context, preview = false, item = false)
     mode: ctx.mode,
   }
   if (ctx.pageData && readsPageData(Component)) componentProps.pageData = ctx.pageData
+  if (ctx.lazy) componentProps.lazy = true
   if (ctx.canvasMode) componentProps.canvasMode = ctx.canvasMode
   if (ctx.linkComponent && readsLinkComponent(Component)) componentProps.linkComponent = ctx.linkComponent
   if (ctx.linkComponent && readsClientLinks(Component)) componentProps.clientLinks = true
@@ -380,6 +418,8 @@ function createContext(
     // The editor keeps plain links: a client-side router link would navigate the canvas.
     linkComponent: mode === 'site' ? linkComponent : null,
     priority: null,
+    lazy: false,
+    goalBlocks: null,
   }
 }
 
@@ -442,6 +482,8 @@ export function RenderLayout({
   faqJsonLd: faqMarkup = true,
 }: RenderLayoutProps): ReactNode {
   const ctx = contextFor(mode, components, blocks, resolveLink, context ?? null, pageData ?? null, relations ?? null, linkComponent ?? null)
+  // The site makes a new context for every render, so this never leaks into another page.
+  if (mode === 'site') ctx.goalBlocks = goalBlocksOf(layout)
   const motion = mode === 'site' && blocksHaveMotion(layout.blocks)
   return (
     <>

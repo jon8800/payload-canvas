@@ -1,4 +1,5 @@
 import type { CollectionSlug } from 'payload'
+import { withStoredAbIds } from '../../abtests/shared'
 import { defineBlock } from '../../core/blocks'
 import { findLocation, normalizeLayout } from '../../core/tree'
 import type { Block, BlockDefinition, Layout, Operation } from '../../core/types'
@@ -42,7 +43,7 @@ export function sectionRefId(value: unknown): string | number | null {
  */
 export function sectionRefBlocks(refId: string, stored: unknown): Block[] {
   const prefix = (block: Block): Block => ({
-    ...block,
+    ...withStoredAbIds(block, `${refId}_`),
     id: `${refId}_${block.id}`,
     ...(block.slots
       ? { slots: Object.fromEntries(Object.entries(block.slots).map(([name, list]) => [name, list.map(prefix)])) }

@@ -166,7 +166,7 @@ export type SlotDefinition = {
   description?: string
   /**
    * The name of one direct child, e.g. "Slide". Layers shows "Slide 1", "Slide 2" after each
-   * child that has no name of its own.
+   * child that has no name of its own. With `{letter}` in it ("Version {letter}"): "Version A", "Version B".
    */
   itemLabel?: string
   /**
@@ -444,6 +444,8 @@ export type BuilderClientConfig = {
    * written over Payload's REST API. Null or left out when turned off.
    */
   comments?: { collection: string } | null
+  /** A/B tests (`websiteBuilder({ abTests })`): the collection that lists them, and the endpoint of their numbers. Null or left out when turned off. */
+  abTests?: { collection: string; endpoint: string } | null
   /** Editor behaviour from `websiteBuilder({ editor })`. */
   editor: EditorClientConfig
   /**

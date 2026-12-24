@@ -445,6 +445,9 @@ export default buildConfig({
       // Opening a saved page or post goes straight to the visual builder. "All fields" in the builder's menu opens the form.
       // Users with the Editor role get content mode: they change text, images and links, not the design.
       editor: { openInBuilder: true, canEditDesign: ({ user }) => isDesigner(user) },
+      // A/B tests (“Test another version” in a block's menu) are on by default. Options: `consent`,
+      // `respectDoNotTrack`, `analytics`, `trustedIpHeader`. See docs/guide/ab-testing.md in payload-canvas.
+      abTests: true,
       // The form builder: forms open in the same full-screen builder (fields left, preview, settings right).
       forms: true,
       // @feature:ai

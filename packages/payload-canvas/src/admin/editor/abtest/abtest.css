@@ -1,0 +1,287 @@
+/* A/B tests: the panel in the inspector, and the results on a test's own page in the admin. */
+
+@layer payload-default {
+  .builder-ab {
+    /* Outside the builder (the admin's list and test page) its own names are not there. */
+    --ab-muted: var(--be-muted, var(--theme-elevation-600));
+    --ab-border: var(--be-border, var(--theme-elevation-150));
+    --ab-good: var(--be-accent, var(--theme-success-500));
+    --ab-good-text: var(--be-accent-text, var(--theme-success-600));
+    --ab-text-s: var(--be-text-s, calc(1rem - 2px));
+    --ab-radius: var(--be-radius-m, 6px);
+
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+    font-size: var(--be-text-m, 1rem);
+  }
+
+  /* The block to click and the split, under the test's own fields. */
+  .builder-ab--settings {
+    gap: 20px;
+    margin-top: 20px;
+  }
+
+  .builder-ab__status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ab-muted);
+    font-size: var(--ab-text-s);
+    font-weight: 500;
+  }
+
+  .builder-ab__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--theme-elevation-400);
+  }
+
+  .builder-ab__status[data-state='running'] .builder-ab__dot {
+    background: var(--ab-good);
+  }
+
+  /* The one sentence people came for. */
+  .builder-ab__say {
+    margin: 0;
+    color: var(--theme-text);
+    font-size: calc(1rem + 1px);
+    font-weight: 500;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .builder-ab__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .builder-ab .builder-field-note {
+    margin: 0;
+  }
+
+  .builder-ab__versions {
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--ab-border);
+    border-radius: var(--ab-radius);
+    list-style: none;
+  }
+
+  .builder-ab__version {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px;
+
+    & + & {
+      border-top: 1px solid var(--ab-border);
+    }
+  }
+
+  .builder-ab__version-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .builder-ab__letter {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: var(--theme-elevation-100);
+    color: var(--theme-text);
+    font-size: var(--ab-text-s);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .builder-ab__version[data-leader] .builder-ab__letter {
+    background: var(--be-accent-solid, var(--color-success-600));
+    color: #fff;
+  }
+
+  .builder-ab__version-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .builder-ab__rate {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .builder-ab__change {
+    color: var(--ab-muted);
+    font-size: var(--ab-text-s);
+    font-variant-numeric: tabular-nums;
+
+    &[data-up] {
+      color: var(--ab-good-text);
+    }
+  }
+
+  .builder-ab__counts {
+    margin: 0;
+    color: var(--ab-muted);
+    font-size: var(--ab-text-s);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .builder-ab__chance {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ab-muted);
+    font-size: var(--ab-text-s);
+    white-space: nowrap;
+  }
+
+  .builder-ab__bar {
+    flex: 1;
+    min-width: 24px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--theme-elevation-100);
+
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--theme-elevation-400);
+    }
+  }
+
+  .builder-ab__version[data-leader] .builder-ab__bar > span {
+    background: var(--ab-good);
+  }
+
+  .builder-ab__version-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .builder-ab__text-button {
+    align-self: flex-start;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--theme-text);
+    font: inherit;
+    font-size: var(--ab-text-s, var(--be-text-s));
+    text-decoration: underline;
+    text-decoration-color: var(--theme-elevation-300);
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration-color: currentcolor;
+    }
+
+    &:focus-visible {
+      border-radius: 2px;
+      outline: 2px solid var(--be-accent, var(--theme-success-500));
+      outline-offset: 2px;
+    }
+  }
+
+  .builder-ab__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > .field-label {
+      padding: 0;
+      color: var(--theme-text);
+      font-weight: 500;
+    }
+
+    > .field-description {
+      margin: 0;
+      color: var(--ab-muted);
+    }
+  }
+
+  .builder-ab__split {
+    display: grid;
+    grid-template-columns: 48px 1fr 48px;
+    align-items: center;
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+
+    > span:last-child {
+      text-align: right;
+    }
+  }
+
+  .builder-ab__split--one {
+    grid-template-columns: 14px 1fr 40px;
+  }
+
+  .builder-ab__chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--ab-border);
+    border-radius: var(--ab-radius);
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* Where a block inside a test is: quiet until the test runs. */
+  .builder-editor__block-problems.builder-ab__banner {
+    border-color: var(--be-border);
+    background: var(--be-raised);
+
+    > svg {
+      color: var(--be-muted);
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  /* The admin's list of tests and a test's own page. */
+  .builder-ab-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 44ch;
+    white-space: normal;
+  }
+
+  .builder-ab-cell__sub {
+    color: var(--theme-elevation-600);
+    font-size: calc(1rem - 2px);
+  }
+
+  .builder-ab--page {
+    max-width: 640px;
+    margin-bottom: var(--base);
+  }
+}

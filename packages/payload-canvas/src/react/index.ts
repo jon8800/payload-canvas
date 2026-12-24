@@ -31,6 +31,7 @@ export { MORE_ENTERING_ATTRIBUTE, moreRevealOf, revealTiming, type MoreReveal } 
 export * from './components/builtins'
 export { BuilderStyle, RenderLayout } from './render/RenderLayout'
 export { useCanvasMode, type CanvasMode } from './render/canvasMode'
+export { setAbTestConsent, trackGoal } from '../abtests/visitor'
 export { CANVAS_CONTROL_ATTRIBUTE, REVEAL_EVENT, useCanvasReveal } from './render/reveal'
 export { CONTENTS_ATTRIBUTE, LIST_CHILDREN_SELECTOR, listChildren } from './render/listChildren'
 export { MotionRuntime } from './motion/MotionRuntime'

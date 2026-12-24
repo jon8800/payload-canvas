@@ -28,6 +28,15 @@ const withoutKeptUpdatedAt = (data: Doc): Doc => {
   return rest
 }
 
+/** Like the real adapters, `{ $inc: n }` adds to the stored number. */
+const withIncrements = (doc: Doc, data: Doc): Doc =>
+  Object.fromEntries(
+    Object.entries(data).map(([key, value]) => {
+      const inc = value && typeof value === 'object' ? (value as { $inc?: unknown }).$inc : undefined
+      return [key, typeof inc === 'number' ? Number(doc[key] ?? 0) + inc : value]
+    }),
+  )
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : String(value).split(','))
 
 function matches(doc: unknown, where: Where | undefined): boolean {
@@ -166,7 +175,7 @@ export function memoryAdapter() {
           const doc = pick(collection, { id, where })[0]
           if (!doc) return null as never
           writes.set(collection, (writes.get(collection) ?? 0) + 1)
-          const next = { ...doc, ...clone(withoutKeptUpdatedAt(data)), id: doc.id }
+          const next = { ...doc, ...clone(withIncrements(doc, withoutKeptUpdatedAt(data))), id: doc.id }
           docsOf(collection).set(doc.id as number, next)
           return clone(next)
         },

@@ -96,6 +96,12 @@ export type BlockComponentProps = {
    */
   clientLinks?: boolean
   /**
+   * True inside a version of a running A/B test (site only). The visitor may never see this
+   * version, so load nothing ahead: no eager images (`loading="lazy"`), no preloads, no
+   * `priority`. Missing elsewhere.
+   */
+  lazy?: boolean
+  /**
    * @internal The canvas's server blocks only: inside a list or repeat item, the values the
    * item's bindings gave the block's props (prop path to value).
    */
