@@ -12,8 +12,8 @@ A website builder plugin for Payload CMS v3: composable layout blocks, a visual 
 
 ## Tech stack
 
-- **Payload CMS 3.90** with the Postgres adapter, blocks stored as JSON
-- **Next.js 16.3** (App Router, RSC by default, client components only at leaves). Payload 3.x supports Next 16 only, not 17. Bundled Next docs: `apps/starter/node_modules/next/dist/docs/`.
+- **Payload CMS 3.97** with the Postgres adapter, blocks stored as JSON
+- **Next.js 16.5** (App Router, RSC by default, client components only at leaves). Payload 3.x supports Next 16 only, not 17. Bundled Next docs: `apps/starter/node_modules/next/dist/docs/`.
   - Request interception lives in `src/proxy.ts` (Next 16 renamed `middleware.ts`).
   - `revalidateTag(tag, profile)` takes 2 arguments — use `{ expire: 0 }` as the profile.
 - **React 19.3**, **Tailwind v4** (CSS-first, no `tailwind.config`), **shadcn/ui**, **Base UI** primitives
@@ -64,6 +64,8 @@ In the repo the starter compiles the package source via `transpilePackages: ['pa
 
 Builder rules that are easy to break:
 
+- No `:has()` on a page-level element (`html`, `body`, `.builder-editor__body`) in admin styles, and no `*` after a `:has()`: every DOM change then restyles the whole admin. Set a data attribute instead (`src/admin/editor/page.ts`, which also replaces Payload's own two rules of this kind while the builder is open).
+- The editor loads through `src/admin/screen/LazyBuilderScreen.tsx`. Never import `BuilderScreen` or `Editor` from a module the import map loads: every admin page would download the editor.
 - Layouts are stored in canonical form (no empty `slots`/`props`/`bindings` objects, `hidden` only when true). Always read `block.slots?.[name] ?? []`, and run `normalizeLayout` on load.
 - A prop that is `null` (or `''`) was cleared and stays empty. Only a missing key gets the field's `defaultValue` at render time (`withFieldDefaults`). The inspector stores `null` for a cleared field with a default and removes the key otherwise.
 - `Position.index` is the block's final index in the target list; for a move within the same list, count after the block leaves.
@@ -85,6 +87,7 @@ Key places in `apps/starter/src/`:
 - `app/(builder-canvas)/` — the canvas iframe route
 - `globals/` — SiteSettings
 - `proxy.ts` — redirects and the `x-pathname` request header
+- `lib/siteCache.ts` — clears the static pages when published content changes (a new collection that pages show goes in its list). Public pages must stay static (`○`/`●` in the `next build` route list): never read the request in `not-found.tsx` or a layout, because Next puts `not-found.tsx` into every page
 
 The editor opens full screen at `/admin/builder/:collection/:id` (a root admin view without Payload's nav; `packages/payload-canvas/src/admin/server/BuilderView.tsx`). The document's Builder tab and the layout field link there. Publish, unpublish and revert are live endpoints (`packages/payload-canvas/src/live/document.ts`); the top bar is `packages/payload-canvas/src/admin/editor/topbar/`.
 

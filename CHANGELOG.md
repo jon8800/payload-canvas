@@ -4,6 +4,31 @@ All notable changes to `payload-canvas` and `create-payload-canvas`. The format 
 
 ## [Unreleased]
 
+### Security
+
+- **Shared design is for admin users only.** By default, any signed-in user could change the theme, the editable classes (with custom CSS) and saved sections, also users of another login such as `customers`. Now the default is users of the admin collection (`admin.user`) and MCP keys. A site that gives another collection these rights sets `access` in the `theme`, `classes` or `savedSections` option.
+- **The page route in the install guide served pages that were never published.** Payload's Local API skips access rules, so a route needs its own filter. **Check your page route:** without `draft`, it must ask for `_status: { equals: 'published' }`, or read with `overrideAccess: false`.
+- An assistant reply that failed its tool schema (`schema_enforcement_failed`) runs none of its tool calls.
+
+### Changed
+
+- **Much smaller pages.** A linked document loads without its layout, generated CSS and references. Before, a menu carried the whole layout and stylesheet of every page it linked to. A block with a relationship field to a builder collection still gets the layout. The hidden references field is never populated (`maxDepth: 0`).
+- **A faster editor on long pages.** Scrolling and hovering no longer restyle the whole admin, scrolling the canvas no longer measures every block per frame, an edit measures the page once instead of twice, and typing does not wait for Layers.
+- **Other admin pages no longer download the editor** (about 185 KB of compressed JavaScript less on each).
+- **Easier first steps.** Headings, text, images and buttons open on Content until you pick a tab. A page of 40 blocks or more opens with its sections closed in Layers the first time. A document that was never published shows "Publish" instead of "Publish changes". The heading's "Tag" is now "Heading level".
+- `RenderLayout` logs a warning once for each block type it has no component for. Before, the block went missing without a message.
+- `create-payload-canvas` downloads the starter of its own release instead of `main`, and needs Node.js 22.13 or later.
+- Tested with Payload 3.97, Next.js 16.5, React 19.3.1, Motion 15, Zod 4 and `@anthropic-ai/sdk` 1.25.
+
+### Added
+
+- `BuilderStyle` takes `cssHref`, so a page with several layouts can use `pageCssLink`.
+- `cssFieldName` moved to the core; the export from the package root stays.
+
+### Fixed
+
+- The block name on the canvas no longer cuts off the bottom of letters such as "g".
+
 ## [0.6.39] - 2026-12-15
 
 `create-payload-canvas` changes only its version and now starts new projects on `payload-canvas@^0.6.39`.

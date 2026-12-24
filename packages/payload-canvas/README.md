@@ -79,11 +79,11 @@ The starter also has a calmer Payload admin: a sidebar in groups with icons, a n
 
 ## Requirements
 
-- `payload`, `@payloadcms/ui`, `@payloadcms/richtext-lexical` 3.90 or later (Payload 3 only, not the Payload 4 canary)
+- `payload`, `@payloadcms/ui`, `@payloadcms/richtext-lexical` 3.90 or later (Payload 3 only, not the Payload 4 canary). Use 3.97 or later: 3.93 and 3.97 fix critical security problems. 3.97 needs Next.js 16.4.5 and React 19.3.1.
 - `next` 16.3 or later, `react` and `react-dom` 19.2 or later
 - `tailwindcss` 4.3 or later (the plugin compiles your Tailwind entry CSS)
 - Node.js 20.9 or later
-- Any Payload database adapter. Postgres and SQLite store the layout as `jsonb`/JSON.
+- Any Payload database adapter. Postgres and SQLite store the layout as `jsonb`/JSON. Only Postgres is tested (see [Limits](#limits)).
 
 You do not need `transpilePackages` or a `sass` install. The package ships compiled JavaScript. The admin styles are `.scss` files, and Next compiles them with the `sass` that `@payloadcms/next` already installs, the same way it compiles Payload's own admin styles.
 
@@ -332,7 +332,7 @@ The site layout imports your CSS and renders the Theme global's variables and fo
 
 ```tsx
 // src/app/(frontend)/layout.tsx
-import { ThemeStyle } from 'payload-canvas/react/server'
+import { ClassesStyle, ThemeStyle } from 'payload-canvas/react/server'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import type { ReactNode } from 'react'
@@ -345,6 +345,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         {/* The promise, not the instance: the read stays inside ThemeStyle's <Suspense> (Cache Components). */}
         <ThemeStyle payload={getPayload({ config })} />
+        {/* The classes people make in the Styles panel. Without it, they show in the editor only. */}
+        <ClassesStyle payload={getPayload({ config })} />
       </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
@@ -373,7 +375,14 @@ export default async function Page({ params }: Props) {
   const { slug } = await params
   const { isEnabled: draft } = await draftMode()
   const payload = await getPayload({ config })
-  const { docs } = await payload.find({ collection: 'pages', where: { slug: { equals: slug } }, limit: 1, draft })
+  const { docs } = await payload.find({
+    collection: 'pages',
+    // Payload's Local API skips the collection's access rules, and a page that was never published
+    // is in the collection too: without this filter, visitors can open it.
+    where: { and: [{ slug: { equals: slug } }, ...(draft ? [] : [{ _status: { equals: 'published' as const } }])] },
+    limit: 1,
+    draft,
+  })
   const page = docs[0]
   if (!page) notFound()
 
@@ -382,7 +391,7 @@ export default async function Page({ params }: Props) {
 }
 ```
 
-`page.layout` and `page.layoutCss` exist in `payload-types.ts` after `generate:types` (step 5). The `draft` flag shows drafts only in Next's draft mode, so the site shows the published version.
+`page.layout` and `page.layoutCss` exist in `payload-types.ts` after `generate:types` (step 5). The `draft` flag shows drafts only in Next's draft mode, so the site shows the published version. A page with live saved sections needs the CSS of their blocks too: use `compilePageCss` and `pageCssLink` instead of the stored `layoutCss` ([Page CSS as a file](#page-css-as-a-file)).
 
 ### 8. Add the standalone tracing lines
 
@@ -636,7 +645,7 @@ websiteBuilder({
 | `blocks` | `BlockDefinition[]` | The blocks editors can use. Default `defaultBlocks()`. |
 | `listCollections` | `string[]` | More collections the collection list block can show, after the collections with a `url`. Use it for data collections without pages of their own, such as testimonials or team members. Their items have no `$url`. Each slug must be a collection of the config. Pass the same list to `builderMcpTools`. |
 | `sections` | `SectionDefinition[]` | Ready-made sections. See [Sections](#sections). |
-| `savedSections` | `{ slug?, access?, admin?, hooks? } \| false` | The collection for sections people save in the editor. Default slug `builder-sections`; default access: every signed-in user. `false` turns it off. See [Saved sections](#saved-sections). |
+| `savedSections` | `{ slug?, access?, admin?, hooks? } \| false` | The collection for sections people save in the editor. Default slug `builder-sections`; default access: users of the admin collection (`admin.user`) and MCP keys. `false` turns it off. See [Saved sections](#saved-sections). |
 | `css.entry` | `string` | Your Tailwind entry CSS, absolute or relative to `process.cwd()`. Required, also when the builder edits a Payload blocks field: the canvas compiles Tailwind against it, and the editor reads its breakpoints and theme from it. Without it the app does not start, and the error says what to pass. |
 | `css.plugins` | `Record<id, plugin>` | Tailwind plugins by the id your CSS uses in `@plugin "<id>"`. Pass the imported module, so Next bundles it. Every `@plugin` line of the entry needs one. At startup the plugin compiles the entry once and logs an error that names each missing plugin. Until you add it, `/api/builder/canvas-css` and `/api/builder/style-tokens` answer 500 with the same message, and the editor shows it. |
 | `canvasPath` | `string` | The canvas route. Default `/builder-canvas`. |
@@ -950,6 +959,15 @@ return <RenderLayout layout={layout} {...cssProps} />
 ```
 
 `pageCssLink` stores the CSS in Payload's key-value store (`payload.kv`, the `payload-kv` table that Payload's migrations create) under a hash of the CSS, and returns `{ cssHref: '/api/builder/page-css/<hash>.css' }`. The plugin serves that file with a one-year cache. React puts the `<link>` in the `<head>` after the other stylesheets, and on a navigation waits for the file before it shows the page. The link switches itself off while Next.js keeps its page hidden after a navigation. When the store fails, `pageCssLink` logs a warning and returns `{ css }`, so the page keeps a `<style>` tag. A sheet that no page rendered and no browser asked for in 30 days is deleted. Keep `css` for drafts and live preview: their CSS changes with each edit.
+
+## Keep pages static
+
+Pages built with the plugin can be static: Next renders them once, and visitors get a cached file. Two things in an app undo that without an error:
+
+- **A `not-found.tsx` that shows the site's header and footer.** Next puts its output into every page of the segment, also pages that exist. Each page then carries a second header and footer, and when the 404 page reads the request (`headers()`), every page renders on each visit. Keep it small and load the rest in the browser. The starter's `NotFoundPage.tsx` does this.
+- **`headers()`, `cookies()` or `searchParams` in a page or its layout.** Read them only on the pages that need them.
+
+Check the route list at the end of `next build`: public pages show `○` or `●`, not `ƒ`. Static pages also need their cache cleared when content changes. The starter's `src/lib/siteCache.ts` does it for every collection a page can show, and ignores draft saves.
 
 ## Whole-page editing: regions outside the layout
 
@@ -1439,7 +1457,7 @@ export const icons = { arrowRight: ArrowRight, check: Check, close: Close } sati
 - Each icon component gets `className`, the ARIA attributes and, on the canvas, the editor attributes. Spread its props on the `<svg>`.
 - An unknown name renders nothing on the site and a note on the canvas.
 
-**A button with an icon.** Put a `text` block and an `icon` block in a `link` block. An icon is an inline block, so it may go straight into a link. Give the link the button's classes (`inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2`). The `button` block has no icon props.
+**A button with an icon.** Put a `text` block and an `icon` block in a `link` block. An icon is an inline block, so it may go straight into a link. Give the link the button's classes (`inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2`). The `button` block takes an icon too, with `defaultBlocks({ button: { icons } })`.
 
 
 #### Collapsible and accordion
@@ -2517,7 +2535,7 @@ Each block can carry HTML attributes in `block.attrs`. Edit them in the inspecto
 
 An editor changes a class once in the Styles panel, and every block that uses it changes, on every page, without a deploy. A class is a document of the plugin's **Classes** collection (slug `builder-classes`): a name such as `card`, Tailwind classes, and optional custom CSS. Blocks use it by name in their classes, next to Tailwind classes: `card md:col-span-2`.
 
-It is on by default. `websiteBuilder({ classes: false })` turns it off. Options: `classes: { slug?, sheetSlug?, access?, admin?, hooks? }`. Default access: signed-in users read, create, update and delete. The site never reads the collection; it loads the compiled stylesheet.
+It is on by default. `websiteBuilder({ classes: false })` turns it off. Options: `classes: { slug?, sheetSlug?, access?, admin?, hooks? }`. Default access: users of the admin collection (`admin.user`) and MCP keys read, create, update and delete. The site never reads the collection; it loads the compiled stylesheet.
 
 **A class holds:**
 
@@ -2880,7 +2898,7 @@ websiteBuilder({
   theme: {
     slug: 'theme-settings',        // default
     label: 'Theme',                // default
-    access: { update: isAdmin },   // default: anyone reads, signed-in users update
+    access: { update: isAdmin },   // default: anyone reads, admin users and MCP keys update
     admin: { group: 'Settings' },  // merged into the global's admin config (group, livePreview, …)
     hooks: { afterChange: [log] }, // run after the plugin's own hooks
     cacheTag: 'theme-settings',    // default: the slug
@@ -3831,7 +3849,7 @@ All entries must show one version. Pin `payload`, `@payloadcms/*` and `next` to 
 
 ## Limits
 
-This is version 0.2. Before 1.0, a minor version can change the API. Known limits:
+Before 1.0, a minor version can change the API. Known limits:
 
 - **Payload 3 only.** Payload 4 (canary today) changes the admin UI. The builder does not support it yet.
 - **Next.js and React only.** The admin editor and the canvas need a Next.js app (Payload's own requirement). Other frontends can render the stored JSON with their own code.
