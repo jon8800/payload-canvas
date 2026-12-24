@@ -25,14 +25,17 @@ export function contentFirst(def: BlockDefinition | undefined): boolean {
  * 1. the tab the user picked by hand for this block type;
  * 2. the definition's `defaultTab`;
  * 3. Content for a block whose look is not class-driven (`contentFirst`);
- * 4. the tab the user picked last for any block (Styles at first, as in Webflow).
+ * 4. the tab the user picked last for any block;
+ * 5. before the first pick: Content for a block with content of its own (a heading, an image, a
+ *    button), Styles for a container.
  */
-export function preferredTab(def: BlockDefinition | undefined, type: string, picks: TabPicks, lastPick: BlockTab): BlockTab {
+export function preferredTab(def: BlockDefinition | undefined, type: string, picks: TabPicks, lastPick: BlockTab | null): BlockTab {
   const picked = picks[type]
   if (picked) return picked
   if (def?.defaultTab) return def.defaultTab
   if (contentFirst(def)) return 'content'
-  return lastPick
+  if (lastPick) return lastPick
+  return def && def.fields.length > 0 && !def.slots ? 'content' : 'styles'
 }
 
 /** True when the block or one of its parts takes classes, so the Styles tab has controls. */

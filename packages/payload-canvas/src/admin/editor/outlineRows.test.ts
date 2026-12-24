@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import { walkBlocks } from '../../core/tree'
 import type { Block, BindingField, BlockDefinition, Layout } from '../../core/types'
-import { brokenBindingIds, hasBrokenBinding, hasListBlock, searchLayers, topSectionsCollapsed, visibleRows } from './outlineRows'
+import { brokenBindingIds, hasBrokenBinding, hasListBlock, sameTree, searchLayers, topSectionsCollapsed, visibleRows } from './outlineRows'
 
 const blocks: BlockDefinition[] = [
   { type: 'page', label: 'Page', fields: [], slots: { children: {} } },
@@ -184,5 +184,16 @@ describe('visibleRows text', () => {
     assert.equal(byId.row, '3 × Card')
     assert.equal(byId.mixed, 'Heading, Text, Stack +2')
     assert.equal(byId.named, '')
+  })
+})
+
+const treeOf = (content: string, childIds = ['a', 'b']): Block[] => [{ id: 'root', type: 'stack', slots: { children: childIds.map((id) => ({ id, type: 'text', props: { text: content } })) } }]
+
+describe('sameTree', () => {
+  it('ignores content and sees a moved, added or removed block', () => {
+    assert.equal(sameTree(treeOf('x'), treeOf('y')), true)
+    assert.equal(sameTree(treeOf('x'), treeOf('x', ['b', 'a'])), false)
+    assert.equal(sameTree(treeOf('x'), treeOf('x', ['a', 'b', 'c'])), false)
+    assert.equal(sameTree(treeOf('x'), treeOf('x', ['a'])), false)
   })
 })

@@ -243,7 +243,7 @@ export function defaultBlocks(options?: DefaultBlocksOptions): BlockDefinition[]
       {
         name: 'level',
         type: 'select',
-        label: 'Tag',
+        label: 'Heading level',
         // The value is the level only ("2"); the label is the tag.
         options: ['1', '2', '3', '4', '5', '6'].map((value) => ({ label: `h${value}`, value })),
         defaultValue: '2',

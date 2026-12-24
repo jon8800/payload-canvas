@@ -12,7 +12,7 @@ import type { BuilderDocMeta } from '../../live/types'
 import { siteCssConfigOf } from '../../plugin'
 import { builderViewPath, editViewPath } from '../../plugin/links'
 import { savedSectionsConfigOf } from '../../plugin/sections'
-import { BuilderScreen } from '../screen/BuilderScreen'
+import { BuilderScreen } from '../screen/LazyBuilderScreen'
 import { LAYOUT_COOKIE, parseLayoutCookie } from '../editor/layout/layoutCookie'
 
 function segment(value: string | undefined): string {

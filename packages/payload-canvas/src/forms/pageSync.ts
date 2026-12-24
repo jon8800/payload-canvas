@@ -255,9 +255,6 @@ export function withFormIds(layout: Layout, ids: ReadonlyMap<string, string | nu
   return changed ? { ...layout, blocks } : layout
 }
 
-/** The children slot of a Form block. */
-export const formChildren = (form: Block): Block[] => form.slots?.[FORM_SLOT] ?? []
-
 /**
  * The layout with each "Use a saved form" Form block whose `form` is a loaded document holding
  * that form's fields as its children (then a Submit button), so the site renders a saved form with

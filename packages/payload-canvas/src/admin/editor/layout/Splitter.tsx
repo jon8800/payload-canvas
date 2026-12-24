@@ -148,6 +148,7 @@ export function Splitter({
       // Away from the panel, over the canvas.
       data-tooltip-side={side === 'before' ? 'right' : 'left'}
       className="builder-split"
+      data-panel={panel}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}

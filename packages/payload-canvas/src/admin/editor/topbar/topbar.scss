@@ -554,6 +554,18 @@
     }
   }
 
+  // Nothing to publish: both halves step back together. The menu still works.
+  .builder-bar__publish[data-quiet] .builder-bar__publish-more {
+    border-left-color: var(--theme-elevation-0);
+    background: var(--theme-elevation-200);
+    color: var(--theme-elevation-800);
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--theme-elevation-300);
+    }
+  }
+
   // ---- Publish problems ---------------------------------------------------------------------------
 
   .builder-bar__problems {

@@ -239,7 +239,7 @@ export function PageSettings() {
 }
 
 /**
- * "Publish changes" (disabled when nothing changed since the last publish) with a menu: Unpublish,
+ * "Publish" or "Publish changes" (disabled when nothing changed since the last publish) with a menu: Unpublish,
  * Revert to published, the versions and the API screen (in a drawer), and links to all fields
  * and the live page. Collections without drafts get the menu only.
  */
@@ -298,10 +298,12 @@ export function PublishButton() {
       : []),
   ]
 
-  const label = { publish: 'Publishing…', unpublish: 'Unpublishing…', revert: 'Reverting…', restore: 'Restoring…', rename: 'Publish changes' }
+  // A document that was never published has no "changes" to publish.
+  const publishLabel = published ? 'Publish changes' : 'Publish'
+  const busyLabel = { publish: 'Publishing…', unpublish: 'Unpublishing…', revert: 'Reverting…', restore: 'Restoring…', rename: publishLabel }
 
   return (
-    <div className="builder-bar__publish">
+    <div className="builder-bar__publish" data-quiet={meta.drafts && !changed ? '' : undefined}>
       <PublishProblems />
       {meta.drafts && (
         <button
@@ -312,7 +314,7 @@ export function PublishButton() {
           aria-keyshortcuts={shortcut.aria}
           onClick={() => void runtime.doc.run('publish')}
         >
-          {busy && busy !== 'rename' ? label[busy] : 'Publish changes'}
+          {busy ? busyLabel[busy] : publishLabel}
         </button>
       )}
       <MenuButton

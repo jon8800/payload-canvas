@@ -154,6 +154,11 @@ export type CanvasToAdmin =
   | { type: 'painted'; ground: CanvasGround }
   | { type: 'measure'; measurement: CanvasMeasurement }
   /**
+   * The page scrolled and every measured element moved with it: the editor moves the last
+   * measurement (`scrollMeasurement`) instead of getting every rect again.
+   */
+  | { type: 'scrolled'; scroll: CanvasMeasurement['scroll'] }
+  /**
    * Pointer position in iframe viewport coordinates. `control`: the pointer is over a canvas
    * control (`data-builder-control`, a carousel's arrow), which acts as on the site: the editor
    * shows no hover outline and no "+" there. A click on a control sends no `click`.

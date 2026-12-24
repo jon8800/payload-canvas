@@ -50,16 +50,6 @@ export const CornersIcon = () => (
 )
 
 // Display
-export const DisplayBlockIcon = () => <Bars bars={[[2, 3, 12, 4], [2, 9, 12, 4]]} />
-export const DisplayFlexIcon = () => <Bars bars={[[2, 3, 3, 10], [6.5, 3, 3, 10], [11, 3, 3, 10]]} />
-export const DisplayGridIcon = () => <Bars bars={[[2, 2, 5, 5], [9, 2, 5, 5], [2, 9, 5, 5], [9, 9, 5, 5]]} />
-export const DisplayInlineIcon = () => <Bars bars={[[2, 6, 4, 4], [7, 6, 4, 4]]} lines={['M2 12h12']} />
-export const DisplayNoneIcon = () => (
-  <Svg>
-    <path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z" />
-    <path d="m3 13 10-10" />
-  </Svg>
-)
 
 // Flex direction (arrows)
 const arrow = (d: string) => () => (
@@ -71,8 +61,6 @@ export const ArrowRightIcon = arrow('M2 8h12m-4-4 4 4-4 4')
 export const ArrowDownIcon = arrow('M8 2v12m-4-4 4 4 4-4')
 export const ArrowLeftIcon = arrow('M14 8H2m4-4L2 8l4 4')
 export const ArrowUpIcon = arrow('M8 14V2M4 6l4-4 4 4')
-export const WrapIcon = arrow('M2 4h9a3 3 0 0 1 0 6H6m2-2-2 2 2 2M2 13h4')
-export const NoWrapIcon = arrow('M2 8h12M2 4v8')
 
 // Justify content (main axis = x). Edge lines show the container.
 const edges = ['M1 2v12', 'M15 2v12']

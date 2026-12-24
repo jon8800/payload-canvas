@@ -6,7 +6,7 @@
 
 import { useMemo } from 'react'
 
-import { findBlock, getBlockDefinition, localeLabel, localeWithValue, localizedKeys, missingDefaultKeys, untranslatedKeys, walkBlocks } from '../../../core'
+import { findBlock, localeLabel, localeWithValue, missingDefaultKeys, untranslatedKeys, walkBlocks } from '../../../core'
 import type { Block, BlockDefinition, Layout, LocaleSettings } from '../../../core/types'
 import type { Runtime } from '../runtime'
 import { useEditor } from '../store'
@@ -61,12 +61,6 @@ export function useUntranslated(runtime: Runtime): ReadonlyMap<string, string[]>
 export function missingWords(runtime: Runtime, locale: string | null): string {
   const settings = runtime.store.localization
   return settings && locale === settings.defaultLocale ? `missing in ${defaultLocaleName(runtime)}` : 'not translated'
-}
-
-/** The editor's locale when it is not the default one, else null. */
-export function useOtherLocale(runtime: Runtime): string | null {
-  const settings = runtime.store.localization
-  return useEditor(runtime.store, (s) => (settings && s.locale && s.locale !== settings.defaultLocale ? s.locale : null))
 }
 
 /** "Deutsch", or the code in capitals. */
@@ -145,9 +139,4 @@ export function switchLocale(runtime: Runtime, code: string): void {
   } catch {
     // No history API: the locale lasts until the page reloads.
   }
-}
-
-/** True when the block type has localized props (with localization on). */
-export function hasLocalizedFields(runtime: Runtime, type: string): boolean {
-  return Boolean(runtime.store.localization) && localizedKeys(getBlockDefinition(runtime.config.blocks, type)).size > 0
 }

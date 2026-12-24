@@ -50,7 +50,7 @@ import { readCanvasGround } from './ground'
 import { createCanvasMapper, ownerOf } from './inline/mapper'
 import { bindingFor, inlineKind, valueAtPath, withPropValue } from './inline/model'
 import { startPlainSession, type InlineSession, type SessionOptions } from './inline/session'
-import { measure, sameMeasurement } from './measure'
+import { measure, onlyPropsChanged, sameMeasurement, scrollsWithPage } from './measure'
 import { createCanvasMotion } from './motion'
 import { resolveCanvasLayouts } from './resolveLayout'
 import { ServerBlocksContext } from './ServerBlock'
@@ -203,6 +203,10 @@ const SCROLL_MARGIN = 48
  * unless a double-click (which edits the text) follows. Other summary clicks act at once.
  */
 const SUMMARY_TOGGLE_DELAY_MS = 260
+/** This long after the last scroll event, the canvas measures everything again. */
+const SCROLL_END_MS = 120
+/** After an edit that changes content only, measure once typing pauses for this long. */
+const CONTENT_SETTLE_MS = 200
 
 /** The app's definitions plus the admin's for types the app lacks. `own` alone when nothing is missing. */
 export function withAdminDefinitions(own: BlockDefinition[] | undefined, admin: BlockDefinition[] | undefined): BlockDefinition[] | undefined {
@@ -301,6 +305,8 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   const rootRef = useRef<HTMLDivElement>(null)
   const frameRequest = useRef(0)
   const observer = useRef<ResizeObserver | null>(null)
+  /** What `observer` watches, so a render only adds and removes the difference. */
+  const observed = useRef(new Set<Element>())
   const pluginsRef = useRef(plugins)
   // Read once, so a new array on every parent render does not reload the layout data.
   const [ownBlocks] = useState(blocks)
@@ -386,6 +392,30 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
       send({ type: 'measure', measurement })
     })
   }, [])
+  // A scroll of the page moves every rect by the same distance, so the editor only gets the new
+  // scroll position: measuring hundreds of blocks per frame made scrolling a large page stutter.
+  // A full measurement follows when the scroll ends.
+  const scrollFrame = useRef(0)
+  const scrollEnd = useRef(0)
+  const contentSettle = useRef(0)
+  const followScroll = useCallback(
+    (page: boolean) => {
+      const last = lastMeasure.current
+      if (!page || !last || !scrollsWithPage(last)) {
+        scheduleMeasure()
+        return
+      }
+      window.clearTimeout(scrollEnd.current)
+      scrollEnd.current = window.setTimeout(scheduleMeasure, SCROLL_END_MS)
+      if (scrollFrame.current) return
+      scrollFrame.current = requestAnimationFrame(() => {
+        scrollFrame.current = 0
+        // A measurement planned for this frame has the new positions already.
+        if (!frameRequest.current) send({ type: 'scrolled', scroll: { x: window.scrollX, y: window.scrollY } })
+      })
+    },
+    [scheduleMeasure],
+  )
 
   // Smooth drag mode: blocks move out of the way, a lifted copy follows the pointer (see ./drag).
   const [drag] = useState(() =>
@@ -824,8 +854,8 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
       send({ type: 'contextMenu', x: e.clientX, y: e.clientY })
     }
     // The page or an element in it scrolled (a carousel sends `scroll` from its viewport too).
-    const onScroll = () => {
-      scheduleMeasure()
+    const onScroll = (e: Event) => {
+      followScroll(e.target === document)
       // The block under a still pointer changes when the page scrolls.
       if (lastPointer) sendPointer('move', lastPointer.x, lastPointer.y, isControl(document.elementFromPoint(lastPointer.x, lastPointer.y), lastPointer.x, lastPointer.y))
       scheduleImageHover()
@@ -859,7 +889,10 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     // changes no size on the page, so measure here, and watch the blocks that now show.
     const onToggle = (e: Event) => {
       const ro = observer.current
-      if (ro && e.target instanceof Element) for (const el of e.target.querySelectorAll('[data-block-id], [data-slot-owner]')) ro.observe(el)
+      if (ro && e.target instanceof Element) for (const el of e.target.querySelectorAll('[data-block-id], [data-slot-owner]')) {
+        ro.observe(el)
+        observed.current.add(el)
+      }
       scheduleMeasure()
     }
     // Another canvas width: other elements may show (responsive copies), so map again.
@@ -932,6 +965,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     document.addEventListener('dragleave', onDragLeave)
     document.addEventListener('drop', onDrop)
     observer.current = new ResizeObserver(scheduleMeasure)
+    observed.current = new Set()
     send({ type: 'ready', load: performance.timeOrigin })
 
     return () => {
@@ -961,8 +995,12 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
       drag.dispose()
       observer.current?.disconnect()
       cancelAnimationFrame(frameRequest.current)
+      cancelAnimationFrame(scrollFrame.current)
+      scrollFrame.current = 0
+      window.clearTimeout(scrollEnd.current)
+      window.clearTimeout(contentSettle.current)
     }
-  }, [scheduleMeasure, startInline, stopInline, drag, motion, mapper, serverBlocks])
+  }, [scheduleMeasure, followScroll, startInline, stopInline, drag, motion, mapper, serverBlocks])
 
   // The CSS endpoint comes from the admin, or from `?cssEndpoint=` when the page is opened alone.
   const cssEndpoint = init?.cssEndpoint ?? null
@@ -1000,11 +1038,13 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   const dbClasses = useCanvasClasses(init ? (init.classesEndpoint ?? null) : null)
   const classSheet = useClassSheet(cssInput, dbClasses, pluginsRef.current)
   const classNames = useMemo(() => classNamesOf(dbClasses ?? []), [dbClasses])
+  const classesLoading = dbClasses === null
   const namesKey = useMemo(() => [...classNames].toSorted().join(' '), [classNames])
   // A fresh compiler for every new set of class names: a compiler outputs every class it ever
   // built, and a class name may have been built as a code `@utility` before.
   useEffect(() => {
-    if (!cssInput) return
+    // Not before the class names are known: the first compiler would be thrown away at once.
+    if (!cssInput || classesLoading) return
     let cancelled = false
     createCanvasCompiler(cssInput, pluginsRef.current)
       .then((next) => {
@@ -1018,7 +1058,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
     return () => {
       cancelled = true
     }
-  }, [cssInput, namesKey])
+  }, [cssInput, namesKey, classesLoading])
 
   // Bind the template to the sample document, load collection lists, then replace upload and
   // relationship IDs with documents. The newest layout wins.
@@ -1191,19 +1231,32 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   }, [visible])
 
   // Observes the current block and slot elements and measures.
-  const observeBlocks = useCallback(() => {
+  const observeBlocks = useCallback((contentOnly = false) => {
     const ro = observer.current
     const root = rootRef.current
     if (!ro || !root) return
-    ro.disconnect()
-    ro.observe(root)
-    for (const el of observedElements(root)) ro.observe(el)
-    scheduleMeasure()
+    // Only the difference: a newly observed element always reports once, so observing every block
+    // again made each edit measure the whole page twice.
+    const next = new Set<Element>([root, ...observedElements(root)])
+    for (const el of observed.current) if (!next.has(el)) ro.unobserve(el)
+    for (const el of next) if (!observed.current.has(el)) ro.observe(el)
+    observed.current = next
+    window.clearTimeout(contentSettle.current)
+    // Typing: every key would measure every block, and the text rarely moves one. A block that
+    // grows is measured at once anyway (the ResizeObserver).
+    if (contentOnly) contentSettle.current = window.setTimeout(scheduleMeasure, CONTENT_SETTLE_MS)
+    else scheduleMeasure()
   }, [scheduleMeasure])
 
   // After the rendered blocks change, and after a server block shows new content.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(observeBlocks, [visible, shown, css, observeBlocks, frame])
+  const lastRendered = useRef<{ visible: unknown; shown: Layout | null; css: unknown; frame: FrameView } | null>(null)
+  useLayoutEffect(() => {
+    const last = lastRendered.current
+    lastRendered.current = { visible, shown, css, frame }
+    const contentOnly =
+      last?.shown && shown && last.visible === visible && last.css === css && last.frame === frame && onlyPropsChanged(last.shown.blocks, shown.blocks)
+    observeBlocks(Boolean(contentOnly))
+  }, [visible, shown, css, observeBlocks, frame])
 
   // The frame's own generated CSS (a site part's `BuilderStyle`) is switched off once the canvas
   // compile holds its classes: two sheets would undo each other's breakpoints (a page's `hidden`
@@ -1229,7 +1282,7 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
   }, [outletMissing])
   useEffect(() => {
     if (!serverBlocks) return
-    serverBlocks.onRendered = observeBlocks
+    serverBlocks.onRendered = () => observeBlocks()
     return () => {
       serverBlocks.onRendered = null
     }

@@ -29,12 +29,14 @@ import { LeftPanel } from './layout/LeftPanel'
 import { selectLeftTab } from './layout/leftTabs'
 import { applySizes, readSizes } from './layout/panels'
 import { hiddenPanels } from './layout/collapse'
+import { usePanels } from './layout/usePanels'
 import { DEFAULT_LAYOUT, layoutStyle, writeLayoutCookie, type EditorLayout } from './layout/layoutCookie'
 import { Splitter } from './layout/Splitter'
 import './layout/layout.scss'
 import './dnd/dnd.scss'
 import { SectionDialog } from './sections/SectionDialog'
-import { createRuntime, RuntimeContext, toCanvasPoint, type DragData, type DragState, type Runtime } from './runtime'
+import { openBuilderPage } from './page'
+import { createRuntime, RuntimeContext, useRuntime, toCanvasPoint, type DragData, type DragState, type Runtime } from './runtime'
 import { bindShortcuts } from './shortcuts'
 import { cursorAt, useMultiplayer } from './live'
 import { useFollow } from './live/useFollow'
@@ -72,12 +74,18 @@ function startAutoScroll(runtime: Runtime): () => void {
  */
 function EditorLoading({ hidden }: { hidden: EditorLayout['hidden'] }) {
   return (
-    <div className="builder-editor__body builder-editor__body--loading" aria-busy="true" aria-label="Loading the editor">
+    <div
+      className="builder-editor__body builder-editor__body--loading"
+      data-hide-left={hidden.left || undefined}
+      data-hide-right={hidden.right || undefined}
+      aria-busy="true"
+      aria-label="Loading the editor"
+    >
       <aside className="builder-editor__left">
         <ShimmerEffect height="30px" />
         <ShimmerEffect height="240px" />
       </aside>
-      <div className="builder-editor__stage" data-hide-left={hidden.left || undefined} data-hide-right={hidden.right || undefined}>
+      <div className="builder-editor__stage">
         <ShimmerEffect height="100%" />
       </div>
       <aside className="builder-editor__right">
@@ -85,6 +93,16 @@ function EditorLoading({ hidden }: { hidden: EditorLayout['hidden'] }) {
         <ShimmerEffect height="240px" />
       </aside>
     </div>
+  )
+}
+
+/** The editor's body, with the panels the user hid. A component of its own: hiding one renders only this. */
+function EditorPanels({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
+  const hidden = usePanels(useRuntime())
+  return (
+    <EditorBody fallback={fallback} hidden={hidden}>
+      {children}
+    </EditorBody>
   )
 }
 
@@ -165,6 +183,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
     root.style.setProperty('--be-make-room', MAKE_ROOM_EASING)
     root.style.setProperty('--be-settle', SETTLE_EASING)
   }, [])
+  useLayoutEffect(() => openBuilderPage(), [])
   // The layout cookie follows local storage: now, when a panel hides or shows, and when the user
   // leaves (a drag of a separator stores its size; the next page load gets it).
   useEffect(() => {
@@ -298,7 +317,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
           <NarrowScreen collection={meta.collection} id={meta.id} />
           <TopBar icon={icon} />
           {ready ? (
-            <EditorBody fallback={<EditorLoading hidden={layout.hidden} />}>
+            <EditorPanels fallback={<EditorLoading hidden={layout.hidden} />}>
               <aside className="builder-editor__left">
                 <LeftPanel />
               </aside>
@@ -310,7 +329,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
                   <Inspector />
                 </CommentsOrInspector>
               </aside>
-            </EditorBody>
+            </EditorPanels>
           ) : (
             <EditorLoading hidden={layout.hidden} />
           )}

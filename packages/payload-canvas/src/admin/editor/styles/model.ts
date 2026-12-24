@@ -26,8 +26,6 @@ export function propertiesIn(group: StyleGroup): StylePropertyDef[] {
 
 export const variantKey = (v: Variant) => `${v.breakpoint}:${v.state}`
 
-export const isBaseVariant = (v: Variant) => v.breakpoint === 'base' && v.state === 'default'
-
 /** Reads style values of one className at one variant. Results are cached per reader. */
 export type StyleReader = {
   get(property: string): StyleValue | null

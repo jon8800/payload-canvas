@@ -112,8 +112,20 @@ export function innerTitle(block: Block): string {
   return ''
 }
 
+/** Blocks never change in place, so each one's preview is made once. Every edit asks for all of them. */
+const previews = new WeakMap<Block, string>()
+
 /** A short text from the block's own content. Containers give their first heading inside. */
 function ownPreview(block: Block): string {
+  let preview = previews.get(block)
+  if (preview === undefined) {
+    preview = makePreview(block)
+    previews.set(block, preview)
+  }
+  return preview
+}
+
+function makePreview(block: Block): string {
   const props = block.props ?? {}
   const str = (key: string) => (typeof props[key] === 'string' ? (props[key] as string).trim() : '')
   const bound = boundPreview(block)

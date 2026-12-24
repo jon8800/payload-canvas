@@ -153,6 +153,19 @@ export function allCollapsed(layout: Layout): Set<string> {
   return ids
 }
 
+/** True when two trees hold the same blocks in the same places. Their content may differ. */
+export function sameTree(a: readonly Block[], b: readonly Block[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  return a.every((block, i) => {
+    const other = b[i]!
+    if (block === other) return true
+    if (block.id !== other.id || block.type !== other.type) return false
+    const slots = Object.keys(block.slots ?? {})
+    return slots.length === Object.keys(other.slots ?? {}).length && slots.every((slot) => sameTree(block.slots![slot] ?? [], other.slots?.[slot] ?? []))
+  })
+}
+
 /** True when the layout holds a collection list or a repeat: their items read another document. */
 export function hasListBlock(layout: Layout): boolean {
   let found = false

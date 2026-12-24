@@ -67,21 +67,21 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Hidden side panels (collapse.ts, usePanels.ts). The canvas stage carries `data-hide-left` and
+  // Hidden side panels (collapse.ts, usePanels.ts). The editor's body carries `data-hide-left` and
   // `data-hide-right`. The panel and its separator leave the layout; the panel stays mounted, so
   // its tab, scroll position and open rows come back with it.
   // ---------------------------------------------------------------------------
 
-  .builder-editor__body:has(> .builder-editor__stage[data-hide-left]) {
+  .builder-editor__body[data-hide-left] {
     > .builder-editor__left,
-    > .builder-editor__left + .builder-split {
+    > .builder-split[data-panel='left'] {
       display: none;
     }
   }
 
-  .builder-editor__body:has(> .builder-editor__stage[data-hide-right]) {
+  .builder-editor__body[data-hide-right] {
     > .builder-editor__right,
-    > .builder-split:has(+ .builder-editor__right) {
+    > .builder-split[data-panel='right'] {
       display: none;
     }
   }

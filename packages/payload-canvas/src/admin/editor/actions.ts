@@ -324,11 +324,6 @@ function blockClipboardText(runtime: Runtime, id: string | null): string | null 
   return JSON.stringify(payload)
 }
 
-/** The selected block as clipboard text, or null when nothing is selected. */
-export function selectionClipboardText(runtime: Runtime): string | null {
-  return blockClipboardText(runtime, runtime.store.getState().selectedId)
-}
-
 export function rememberClipboard(text: string) {
   try {
     localStorage.setItem(STORAGE_KEY, text)

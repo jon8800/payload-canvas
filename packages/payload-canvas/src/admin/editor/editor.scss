@@ -959,8 +959,7 @@
     cursor: pointer;
     user-select: none;
     touch-action: none;
-    // Rows off screen skip style and layout work. Payload's admin CSS has `body:has(.drag-overlay) *`,
-    // so every DOM change restyles the whole document, and a large page has thousands of row elements.
+    // Rows off screen skip style and layout work: a large page has thousands of row elements.
     content-visibility: auto;
     contain-intrinsic-block-size: 28px;
 
@@ -1828,6 +1827,8 @@
   .builder-editor__tag-name {
     min-width: 0;
     overflow: hidden;
+    // The height of the tag: at `line-height: 1` the clipping cuts the tail of a "g".
+    line-height: 20px;
     text-overflow: ellipsis;
   }
 
@@ -2779,7 +2780,9 @@
 // (the library tiles and Layers rows set `touch-action: none` for dragging).
 @layer payload-default {
   // The editor is an app, not a document: no pull-to-refresh or page bounce while it is open.
-  html:has(.builder-editor) {
+  // An attribute (page.ts), not `html:has(.builder-editor)`: a `:has()` on the page element makes the
+  // browser check the whole page again after every DOM change.
+  html[data-builder-open] {
     overscroll-behavior: none;
   }
 

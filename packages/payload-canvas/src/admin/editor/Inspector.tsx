@@ -104,13 +104,13 @@ function EmptyState() {
 const TAB_STORAGE_KEY = 'payload-builder:inspector-tab'
 const TAB_PICKS_STORAGE_KEY = 'payload-builder:inspector-tab-by-type'
 
-/** The tab the user last chose, kept in this browser. Styles first, as in Webflow. */
-function readTabChoice(): BlockTab {
+/** The tab the user last chose, kept in this browser. Null before the first choice. */
+function readTabChoice(): BlockTab | null {
   try {
     const value = localStorage.getItem(TAB_STORAGE_KEY)
-    return BLOCK_TABS.includes(value as BlockTab) ? (value as BlockTab) : 'styles'
+    return BLOCK_TABS.includes(value as BlockTab) ? (value as BlockTab) : null
   } catch {
-    return 'styles'
+    return null
   }
 }
 
@@ -143,7 +143,7 @@ function BlockPane() {
   const block = useEditor(runtime.store, (s) => (shownId ? findBlock(s.view, shownId) : null))
   // The user's tab stays chosen across visits: per block type, and the last pick for the rest
   // (like Webflow's Style panel). A block type's `defaultTab` comes before the last pick.
-  const [chosen, setChosen] = useState<BlockTab>(() => (typeof window === 'undefined' ? 'styles' : readTabChoice()))
+  const [chosen, setChosen] = useState<BlockTab | null>(() => (typeof window === 'undefined' ? null : readTabChoice()))
   const [picks, setPicks] = useState<TabPicks>(() => (typeof window === 'undefined' ? {} : readTabPicks()))
   const focusRequest = useValue(runtime.focusRequest)
   // A selected page region shows its own pane.

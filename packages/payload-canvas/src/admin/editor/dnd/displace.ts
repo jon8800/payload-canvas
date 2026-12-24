@@ -233,20 +233,6 @@ function shiftByAncestors(rect: Rect, ownerId: string | null, index: Map<string,
   return { ...rect, x, y }
 }
 
-/** The measurement taken at the start of a drag, moved by how far the canvas scrolled since. */
-export function scrolledMeasurement(base: CanvasMeasurement, scroll: Point): CanvasMeasurement {
-  const dx = scroll.x - base.scroll.x
-  const dy = scroll.y - base.scroll.y
-  if (dx === 0 && dy === 0) return base
-  const move = (r: Rect): Rect => ({ x: r.x - dx, y: r.y - dy, width: r.width, height: r.height })
-  return {
-    ...base,
-    scroll,
-    blocks: base.blocks.map((b) => ({ id: b.id, rect: move(b.rect) })),
-    slots: base.slots.map((s) => ({ ...s, rect: move(s.rect) })),
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Outline
 // ---------------------------------------------------------------------------

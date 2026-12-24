@@ -42,6 +42,13 @@ describe('preferredTab', () => {
     assert.equal(preferredTab(stack, 'stack', {}, 'motion'), 'motion')
   })
 
+  it('before the first pick, opens content blocks on Content and containers on Styles', () => {
+    const heading: BlockDefinition = { type: 'heading', label: 'Heading', fields: [text], defaultClassName: 'text-3xl' }
+    assert.equal(preferredTab(heading, 'heading', {}, null), 'content')
+    assert.equal(preferredTab(stack, 'stack', {}, null), 'styles')
+    assert.equal(preferredTab(heading, 'heading', {}, 'styles'), 'styles')
+  })
+
   it('follows the definition’s defaultTab over both rules', () => {
     assert.equal(preferredTab(pinned, 'pinned', {}, 'content'), 'styles')
     assert.equal(preferredTab(quiet, 'quiet', {}, 'styles'), 'content')

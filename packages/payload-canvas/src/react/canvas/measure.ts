@@ -1,4 +1,4 @@
-import type { Axis, CanvasMeasurement, FramePartRect, LayerRect, Rect, RegionRect, SlotRect } from '../../core'
+import type { Axis, Block, CanvasMeasurement, FramePartRect, LayerRect, Rect, RegionRect, SlotRect } from '../../core'
 
 import { LAYOUT_ROOT_ATTRIBUTE, PART_ATTRIBUTE, PART_ID_ATTRIBUTE, PART_LABEL_ATTRIBUTE, REGION_ATTRIBUTE } from '../render/regions'
 import { inTopLayer, TOP_LAYER_SELECTOR } from './controls'
@@ -146,13 +146,14 @@ const layerField = (index: number) => (index < 0 ? {} : { layer: index })
  * it, so their rects shrink to the visible part (empty when hidden), and the pointer never finds
  * a hidden slide. Cached per measurement.
  */
-function createClipper(root: HTMLElement, styleOf: StyleOf) {
+function createClipper(root: HTMLElement, styleOf: StyleOf, onPinned: () => void) {
   const areas = new Map<Element, ClipArea | null>()
   const areaInside = (el: Element | null): ClipArea | null => {
     if (!el || el === root || !root.contains(el)) return null
     const cached = areas.get(el)
     if (cached !== undefined) return cached
     const style = styleOf(el)
+    if (style.position === 'fixed' || style.position === 'sticky') onPinned()
     const outer = escapesClip(el, style) ? null : areaInside(el.parentElement)
     let area = outer
     if (style.display !== 'contents' && (style.overflowX !== 'visible' || style.overflowY !== 'visible')) {
@@ -170,8 +171,37 @@ function createClipper(root: HTMLElement, styleOf: StyleOf) {
   /** The element's box, clipped by the ancestors that clip it. */
   return (el: Element): Rect => {
     const box = boxOf(el, styleOf)
-    return escapesClip(el, styleOf(el)) ? box : clipRect(box, areaInside(el.parentElement))
+    const style = styleOf(el)
+    if (style.position === 'fixed' || style.position === 'sticky') onPinned()
+    return escapesClip(el, style) ? box : clipRect(box, areaInside(el.parentElement))
   }
+}
+
+/** Measurements where an element does not scroll with the page (see `scrollsWithPage`). */
+const pinned = new WeakSet<CanvasMeasurement>()
+
+/**
+ * True when a page scroll moves every measured rect by the same distance: no fixed or sticky
+ * element, open popup or page frame (its header may be sticky).
+ */
+export const scrollsWithPage = (measurement: CanvasMeasurement): boolean => !pinned.has(measurement)
+
+/**
+ * True when two trees differ only in block props: the same blocks in the same places, with the same
+ * classes, attributes and visibility. The unchanged parts of the two share their objects.
+ */
+export function onlyPropsChanged(a: readonly Block[], b: readonly Block[]): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  return a.every((before, i) => {
+    const after = b[i]!
+    if (before === after) return true
+    for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof Block>) {
+      if (key !== 'props' && key !== 'slots' && before[key] !== after[key]) return false
+    }
+    const slots = Object.keys(before.slots ?? {})
+    return slots.length === Object.keys(after.slots ?? {}).length && slots.every((slot) => onlyPropsChanged(before.slots![slot] ?? [], after.slots?.[slot] ?? []))
+  })
 }
 
 /** The direction children flow in: from flex direction or the number of grid columns. */
@@ -193,7 +223,10 @@ export function axisOf(el: Element, styleOf: StyleOf = getComputedStyle): Axis {
  */
 export function measure(root: HTMLElement): CanvasMeasurement {
   const styleOf = styleCache()
-  const visibleBox = createClipper(root, styleOf)
+  let isPinned = false
+  const visibleBox = createClipper(root, styleOf, () => {
+    isPinned = true
+  })
   const { layers, layerOf } = findLayers(root)
   // An open popup's block takes its box, so its outline, name and action bar frame the box.
   const layerBox = new Map(layers.flatMap((layer) => (layer.ownerId ? [[layer.ownerId, layer.rect] as const] : [])))
@@ -237,7 +270,7 @@ export function measure(root: HTMLElement): CanvasMeasurement {
     }
   }
 
-  return {
+  const measurement: CanvasMeasurement = {
     blocks,
     slots: [...slots.values()],
     rootAxis: axisOf(outlet ?? root, styleOf),
@@ -247,4 +280,6 @@ export function measure(root: HTMLElement): CanvasMeasurement {
     scroll: { x: window.scrollX, y: window.scrollY },
     documentHeight: document.documentElement.scrollHeight,
   }
+  if (isPinned || outlet || layers.length > 0) pinned.add(measurement)
+  return measurement
 }

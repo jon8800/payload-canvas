@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 
 import { deepestBlockAt, type Block } from '../../core'
+import { scrollMeasurement } from '../../core/measurement'
+import type { CanvasMeasurement } from '../../core/types'
 import { unwrap, type CanvasGround, type CanvasToAdmin } from '../../protocol'
 import { ancestors } from './actions'
 import { CANVAS_LOADING, canvasLoadStep, groundScheme, groundVariables, loadGround, saveGround, type CanvasLoad } from './canvasGround'
@@ -33,7 +35,6 @@ import { bindPanelsKey } from './layout/collapse'
 import { FrameResize } from './layout/FrameResize'
 import { fillsStage, frameLayout, type ZoomMode } from './layout/frameWidth'
 import { PanelToggle } from './layout/PanelToggle'
-import { usePanels } from './layout/usePanels'
 import { imageEditor, updateImageEditor, uploadImage } from './media/actions'
 import { EmptyStart } from './empty/EmptyStart'
 import { EDGE_BAND, INSERT_BUTTON, insertSpotAt, sameSpot } from './insert/spots'
@@ -69,8 +70,6 @@ export function Canvas() {
   const runtime = useRuntime()
   const { iframeRef, pointerLock, config } = runtime
   useCanvasMenus(runtime)
-  // Hidden side panels: the stage says which, and layout.scss hides them (`:has()`).
-  const hiddenPanels = usePanels(runtime)
   const width = useEditor(runtime.store, (s) => s.canvasWidth)
   const locked = useValue(pointerLock)
   const error = useValue(runtime.canvasError)
@@ -145,6 +144,8 @@ export function Canvas() {
     // sends more moves than the screen shows, and each one runs hit tests over every block.
     // A click or a leave runs at once and drops a waiting move.
     let pendingMove: PointerMessage | null = null
+    // The last full measurement: a page scroll moves it (`scrolled`).
+    let measured: CanvasMeasurement | null = null
     let moveFrame = 0
     const onPointer = (message: PointerMessage) => {
       // Others see this pointer, relative to the block under it.
@@ -223,8 +224,12 @@ export function Canvas() {
           setGround(message.ground)
           saveGround(runtime.config.canvasPath, message.ground)
           return
-        case 'measure': {
-          measurement.set(message.measurement)
+        case 'measure':
+        case 'scrolled': {
+          if (message.type === 'measure') measured = message.measurement
+          if (!measured) return
+          // Always from the last full measurement, so rounding never adds up.
+          measurement.set(message.type === 'measure' ? message.measurement : scrollMeasurement(measured, message.scroll))
           // Rects moved under a still pointer (scroll, resize): refresh the drop target.
           const current = drag.get()
           if (current?.pointer) drag.set({ ...current, ...dropAt(runtime, current.pointer, current.source) })
@@ -447,7 +452,7 @@ export function Canvas() {
   const loading = !load.shown
 
   return (
-    <section className="builder-editor__stage" data-hide-left={hiddenPanels.left || undefined} data-hide-right={hiddenPanels.right || undefined}>
+    <section className="builder-editor__stage">
       {error && (
         <output className="builder-editor__canvas-error">
           {error}

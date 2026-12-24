@@ -6,7 +6,7 @@
   // In the builder, every toast sits above the canvas status bar (34px tall), so it never covers
   // the zoom and panel buttons. Sonner sets the toaster's `bottom` inline (Payload's
   // `--gutter-h / 2`), so `translate` lifts it: the toast's bottom ends 44px above the window's.
-  body:has(.builder-editor__statusbar) .payload-toast-container[data-y-position='bottom'] {
+  html[data-builder-open] .payload-toast-container[data-y-position='bottom'] {
     translate: 0 calc(var(--gutter-h) / 2 - 44px);
   }
 

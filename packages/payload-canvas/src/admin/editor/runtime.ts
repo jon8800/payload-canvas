@@ -30,6 +30,7 @@ import { contentModeProblem } from '../../core/contentMode'
 import { removeBlock } from './actions'
 import { storageProblemOf } from './storage'
 import { createAssistant, type AssistantController } from './assistant/controller'
+import { firstOpenCollapsed } from './firstOpen'
 import { createEditorStore, type EditorStore } from './store'
 import { createDocumentController, type DocumentController } from './topbar/document'
 import { problemSummary, publishProblems, withoutSavedFields, type PublishProblem } from './topbar/problems'
@@ -208,6 +209,14 @@ export function createRuntime(
     } catch {
       // Storage blocked: the state lasts for this session only.
     }
+  })
+  // The first layout with blocks: a long page the user never opened shows its sections only.
+  const offFirstLayout = store.subscribe(() => {
+    const { layout } = store.getState()
+    if (layout.blocks.length === 0) return
+    offFirstLayout()
+    const closed = firstOpenCollapsed(`${document.collection}:${document.id}`, layout, localStorage)
+    if (closed) collapsed.set(new Set([...collapsed.get(), ...closed]))
   })
   const notice = createValueStore<Notice | null>(null)
   const problems = createValueStore<PublishProblem[]>([])

@@ -2,6 +2,8 @@
 
 import { Suspense, type PropsWithChildren, type ReactNode } from 'react'
 
+import type { HiddenPanels } from './collapse'
+
 /**
  * The editor's panels and canvas, with their own Suspense boundary.
  *
@@ -12,10 +14,12 @@ import { Suspense, type PropsWithChildren, type ReactNode } from 'react'
  * the panels mount again and the field suspends again, without end. Here only the panels wait, and
  * the live session stays open.
  */
-export function EditorBody({ fallback, children }: PropsWithChildren<{ fallback: ReactNode }>) {
+export function EditorBody({ fallback, hidden, children }: PropsWithChildren<{ fallback: ReactNode; hidden?: HiddenPanels }>) {
   return (
     <Suspense fallback={fallback}>
-      <div className="builder-editor__body">{children}</div>
+      <div className="builder-editor__body" data-hide-left={hidden?.left || undefined} data-hide-right={hidden?.right || undefined}>
+        {children}
+      </div>
     </Suspense>
   )
 }

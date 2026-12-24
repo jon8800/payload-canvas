@@ -187,7 +187,7 @@ export function Overlay() {
               height: smooth.placeholder.height,
             }}
           >
-            {/* Always mounted: inserting nodes restyles the whole admin (Payload's `body:has(...)` rules). */}
+            {/* Always mounted: inserting nodes during a drag costs a frame. */}
             <span className="builder-editor__drop-label builder-dnd-gap__label" hidden={!smooth.into} data-label={smooth.into ? `Into ${smooth.into}` : ''}>
               <Icon name="plus" size={12} />
             </span>
