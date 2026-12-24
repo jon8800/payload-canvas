@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util'
 import { packageManagerOf, readApp, type PackageManager } from './app'
 import { diagnose } from './doctor'
 import { planInit } from './init'
+import { TRANSFER_SKILL } from '../mcp/transferGuide'
 
 const HELP = `payload-canvas <command>
 
@@ -20,6 +21,10 @@ const HELP = `payload-canvas <command>
     --no-install           Do not install packages or generate files
 
   doctor                   Check the setup of the app in this folder
+
+  skill                    Write the "transfer-page" skill for AI agents, which rebuild
+                           a page from any platform on this site
+    --dir <folder>         Where skills go (default: .claude/skills)
 
 To start a new site: npx create-payload-canvas
 `
@@ -90,6 +95,19 @@ function doctor(root: string): number {
   return errors > 0 ? 1 : 0
 }
 
+/** Writes the skill file. A file that is there already is replaced only when it is ours. */
+function skill(root: string, dir = '.claude/skills'): number {
+  const file = path.join(root, dir, 'transfer-page', 'SKILL.md')
+  if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes('Transfer a page into Payload Canvas')) {
+    console.error(`${file} exists and is another skill. Choose another folder with --dir.`)
+    return 1
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, TRANSFER_SKILL)
+  console.log(`Wrote ${path.relative(root, file)}.\nConnect the agent to the site's MCP server, then ask: "Transfer https://example.com/about to this site."`)
+  return 0
+}
+
 function main(): number {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -98,12 +116,14 @@ function main(): number {
       site: { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       'no-install': { type: 'boolean', default: false },
+      dir: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   })
   const [command] = positionals
   if (command === 'init' && !values.help) return init(process.cwd(), { collection: values.collection, site: values.site, dryRun: values['dry-run'], install: !values['no-install'] })
   if (command === 'doctor' && !values.help) return doctor(process.cwd())
+  if (command === 'skill' && !values.help) return skill(process.cwd(), values.dir)
   console.log(HELP)
   return command && !values.help ? 1 : 0
 }

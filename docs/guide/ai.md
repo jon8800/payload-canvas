@@ -218,6 +218,12 @@ The page content goes to the provider you pick (and through OpenRouter or Cloudf
 
 `fakeAdapter()` from `payload-canvas/ai/fake` is a scripted model with no network calls. It lists the sections, inserts a hero section at the top of the page, changes its heading, and streams a few sentences. In the starter, set `BUILDER_AI_FAKE=1` in `.env` (ignored when `NODE_ENV=production`) and restart the server. For your own tests, pass `fakeAdapter({ steps: [...] })` with one scripted reply per model call.
 
+## Move a page from another platform
+
+Connect Claude Code, Codex or another agent to the site over MCP (below), then ask: "Transfer https://example.com/about to this site." It works for Webflow, Framer, WordPress, Shopify, a Figma export or a screenshot, because the agent looks at the page the way a person does and rebuilds it with your blocks: real headings, buttons, forms and lists, in your theme's classes. The result is a draft you can edit block by block.
+
+The site tells the agent how: the MCP tool `getTransferGuide` says what to read from the source, how it maps to blocks, how to bring the pictures (`uploadMedia`), and how to compare both pages at two widths. For agents that read skills, `npx payload-canvas skill` writes the same guide to `.claude/skills/transfer-page/SKILL.md` (`--dir .agents/skills` for others). An agent with a browser gives the best result.
+
 ## AI editing over MCP
 
 The builder adds tools to [`payload-mcp-toolkit`](https://www.npmjs.com/package/payload-mcp-toolkit). An AI agent reads the blocks and sections, edits the draft layout, and every open editor shows the change at once.
@@ -247,7 +253,7 @@ plugins: [
 
 - Agents connect to `POST <your site>/api/mcp` with an API key from **Admin > MCP > API Keys**. Claude Code and Codex setup: [docs/ai/connect-claude-code-and-codex.md](https://github.com/jon8800/payload-canvas/blob/main/docs/ai/connect-claude-code-and-codex.md).
 - Sign-in with the website account (OAuth, no key to copy) is a `payload-mcp-toolkit` feature: pass `oauth: { canAuthorize, access: 'editor' }` to `mcpToolkitPlugin()` and add the discovery rewrites. The starter shows the setup, and the doc above has the Claude Code and Codex commands. API keys keep working next to it.
-- Tools (`listSections` and `insertSection` include [saved sections](./sections.md#saved-sections)): `listBlocks`, `getBlockSchema`, `listSections`, `insertSection`, `getLayout`, `applyOperations`, `validateLayout`, `getPreviewUrl`, `generateImage`, plus `listTemplates` and `getBindingSources` for templates.
+- Tools (`listSections` and `insertSection` include [saved sections](./sections.md#saved-sections)): `listBlocks`, `getBlockSchema`, `listSections`, `insertSection`, `getLayout`, `applyOperations`, `validateLayout`, `getPreviewUrl`, `getTransferGuide`, `generateImage`, plus `listTemplates` and `getBindingSources` for templates.
 - Builder layouts change only through `applyOperations` and `insertSection`. The tool descriptions say so; agents must not write the layout field with `updateDocument` or `patchLayout`.
 - `listBlocks` returns the layout guide (`guide`: block keys, ids, positions, classes, motion presets, HTML attributes) and the bindings guide (`bindings`). The guides are in the result, not in the tool descriptions, so `tools/list` stays small.
 - `update` operations take `className` (replaces the list), `addClassName` and `removeClassName` (space-separated, the other classes stay).

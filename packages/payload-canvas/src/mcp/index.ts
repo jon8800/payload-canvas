@@ -52,6 +52,7 @@ import { builderViewPath, documentPath, draftPreviewPath } from '../plugin/links
 import { siteCssConfigOf } from '../plugin'
 import { listableCollections, prepareBlocks } from '../plugin/listCollections'
 import { getStyleTokens } from '../css'
+import { TRANSFER_GUIDE } from './transferGuide'
 import { SCHEMES_NOTE } from '../theme/schemes'
 import { themeSchemesOf, themeVariablesOf, withThemeVariables } from '../theme/server'
 import { describeVariables, variableTokens, VARIABLES_NOTE } from '../theme/variables'
@@ -925,6 +926,15 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
     },
   }
 
+  const getTransferGuide: BuilderMcpTool = {
+    name: 'getTransferGuide',
+    routing: { kind: 'collection', action: 'read' },
+    description:
+      'How to rebuild a page from another platform (Webflow, Framer, WordPress, Shopify, Figma, any URL or a screenshot) on this site: what to read from the source, how it maps to blocks, how to compare. Call it first when the user asks to copy, move, import or recreate a page or a design.',
+    parameters: { collection: collectionArg },
+    handler: async () => text(TRANSFER_GUIDE),
+  }
+
   const mediaCollection = options.mediaCollection ?? options.ai?.mediaCollection ?? 'media'
   const generateImage: BuilderMcpTool = {
     name: 'generateImage',
@@ -972,7 +982,7 @@ export function builderMcpTools(options: BuilderMcpToolsOptions): BuilderMcpTool
   const formTools = formsSlug
     ? formMcpTools({ slug: formsSlug, apply, currentLayout, loadDraft, warnings: touchedWarnings, siteOf, text, fail })
     : []
-  const tools = [listBlocks, getBlockSchema, listSections, insertSection, getLayout, applyOperationsTool, validateLayoutTool, getPreviewUrl, generateImage, ...classTools, ...formTools]
+  const tools = [listBlocks, getBlockSchema, listSections, insertSection, getLayout, applyOperationsTool, validateLayoutTool, getPreviewUrl, getTransferGuide, generateImage, ...classTools, ...formTools]
   if (!templatesSlug) return tools
 
   const listTemplates: BuilderMcpTool = {
