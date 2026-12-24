@@ -1,7 +1,6 @@
 // The GitHub repo that hosts Payload Canvas. Change it here if the repo moves.
 export const GITHUB_OWNER = 'jon8800'
 export const GITHUB_REPO = 'payload-canvas'
-export const DEFAULT_REF = 'main'
 export const STARTER_SUBDIR = 'apps/starter'
 // Guides that the starter's .env.example points to. They live at the repo root.
 export const DOCS_SUBDIR = 'docs/ai'
@@ -12,6 +11,9 @@ export function tarballUrl(ref: string): string {
 
 // Version range for the payload-canvas package when it comes from npm.
 export const PUBLISHED_VERSION = '^0.6.39'
+
+// The starter of the same release: `main` may use code that is not on npm yet.
+export const DEFAULT_REF = `v${PUBLISHED_VERSION.slice(1)}`
 
 // The package the starter depends on: its npm name and its folder under `packages/` in the repo.
 export const BUILDER_PACKAGE = { name: 'payload-canvas', dir: 'payload-canvas' } as const
