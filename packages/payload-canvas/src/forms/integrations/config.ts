@@ -1,7 +1,7 @@
 // The integrations a form stores: checking and cleaning the list, and saying what is missing before
 // an integration can send. Pure and client-safe: the save hook, the editor and the sender use it.
 
-import { isPlainObject } from '../../core/tree'
+import { isPlainObject } from '../../core/plainObject'
 import { resolveMapping, mappingTargets } from './mapping'
 import { needsConnection, type FormConnectionInfo, type FormIntegrationConfig, type FormIntegrationInfo, type FormIntegrationOption, type IntegrationFormField } from './types'
 

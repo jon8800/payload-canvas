@@ -1,3 +1,4 @@
+import { isPlainObject } from './plainObject'
 import { checkAttrs } from './attrs'
 import { createId } from './ids'
 import { normalizeMotion } from './motion'
@@ -96,11 +97,7 @@ export function subtreeIds(block: Block, out: string[] = []): string[] {
 
 const BLOCK_KEYS = new Set(['id', 'type', 'blockType', 'blockName', 'props', 'className', 'slots', 'children', 'bindings', 'hidden', 'label', 'locales', 'motion', 'attrs', 'visibility', 'partClassName', 'section', 'editableItems'])
 
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const proto = Object.getPrototypeOf(value)
-  return proto === Object.prototype || proto === null
-}
+export { isPlainObject }
 
 /** Turns any stored value (null, old shapes, garbage) into a valid Layout. Never throws. */
 export function normalizeLayout(value: unknown): Layout {

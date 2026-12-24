@@ -51,13 +51,14 @@ export function createReader(className: string, variant: Variant, tokens: StyleT
   }
 }
 
+const valueText = (value: StyleValue | null) => (value ? `${value.negative ? '-' : ''}${value.value}` : '')
+
 /** The values several blocks share. Where they differ, there is no value to show. */
 export function sharedReader(readers: readonly StyleReader[]): StyleReader {
   const [first, ...others] = readers
-  const text = (value: StyleValue | null) => (value ? `${value.negative ? '-' : ''}${value.value}` : '')
   const mixed = (property: string) => {
-    const own = text(first!.get(property))
-    return others.some((reader) => text(reader.get(property)) !== own)
+    const own = valueText(first!.get(property))
+    return others.some((reader) => valueText(reader.get(property)) !== own)
   }
   return { get: (property) => (mixed(property) ? null : first!.get(property)), mixed }
 }

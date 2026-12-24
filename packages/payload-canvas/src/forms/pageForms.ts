@@ -11,7 +11,8 @@ import type { Field } from 'payload'
 
 import { getBlockDefinition } from '../core/blocks'
 import type { Block, BlockDefinition, StarterBlock } from '../core/types'
-import { FORM_FIELD_CATEGORY, FORM_FIELD_CLASSES, formFieldParts, formFieldSlug, formFieldType } from './blocks'
+import { FORM_FIELD_CLASSES, formFieldParts } from './blocks'
+import { FORM_FIELD_CATEGORY, formFieldSlug, formFieldType } from './names'
 import { FORM_FIELD_WIDTH_CLASSES } from './fieldSettings'
 import { FORM_INTEGRATIONS_FIELD, FORM_INTEGRATIONS_MARKER } from './integrations/types'
 

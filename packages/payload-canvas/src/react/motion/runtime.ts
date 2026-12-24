@@ -18,6 +18,7 @@
 
 import { hover, inView, press, scroll, spring, stagger } from 'motion'
 import { animate } from 'motion/mini'
+import type { BlockMotion, EnterMotion } from '../../core/motion'
 import {
   EASING_CURVES,
   enterFrom,
@@ -29,18 +30,25 @@ import {
   MOTION_ITEM_ATTR,
   MOTION_READY_ATTR,
   MOTION_REVEAL_ATTR,
-  parseMotionAttribute,
   scrollPlan,
   SPRING_BOUNCE,
   staggersChildren,
-  type BlockMotion,
   type EnterFrom,
-  type EnterMotion,
   type EnterTiming,
-} from '../../core/motion'
+} from '../../core/motionPlan'
 
 import { createProgressLoop, type ProgressLoop } from './progress'
 import { ENTER_ANIMATION_PREFIX, HIDE_ANIMATION } from './names'
+
+/** Reads `data-motion`. The server wrote it from checked data, so the shape needs no second check. */
+function parseMotion(value: string | null): BlockMotion | undefined {
+  try {
+    const motion: unknown = value ? JSON.parse(value) : null
+    return typeof motion === 'object' && motion !== null ? (motion as BlockMotion) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 type Controls = ReturnType<typeof animate>
 
@@ -288,7 +296,7 @@ class MotionController {
     for (const el of this.doc.querySelectorAll<HTMLElement>(`[${MOTION_ATTR}]`)) {
       if (this.entries.has(el)) continue
       const key = el.getAttribute(MOTION_ATTR) ?? ''
-      const motion = parseMotionAttribute(key)
+      const motion = parseMotion(key)
       if (!motion) continue
       const entry: Entry = { el, key, motion, targets: [], state: 'played', stops: [] }
       this.entries.set(el, entry)
@@ -616,7 +624,7 @@ export function startMotion(options: MotionOptions = {}): () => void {
  */
 export async function previewMotion(el: Element, options: { reduced?: boolean } = {}): Promise<void> {
   if (!(el instanceof (el.ownerDocument.defaultView ?? window).HTMLElement)) return
-  const motion = parseMotionAttribute(el.getAttribute(MOTION_ATTR))
+  const motion = parseMotion(el.getAttribute(MOTION_ATTR))
   if (!motion) return
   const win = el.ownerDocument.defaultView ?? window
   const reduced = options.reduced ?? prefersReducedMotion(win)

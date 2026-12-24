@@ -35,6 +35,13 @@ export {
   type FormFieldClasses,
   type PartAttributes,
 } from './formBlock'
+export { formRichText, type FormRichTextOptions } from './richText'
+// The small helpers a renderer needs, so its client components never import `payload-canvas/forms`
+// (field blocks, hooks and admin settings).
+export { formPicks } from '../answers'
+export { acceptPatterns, maxFileBytes } from '../files'
+export { isLabelShown, maxFileCount, radioDisplay, withStoredWidth } from '../fieldSettings'
+export { formResultAnchor, NO_SCRIPT_FORM_INPUT, NO_SCRIPT_RETURN_INPUT } from '../noScriptResult'
 export {
   formAnswerText,
   formConditionValues,

@@ -10,8 +10,8 @@
 // result (FormResult.tsx): the server render then shows the confirmation or the problems.
 import type { ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import { formResultAnchor, NO_SCRIPT_FORM_INPUT, NO_SCRIPT_RETURN_INPUT, type FormPartClasses } from 'payload-canvas/forms'
-import { CanvasForm, type FormRendererField, type FormRendererSettings } from 'payload-canvas/forms/react'
+import type { FormPartClasses } from 'payload-canvas/forms'
+import { CanvasForm, formResultAnchor, NO_SCRIPT_FORM_INPUT, NO_SCRIPT_RETURN_INPUT, type FormRendererField, type FormRendererSettings } from 'payload-canvas/forms/react'
 import { formClasses } from './formClasses'
 import { useFormResult } from './FormResult'
 

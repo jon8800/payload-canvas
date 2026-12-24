@@ -1,6 +1,7 @@
 // Turns Payload `Block` configs (the blocks of a `blocks` field) into builder block definitions.
 // Client-safe: plain data in, plain data out. Type-only Payload imports.
 
+import { BLOCK_KEY_MARKER } from './payloadKeys'
 import type { Block as PayloadBlockConfig, Field } from 'payload'
 
 import { conditionFromFunction } from '../core/conditions'
@@ -53,13 +54,7 @@ export type FromPayloadBlocksOptions = {
 
 type Config = PayloadBlockConfig
 
-/**
- * `admin.custom.builderBlockKey` on a top-level field of a Payload block: the field stores the
- * block's `className` (a text field) or `partClassName` (a json field). `fromPayloadBlocks` leaves
- * the field out of the props and records it in `payload.classKeys`, so a Payload blocks field keeps
- * the block's classes and the editor offers its Styles tab. Hide the field in Payload's admin.
- */
-export const BLOCK_KEY_MARKER = 'builderBlockKey'
+export { BLOCK_KEY_MARKER }
 type LooseField = Record<string, unknown> & { type?: string; name?: string }
 
 const ICONS: Array<[RegExp, string]> = [

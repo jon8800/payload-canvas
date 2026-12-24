@@ -13,7 +13,7 @@ import { keyStatusOf, nextStoredKey } from '../../ai/settings'
 import { openSecret } from '../../ai/settings/secret'
 import type { AiKeyStatus } from '../../ai/settings/shared'
 import { createId } from '../../core/ids'
-import { isPlainObject } from '../../core/tree'
+import { isPlainObject } from '../../core/plainObject'
 import { integrationInfo, SERVER_CONNECTION, type FormConnectionInfo, type FormIntegration, type FormIntegrationInfo } from './types'
 
 export const DEFAULT_FORM_INTEGRATIONS_SLUG = 'builder-form-integrations'

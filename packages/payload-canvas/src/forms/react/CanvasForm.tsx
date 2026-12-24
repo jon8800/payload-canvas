@@ -13,7 +13,7 @@
 
 import { createContext, use, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type FormHTMLAttributes, type ReactNode, type RefObject } from 'react'
 
-import { formFieldSlug } from '../blocks'
+import { formFieldSlug } from '../names'
 import { describeConditions, hiddenFormFields } from '../conditions'
 import type { FormPartClasses } from '../pageForms'
 import { safeRedirectUrl } from '../redirect'

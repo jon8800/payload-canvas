@@ -3,7 +3,7 @@
 
 import type { PayloadRequest } from 'payload'
 
-import { isPlainObject } from '../../core/tree'
+import { isPlainObject } from '../../core/plainObject'
 import type { Layout, RegionConfig } from '../../core/types'
 import { writeRegionFields } from '../../live/regions'
 import { liveRuntimeOf } from '../../live/runtime'

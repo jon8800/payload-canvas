@@ -3,7 +3,7 @@
 // protection). Agents read and write rich text as plain text. Pure: no Payload, no I/O.
 
 import { isRichText, plainToRichText, richTextToPlain } from '../core/bindings'
-import { isPlainObject } from '../core/tree'
+import { isPlainObject } from '../core/plainObject'
 import { FORM_INTEGRATIONS_GUIDE } from './integrations/guide'
 import { FORM_INTEGRATIONS_FIELD } from './integrations/types'
 

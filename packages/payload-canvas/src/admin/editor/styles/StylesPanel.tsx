@@ -97,7 +97,7 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
       className,
       variant,
       tokens,
-      read: others.length > 0 ? sharedReader([className, ...others].map((classes) => createReader(classes, variant, tokens))) : createReader(className, variant, tokens),
+      read: others.length > 0 ? sharedReader([className, ...others].map((list) => createReader(list, variant, tokens))) : createReader(className, variant, tokens),
       canvasRead:
         others.length === 0 && BREAKPOINTS.indexOf(canvasBreakpoint) > BREAKPOINTS.indexOf(variant.breakpoint)
           ? createReader(className, { ...variant, breakpoint: canvasBreakpoint }, tokens)

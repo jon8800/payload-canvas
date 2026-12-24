@@ -5,7 +5,7 @@
 // zone, visually hidden but focusable, so the label, keyboard and screen readers work as usual.
 // The form keeps the chosen files (`files`); the input only picks them.
 import { useRef, useState, type DragEvent } from 'react'
-import { acceptPatterns, maxFileBytes, maxFileCount } from 'payload-canvas/forms'
+import { acceptPatterns, maxFileBytes, maxFileCount } from 'payload-canvas/forms/react'
 import { formClasses, join } from './formClasses'
 
 type Props = {

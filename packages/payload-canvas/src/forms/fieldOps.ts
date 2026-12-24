@@ -8,7 +8,7 @@
 import { isRichText, plainToRichText, richTextToPlain } from '../core/bindings'
 import { dataFields } from '../core/fields'
 import { createId } from '../core/ids'
-import { isPlainObject } from '../core/tree'
+import { isPlainObject } from '../core/plainObject'
 import type { Block, BlockDefinition, Layout, Operation } from '../core/types'
 import { describeConditions, FORM_CONDITION_OPERATORS, FORM_CONDITIONS_FIELD, type FormConditionOperator, type FormFieldConditions } from './conditions'
 import { formFieldSlug, formFieldType } from './blocks'

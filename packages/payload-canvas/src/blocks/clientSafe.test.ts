@@ -73,3 +73,19 @@ describe('blocks/client: the entry for the client components of a site', () => {
     assert.deepEqual(client.filterHref('/blog', { page: '2' }, { param: 'category', value: 'news' }), { href: '/blog?category=news', active: false })
   })
 })
+
+// What a visitor's browser loads. A barrel import here ships code nobody runs, so these stay small.
+describe('what public pages load', () => {
+  const light: [entry: string, never: RegExp][] = [
+    ['react/motion/runtime.ts', /^(?:core\/(?:index|motion|tree|bindings|fields)\.ts|css\/|blocks\/)/],
+    // (The bundler drops the unused half of forms/blocks.ts, so the converter behind it may be in the graph.)
+    ['forms/react/index.ts', /^(?:forms\/(?:index|noScript|submission|emails)\.ts|forms\/integrations\/(?!types)|core\/index\.ts)/],
+    ['react/components/builtins/Popup.tsx', /^(?:core\/|blocks\/builtins\/)/],
+  ]
+  for (const [entry, never] of light) {
+    it(entry, () => {
+      const { files } = moduleGraph(path.join(src, entry))
+      assert.deepEqual(files.filter((file) => never.test(file)), [])
+    })
+  }
+})
