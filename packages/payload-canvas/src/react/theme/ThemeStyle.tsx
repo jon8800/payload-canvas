@@ -1,5 +1,6 @@
 // Server-only: the theme global as CSS variables and Google Fonts links, for the `<head>`.
 import { themeConfigOf, themeOutput, type ThemeData, type ThemeOutput } from '../../theme'
+import { googleFontFaces } from '../../theme/fontFaces'
 import type { Payload } from 'payload'
 import { cache, Suspense } from 'react'
 
@@ -40,7 +41,8 @@ export type ThemeStyleProps = {
 }
 
 /**
- * The theme for the `<head>`: a `<style>` tag with the theme variables and the Google Fonts links.
+ * The theme for the `<head>`: a `<style>` tag with the theme variables, and the Google Fonts rules
+ * (theme/fontFaces.ts).
  * Put it in the site's root layout and in the canvas layout (with `live`). Renders nothing with
  * `theme: false`.
  *
@@ -64,6 +66,9 @@ export async function ThemeTags({ payload: payloadOrPromise, fonts = true, live 
   const config = themeConfigOf(payload)
   if (!theme || !config) return null
   const fontsHref = fonts ? theme.fontsHref : null
+  // The font rules in the page, so no request to another site holds back the first paint. The live
+  // canvas keeps the link, which `ThemeLive` replaces when the theme changes.
+  const faces = fontsHref && !live ? await googleFontFaces(payload, fontsHref) : null
   return (
     <>
       {/* React manages tags with `precedence` itself (in the head, outside hydration). The href
@@ -73,10 +78,14 @@ export async function ThemeTags({ payload: payloadOrPromise, fonts = true, live 
           {theme.css}
         </style>
       ) : null}
-      {fontsHref ? (
+      {fontsHref ? <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" /> : null}
+      {faces ? (
+        <style href={themeStyleHref(faces)} precedence={THEME_PRECEDENCE}>
+          {faces}
+        </style>
+      ) : fontsHref ? (
         <>
           <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
           <link rel="stylesheet" href={fontsHref} precedence={THEME_PRECEDENCE} />
         </>
       ) : null}

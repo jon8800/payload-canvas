@@ -381,14 +381,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 ```
 
-`ThemeStyle` writes one `<style>` tag and one Google Fonts `<link>` for the chosen families. Both use React's `precedence`, so React places them in the `<head>` itself and they never cause a hydration mismatch. The rule uses `:root:root { … }`, so it wins over your `:root` defaults in any load order.
+`ThemeStyle` writes the theme and the Google Fonts rules (`@font-face`) of the chosen families into one `<style>` tag. The server reads the rules from Google once and keeps them, so visitors never wait for a request to another site before the first paint. When Google does not answer, or for families with hundreds of files (Chinese, Japanese, Korean), the page links Google's stylesheet instead. The font files come from Google (`fonts.gstatic.com`). The tags use React's `precedence`, so React places them in the `<head>` itself and they never cause a hydration mismatch. The rule uses `:root:root { … }`, so it wins over your `:root` defaults in any load order.
 
 For about 90 popular families (Inter, Roboto, Newsreader, Hanken Grotesk and others in `theme/fallbacks.ts`) the `<style>` tag also holds a fallback `@font-face` (`'Inter Fallback'`: Arial or Times New Roman, scaled with `size-adjust` and the ascent, descent and line-gap overrides), and `--font-sans` lists it after the family. The text then keeps its size and line height when the web font loads, so the swap moves nothing (on the demo home page, CLS fell from 0.0007 to 0.00004). Other families keep the plain `sans-serif` or `serif` fallback.
 
 | Prop | Default | What it does |
 |---|---|---|
 | `payload` | required | The Payload instance, or the promise from `getPayload({ config })`. Pass the promise under Cache Components: the connection is then made inside `ThemeStyle`'s `<Suspense>` boundary. |
-| `fonts` | `true` | `false` leaves the Google Fonts links out (for self-hosted fonts). |
+| `fonts` | `true` | `false` leaves the Google Fonts rules and links out (for self-hosted fonts). |
 | `live` | `false` | Reloads the theme in the browser when the global is saved in another tab, or when the page becomes visible again. Use it in the canvas layout. |
 
 Other frontends: `loadTheme(payload)` from `payload-canvas/react/server` returns `{ data, css, fontsHref }`. `themeOutput(doc)` from `payload-canvas/theme` turns any theme document into the same output. `GET /api/builder/theme` returns it over HTTP.
