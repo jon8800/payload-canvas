@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import { clearAgainAfterResponse } from '../core/clearAgain'
 import type { ArrayField, Field, GlobalAfterChangeHook, GlobalBeforeChangeHook, GlobalConfig, TextField } from 'payload'
 
+import { designAccess } from '../plugin/access'
 import { deriveColors } from './colors'
 import { DEFAULT_THEME_SLUG, resolveDarkSelectors, type ThemeOptions } from './config'
 import { forgetThemeVariables } from './server'
@@ -208,7 +209,7 @@ export function themeGlobal(options: ThemeOptions): GlobalConfig {
     label: options.label ?? 'Theme',
     access: {
       read: () => true,
-      update: ({ req }) => Boolean(req.user),
+      update: designAccess,
       ...options.access,
     },
     admin: { ...options.admin },

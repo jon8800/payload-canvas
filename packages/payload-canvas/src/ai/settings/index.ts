@@ -12,6 +12,7 @@
 
 import { ValidationError, type GlobalAfterReadHook, type GlobalBeforeChangeHook, type GlobalConfig, type Payload, type PayloadRequest } from 'payload'
 
+import { isAdminUser } from '../../plugin/access'
 import { adapterReady, aiClientConfig, type AiRequestState } from '../config'
 import type { AiAdapter, AiClientConfig, AiImageAdapter, AiModelEvent, AiOptions, AiSettingsOptions } from '../types'
 import { isSealed, openSecret, sealSecret } from './secret'
@@ -41,12 +42,7 @@ export type AiKeySlot = {
 }
 
 /** Default access to the settings: a signed-in user of the admin user collection. */
-export function defaultAiSettingsAccess({ req }: { req: PayloadRequest }): boolean {
-  const user = req.user as { collection?: unknown } | null | undefined
-  if (!user) return false
-  const adminUser = req.payload?.config?.admin?.user
-  return !adminUser || !user.collection || user.collection === adminUser
-}
+export const defaultAiSettingsAccess = isAdminUser
 
 const acceptsKey = <T extends AiAdapter | AiImageAdapter>(adapter: T | null | undefined): T | null => (adapter?.acceptsApiKey ? adapter : null)
 
