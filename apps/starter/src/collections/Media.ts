@@ -14,6 +14,9 @@ import { authenticated } from '../access/authenticated'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+/** The resized copies are WebP: much smaller than JPEG and PNG. Applies to new uploads. */
+const WEBP = { format: 'webp', options: { quality: 80 } } as const
+
 export const Media: CollectionConfig = {
   slug: 'media',
   admin: {
@@ -49,31 +52,43 @@ export const Media: CollectionConfig = {
     staticDir: path.resolve(dirname, '../../public/media'),
     adminThumbnail: 'thumbnail',
     focalPoint: true,
+    // Payload sends no cache headers, so browsers asked for every image again on every visit. An
+    // image can be replaced under the same name: after an hour the browser checks in the background.
+    modifyResponseHeaders: ({ headers }) => {
+      headers.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=2592000')
+      return headers
+    },
     imageSizes: [
       {
         name: 'thumbnail',
         width: 300,
+        formatOptions: WEBP,
       },
       {
         name: 'square',
         width: 500,
         height: 500,
+        formatOptions: WEBP,
       },
       {
         name: 'small',
         width: 600,
+        formatOptions: WEBP,
       },
       {
         name: 'medium',
         width: 900,
+        formatOptions: WEBP,
       },
       {
         name: 'large',
         width: 1400,
+        formatOptions: WEBP,
       },
       {
         name: 'xlarge',
         width: 1920,
+        formatOptions: WEBP,
       },
       {
         name: 'og',

@@ -11,7 +11,7 @@ import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { normalizeLayout, type Layout, type TemplateContext } from 'payload-canvas/core'
 import { BuilderStyle, loadLayoutData, RenderLayout, type PageData } from 'payload-canvas/react'
-import { compilePageCss } from 'payload-canvas/react/server'
+import { compilePageCss, pageCssLink } from 'payload-canvas/react/server'
 import { builderBlocks, resolveLink } from '@/builder'
 import { serverBlockComponents } from '@/components/blocks/server'
 import { requestLocale } from '@/lib/i18n'
@@ -113,10 +113,12 @@ export async function SiteFrame({ pathname, draft, main, children }: SiteFramePr
   const headerPart = partOf(header)
   const footerPart = partOf(footer)
   const [css, user] = await Promise.all([compilePageCss(payload, [headerPart, main, footerPart]), visitorOf(payload, draft)])
+  // Visitors get the CSS as a cached file. In draft mode it changes with every edit, so it stays in the page.
+  const pageCss = draft ? { css } : await pageCssLink(payload, css)
 
   return (
     <>
-      <BuilderStyle css={css} />
+      <BuilderStyle {...pageCss} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-foreground focus:shadow-lg"

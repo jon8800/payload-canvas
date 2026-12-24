@@ -58,4 +58,14 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default withPayload(nextConfig)
+const config = withPayload(nextConfig)
+
+// Payload sends `Critical-CH` with every response, so Chrome and Edge request each page twice on a
+// first visit. Only the admin reads the color scheme on the server, so only the admin sends it.
+const payloadHeaders = config.headers
+config.headers = async () =>
+  ((await payloadHeaders?.()) ?? []).map((rule) =>
+    rule.source === '/:path*' && rule.headers.some((header) => header.key === 'Critical-CH') ? { ...rule, source: '/admin/:path*' } : rule,
+  )
+
+export default config

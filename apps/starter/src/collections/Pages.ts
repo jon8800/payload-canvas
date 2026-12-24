@@ -3,7 +3,6 @@ import type { CollectionConfig } from 'payload'
 import { authenticated } from '../access/authenticated'
 import { authenticatedOrPublished } from '../access/authenticatedOrPublished'
 import { populatePublishedAt } from '../hooks/populatePublishedAt'
-import { revalidatePage } from '../hooks/revalidatePage'
 import { generatePreviewPath } from '../utilities/generatePreviewPath'
 
 export const Pages: CollectionConfig = {
@@ -42,7 +41,6 @@ export const Pages: CollectionConfig = {
   trash: true,
   enableQueryPresets: true,
   hooks: {
-    afterChange: [revalidatePage],
     beforeChange: [populatePublishedAt],
   },
   fields: [

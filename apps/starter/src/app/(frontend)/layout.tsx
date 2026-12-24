@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 
+import { GeistMono, GeistSans } from '@/lib/fonts'
 import { cn } from '@/lib/utils'
-import { GeistMono } from 'geist/font/mono'
-import { GeistSans } from 'geist/font/sans'
 import type { ReactNode } from 'react'
 
 import { getServerSideURL } from '@/utilities/getURL'

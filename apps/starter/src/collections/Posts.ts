@@ -3,7 +3,6 @@ import type { CollectionConfig } from 'payload'
 import { authenticated } from '../access/authenticated'
 import { authenticatedOrPublished } from '../access/authenticatedOrPublished'
 import { populatePublishedAt } from '../hooks/populatePublishedAt'
-import { revalidatePost } from '../hooks/revalidatePost'
 import { generatePreviewPath } from '../utilities/generatePreviewPath'
 
 export const Posts: CollectionConfig = {
@@ -43,7 +42,6 @@ export const Posts: CollectionConfig = {
   trash: true,
   enableQueryPresets: true,
   hooks: {
-    afterChange: [revalidatePost],
     beforeChange: [populatePublishedAt],
   },
   fields: [
