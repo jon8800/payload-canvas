@@ -66,7 +66,8 @@ export function shownCollections(collections: readonly CollectionConfig[], start
 const tokenOf = (secret: string) => createHmac('sha256', secret).update('payload-canvas:clear-pages').digest('hex')
 
 function sameToken(given: string | null, expected: string): boolean {
-  return given !== null && given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected))
+  const [a, b] = [Buffer.from(given ?? ''), Buffer.from(expected)]
+  return a.length === b.length && timingSafeEqual(a, b)
 }
 
 /** Asks the running site to clear its pages: `revalidatePath` works only inside a Next request. */

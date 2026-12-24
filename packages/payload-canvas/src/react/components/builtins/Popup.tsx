@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { AB_FORM_EVENT } from '../../../abtests/shared'
 import { joinClasses, labelOf, textOr } from '../../../blocks/client/helpers'
 import { POPUP_CLASS_MAP as C, POPUP_LABELS } from '../../../blocks/client/popup'
 import { CANVAS_CONTROL_ATTRIBUTE, REVEAL_EVENT, useCanvasReveal } from '../../render/reveal'
@@ -106,9 +107,15 @@ export function Popup({ block, props, className, attributes, partAttributes, slo
     if (!opensItself || !el) return
     let stop: (() => void) | null = null
     let left = false
-    const onSubmit = () => markSeenRef.current?.(true)
+    // A form that was sent. The builder's forms say so themselves; another form counts when nothing
+    // stopped it (on `window`, after React's handlers).
+    const onSent = () => markSeenRef.current?.(true)
+    const onSubmit = (event: globalThis.SubmitEvent) => {
+      if (!event.defaultPrevented && event.target instanceof Node && el.contains(event.target)) onSent()
+    }
     const onClose = () => markSeenRef.current?.()
-    el.addEventListener('submit', onSubmit)
+    el.addEventListener(AB_FORM_EVENT, onSent)
+    window.addEventListener('submit', onSubmit)
     el.addEventListener('close', onClose)
     void import('./popupOpen').then(({ popupRule, watchPopup, markSeen }) => {
       if (left) return
@@ -119,7 +126,8 @@ export function Popup({ block, props, className, attributes, partAttributes, slo
     return () => {
       left = true
       stop?.()
-      el.removeEventListener('submit', onSubmit)
+      el.removeEventListener(AB_FORM_EVENT, onSent)
+      window.removeEventListener('submit', onSubmit)
       el.removeEventListener('close', onClose)
     }
   }, [opensItself, block.id, openWhen, openSeconds, openPercent, openRepeat, openDays, openPages])

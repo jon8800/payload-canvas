@@ -154,12 +154,21 @@ export function AbTest({ test, versions }: AbTestProps) {
           // An empty box in the browser. React leaves the server's HTML in it alone; the effect above clears it.
           return <div key={test.versions[i]} data-ab-i={i} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: '' }} />
         }
+        // One child, as in the server's `<template>`: `useId` counts the places, so with more children
+        // the ids in a form or tabs would not match the server's HTML.
+        if (i > 0) {
+          return (
+            <div key={test.versions[i]} data-ab-i={i} suppressHydrationWarning>
+              {blocks}
+            </div>
+          )
+        }
         return (
           <div key={test.versions[i]} data-ab-i={i} suppressHydrationWarning>
-            {fromServer && i === 0 ? <script key="pick" dangerouslySetInnerHTML={{ __html: AB_PICK_SCRIPT }} suppressHydrationWarning /> : null}
+            {fromServer ? <script key="pick" dangerouslySetInnerHTML={{ __html: AB_PICK_SCRIPT }} suppressHydrationWarning /> : null}
             {blocks}
             {/* Ends the text the script turns version A into (see AB_PICK_SCRIPT). */}
-            {fromServer && i === 0 ? <noscript key="end" /> : null}
+            {fromServer ? <noscript key="end" /> : null}
           </div>
         )
       })}

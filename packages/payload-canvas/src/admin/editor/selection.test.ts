@@ -13,6 +13,8 @@ const blocks: BlockDefinition[] = [
   { type: 'text', label: 'Text', fields: [] },
   { type: 'item', label: 'Item', fields: [], ancestors: ['stack'] },
 ]
+const limited: BlockDefinition[] = [...blocks, { type: 'box', label: 'Box', fields: [], slots: { children: { max: 2 } } }]
+const box = (id: string, ...children: Block[]): Block => ({ id, type: 'box', slots: { children } })
 const text = (id: string): Block => ({ id, type: 'text' })
 const stack = (id: string, ...children: Block[]): Block => ({ id, type: 'stack', slots: { children } })
 const page = (...list: Block[]): Layout => ({ version: 1, blocks: list })
@@ -32,6 +34,15 @@ describe('selected blocks', () => {
   it('come in page order, without blocks inside another selected block', () => {
     const layout = page(text('a'), stack('s', text('b'), text('c')), text('d'))
     assert.deepEqual(selectedBlocks(layout, ['d', 'c', 's', 'a']).map((b) => b.id), ['a', 's', 'd'])
+  })
+
+  it('never puts more blocks into a slot than it takes', () => {
+    const layout = page(text('a'), text('b'), box('m', text('x')), box('n', stack('s', text('p'), text('q'))), box('f', text('y'), stack('g', text('r'), text('t'))))
+    assert.equal(moveGroupOps(layout, limited, ['a', 'b'], 'a', { parentId: 'm', slot: 'children', index: 0 }).ok, false)
+    assert.equal(moveGroupOps(layout, limited, ['a', 'x'], 'a', { parentId: 'm', slot: 'children', index: 0 }).ok, true)
+    // The container leaves its own place free.
+    assert.equal(unwrapOps(layout, limited, 's').ok, true)
+    assert.equal(unwrapOps(layout, limited, 'g').ok, false)
   })
 
   it('a range ends on the clicked row', () => {

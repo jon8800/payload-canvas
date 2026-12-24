@@ -6,7 +6,7 @@ import type { BlockDefinition } from '../../../core/types'
 import { FALLBACK_TOKENS } from '../styles/tokens'
 import { overflowClasses, setOnPhones, setWhereItApplies } from './classes'
 import { contrast, distance, hex, readableColor, shadeWithContrast, type Rgba } from './color'
-import { altFromName, closest, headingFixes, linkSpots, linkTarget, pageFor, summaryOf, type HeadingInfo } from './content'
+import { altFromName, closest, emptyInEveryLocale, headingFixes, linkSpots, linkTarget, pageFor, summaryOf, type HeadingInfo } from './content'
 import { seoFieldsOf } from './seo'
 import { settled } from './settled'
 
@@ -39,6 +39,8 @@ describe('readable colours', () => {
   it('takes a theme colour that is close, else a shade of the same colour', () => {
     const grey = rgb(170, 170, 170)
     assert.deepEqual(readableColor(grey, white, 4.5, [{ name: 'muted', color: rgb(100, 100, 100) }, { name: 'brand', color: rgb(180, 0, 60) }])?.name, 'muted')
+    const teal = { name: 'teal', color: rgb(0, 146, 137) }
+    assert.notEqual(readableColor(rgb(68, 68, 68), rgb(17, 17, 17), 4.5, [teal])?.name, 'teal', 'grey text stays grey')
     const orange = readableColor(rgb(255, 170, 60), white, 4.5, [{ name: 'ink', color: rgb(10, 10, 40) }])!
     assert.equal(orange.token, false)
     assert.ok(distance(orange.color, rgb(255, 170, 60)) < distance(rgb(10, 10, 40), rgb(255, 170, 60)))
@@ -105,6 +107,10 @@ describe('links', () => {
 })
 
 describe('texts', () => {
+  it('is empty only when no language has it', () => {
+    const list = [{ props: { text: '' } }, { props: { text: ' ' }, locales: { de: { text: '' } } }, { props: { text: '' }, locales: { de: { text: 'Hallo' } } }, { props: { text: 'Hi' } }]
+    assert.deepEqual(list.map((rest) => emptyInEveryLocale({ id: 'a', type: 'text', ...rest }, 'text')), [true, true, false, false])
+  })
   it('reads a description from a good file name only', () => {
     assert.equal(altFromName('red-bike_front view.jpg'), 'Red bike front view')
     for (const name of ['IMG_2041.jpg', 'photo.png', 'a81f3cc09d2e.webp', 'Screenshot 2026-01-02.png']) assert.equal(altFromName(name), '', name)

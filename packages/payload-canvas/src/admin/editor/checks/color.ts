@@ -75,6 +75,15 @@ export function shadeWithContrast(color: Rgba, background: Rgba, ratio: number):
   return best?.color ?? null
 }
 
+/**
+ * How far a replacement is from the text's colour. A correction makes the text lighter or darker;
+ * another tint changes the design (teal instead of grey), so it counts three times.
+ */
+function shift(from: Rgba, to: Rgba): number {
+  const [x, y] = [toLab(from), toLab(to)]
+  return Math.hypot(x.l - y.l, 3 * (x.a - y.a), 3 * (x.b - y.b))
+}
+
 /** Further than this, a theme colour no longer looks like a small correction of the text's colour. */
 const NEAR = 0.3
 
@@ -85,7 +94,7 @@ const NEAR = 0.3
 export function readableColor(color: Rgba, background: Rgba, ratio: number, tokens: readonly { name: string; color: Rgba }[]): { name: string; color: Rgba; token: boolean } | null {
   const passing = tokens
     .filter((t) => t.color.a === 1 && contrast(t.color, background) >= ratio)
-    .map((t) => ({ ...t, distance: distance(t.color, color) }))
+    .map((t) => ({ ...t, distance: shift(color, t.color) }))
     .toSorted((a, b) => a.distance - b.distance)[0]
   if (passing && passing.distance <= NEAR) return { name: passing.name, color: passing.color, token: true }
   const shade = shadeWithContrast(color, background, ratio)

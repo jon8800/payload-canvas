@@ -50,11 +50,14 @@ export function siteUrlOf(payload: Payload, runtime: FormIntegrationsRuntime): s
   return url && URL.canParse(url) ? url : null
 }
 
+/** The settings with the keys have an access rule of their own. */
+export const canOpenSettings = (req: PayloadRequest, runtime: FormIntegrationsRuntime): Promise<boolean> =>
+  Promise.resolve(runtime.settingsAccess({ req })).catch(() => false)
+
 /** The settings page of the keys, or null when this user may not open it. */
 export async function settingsUrlFor(req: PayloadRequest, runtime: FormIntegrationsRuntime): Promise<string | null> {
   if (!req.user) return null
-  const allowed = await Promise.resolve(runtime.settingsAccess({ req })).catch(() => false)
-  if (!allowed) return null
+  if (!(await canOpenSettings(req, runtime))) return null
   const admin = req.payload.config.routes?.admin ?? '/admin'
   return `${admin === '/' ? '' : admin}/globals/${encodeURIComponent(runtime.slugs.settings)}`
 }

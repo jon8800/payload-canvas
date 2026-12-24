@@ -226,6 +226,10 @@
   }
 
   .form-service__pair {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
     display: grid;
     grid-template-columns: minmax(72px, 2fr) 3fr;
     align-items: center;

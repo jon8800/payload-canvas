@@ -14,7 +14,7 @@ import { blockName, blockSummary } from '../names'
 import { clipName } from '../notify'
 import type { Runtime } from '../runtime'
 import { overflowClasses, setWhereItApplies } from './classes'
-import { altFromName, closest, headingFixes, linkSpots, linkTarget, pageFor, summaryOf, type LinkSpot, type PageOption } from './content'
+import { altFromName, closest, emptyInEveryLocale, headingFixes, linkSpots, linkTarget, pageFor, summaryOf, type LinkSpot, type PageOption } from './content'
 import { brokenPictures, contrastProblems, headingsOf, overflowProblems, picturesOf, smallTargets, smallTexts, textOf, unnamedControls, type OverflowFix, type PagePicture } from './measure'
 import { colorReader, copyPage, type PageCopy } from './page'
 import type { CheckFix, PageCheck } from './types'
@@ -58,7 +58,9 @@ function classFix(label: string, changes: readonly { blockId: string; change: (c
   }
 }
 
-const propFix = (label: string, id: string, path: string, value: unknown): CheckFix => ({
+type OpsFix = Extract<CheckFix, { kind: 'ops' }>
+
+const propFix = (label: string, id: string, path: string, value: unknown): OpsFix => ({
   kind: 'ops',
   label,
   ops: (layout) => {
@@ -194,8 +196,8 @@ function checkPage({ runtime, tokens }: CheckInput, laptop: PageCopy, phone: Pag
 
   // Empty text blocks
   const empty: string[] = []
-  walkBlocks(view, (block) => {
-    if ((block.type === 'heading' || block.type === 'text') && !block.bindings?.text && !block.hidden && String(block.props?.text ?? '').trim() === '') empty.push(block.id)
+  walkBlocks(layout, (block) => {
+    if ((block.type === 'heading' || block.type === 'text') && !block.bindings?.text && !block.hidden && emptyInEveryLocale(block, 'text')) empty.push(block.id)
   })
   if (empty.length > 0) {
     out.push({
@@ -436,12 +438,15 @@ async function loadPages({ runtime, titleOf }: CheckInput, collections: readonly
 }
 
 /** Points a link at a page of the site, so it follows the page when its address changes. */
-const toPage = (block: Block, spot: LinkSpot, page: PageOption): CheckFix =>
+const toPage = (block: Block, spot: LinkSpot, page: PageOption): OpsFix =>
   propFix(`Link to ${page.title}`, block.id, spot.path, {
     ...spot.value,
     type: 'reference',
     reference: spot.collections.length > 1 ? { relationTo: page.collection, value: page.id } : page.id,
   })
+
+/** Several fixes of the same kind as one. */
+const allOf = (fixes: OpsFix[]): OpsFix => ({ kind: 'ops', label: fixes[0]!.label, ops: (layout) => fixes.flatMap((fix) => fix.ops(layout) ?? []) })
 
 async function checkLinks(input: CheckInput, laptop: PageCopy): Promise<PageCheck[]> {
   const { runtime } = input
@@ -534,7 +539,7 @@ async function checkLinks(input: CheckInput, laptop: PageCopy): Promise<PageChec
         title: spot ? `${path} does not exist` : `${path} is not published`,
         detail: `${text ? `“${summaryOf(text, 40)}”` : 'A link'} leads to an error page${uses.length > 1 ? `, in ${uses.length} places` : ''}.`,
         blockId: block.id,
-        fix: spot && page ? toPage(block, spot, page) : null,
+        fix: page ? allOf(uses.flatMap((use) => (use.spot ? [toPage(use.block, use.spot, page)] : []))) : null,
       })
     }
   }
@@ -594,7 +599,7 @@ async function checkSearch({ runtime, seo }: CheckInput, laptop: PageCopy): Prom
   const save = (field: string) => async (value: unknown) => {
     // The newest values of the group, so a change made meanwhile stays.
     const now = await get(`${runtime.api}/${encodeURIComponent(meta.collection)}/${encodeURIComponent(meta.id)}?depth=0&draft=true${locale ? `&locale=${encodeURIComponent(locale)}` : ''}`)
-    return runtime.doc.saveField(groupName, { ...record(now?.[groupName]), [field]: value })
+    return runtime.doc.saveField(groupName, { ...record(now?.[groupName]), [field]: value }, locale)
   }
   const out: PageCheck[] = []
   const add = (field: 'title' | 'description', problem: { title: string; detail: string; level: PageCheck['level'] } | null, start: string) => {

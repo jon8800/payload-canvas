@@ -99,7 +99,7 @@ describe('withStaticPages', () => {
   })
   it('clears over HTTP only with the token', async () => {
     const endpoint = (withStaticPages(config, {}, [], []).endpoints as { path: string; handler: (req: PayloadRequest) => Response }[]).find((item) => item.path === CLEAR_PAGES_PATH)!
-    for (const token of [null, '', 'x'.repeat(64)]) {
+    for (const token of [null, '', 'x'.repeat(64), 'é'.repeat(64)]) {
       const headers = new Headers(token === null ? {} : { 'x-builder-token': token })
       assert.equal((await endpoint.handler({ headers, payload: { secret: 's' } } as unknown as PayloadRequest)).status, 401)
     }

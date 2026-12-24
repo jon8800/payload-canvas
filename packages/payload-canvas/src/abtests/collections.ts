@@ -8,7 +8,7 @@ import { canEditDesign } from '../live/contentMode'
 import { designAccess, isAdminUser } from '../plugin/access'
 import { AB_GOAL_LABELS } from './blocks'
 import type { AbTestsOptions } from './config'
-import { allCountsOf } from './store'
+import { deleteCounts } from './store'
 
 const never = () => false
 const editors = async ({ req }: { req: PayloadRequest }) => designAccess({ req }) && (await canEditDesign(req))
@@ -36,7 +36,7 @@ export function abTestsCollection(slug: string, countsSlug: string, options: Pic
       // The numbers go with the test.
       afterDelete: [
         async ({ doc, req }) => {
-          await req.payload.db.deleteMany({ collection: countsSlug as never, where: allCountsOf(String(doc.key)), req })
+          await deleteCounts(req.payload, countsSlug, String(doc.key), { req })
         },
       ],
     },

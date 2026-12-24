@@ -58,17 +58,25 @@ export function contrastProblems(page: PageCopy, read: (css: string) => Rgba, to
   const { doc, win } = page
   const out: ContrastProblem[] = []
   const seen = new Set<Element>()
-  const probe = doc.createElement('span')
-  rootOf(page).append(probe)
-  const palette = tokens.flatMap(({ name, value }) => {
-    // The token's value: the page's CSS has variables only for the colours it uses.
-    probe.style.color = ''
-    probe.style.color = value
-    if (!probe.style.color) return []
-    const color = read(win.getComputedStyle(probe).color)
-    return color.a === 1 ? [{ name, color }] : []
-  })
-  probe.remove()
+  // The colours as they are at an element: a colour scheme around it gives the same names other colours.
+  const palettes = new Map<Element, { name: string; color: Rgba }[]>()
+  const paletteAt = (place: Element) => {
+    const known = palettes.get(place)
+    if (known) return known
+    const probe = doc.createElement('span')
+    place.append(probe)
+    const palette = tokens.flatMap(({ name, value }) => {
+      // The token's value: the page's CSS has variables only for the colours it uses.
+      probe.style.color = ''
+      probe.style.color = value
+      if (!probe.style.color) return []
+      const color = read(win.getComputedStyle(probe).color)
+      return color.a === 1 ? [{ name, color }] : []
+    })
+    probe.remove()
+    palettes.set(place, palette)
+    return palette
+  }
   const walker = doc.createTreeWalker(rootOf(page), NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const el = node.parentElement
@@ -89,7 +97,8 @@ export function contrastProblems(page: PageCopy, read: (css: string) => Rgba, to
     for (let up: Element | null = el; up; up = up.parentElement) opacity *= Number(win.getComputedStyle(up).opacity)
     const ratio = contrast(over({ ...color, a: color.a * opacity }, background), background)
     if (ratio >= needed - 0.05) continue
-    const better = opacity < 1 ? null : readableColor(over(color, background), background, needed, palette)
+    const scheme = el.closest('[data-scheme]') ?? rootOf(page)
+    const better = opacity < 1 ? null : readableColor(over(color, background), background, needed, paletteAt(scheme))
     const block = blockElement(page, blockId)
     let fix: ContrastProblem['fix'] = null
     if (better && block) {
@@ -99,7 +108,7 @@ export function contrastProblems(page: PageCopy, read: (css: string) => Rgba, to
       if (contrast(read(win.getComputedStyle(el).color), background) >= needed - 0.05) fix = { name: better.name, token: better.token }
       block.style.cssText = before
     }
-    out.push({ blockId, text, ratio, needed, fix, key: `${style.color}|${background.r},${background.g},${background.b}|${needed}` })
+    out.push({ blockId, text, ratio, needed, fix, key: `${style.color}|${background.r},${background.g},${background.b}|${needed}|${scheme.getAttribute('data-scheme') ?? ''}` })
   }
   return out
 }

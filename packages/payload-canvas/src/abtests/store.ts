@@ -58,8 +58,15 @@ export async function findAbTest(payload: Payload, config: AbTestsServerConfig, 
  */
 export const countsKey = (test: Pick<StoredAbTest, 'key' | 'resetAt'>): string => (test.resetAt ? `${test.key}@${Date.parse(test.resetAt).toString(36)}` : test.key)
 
-/** Every count of a test, from before its resets too. */
-export const allCountsOf = (key: string): Where => ({ or: [{ test: { equals: key } }, { test: { contains: `${key}@` } }] })
+/** Deletes the counts of a test, from before its resets too. `keep`: the name that counts now (`countsKey`). */
+export async function deleteCounts(payload: Payload, slug: string, key: string, options: { keep?: string; req?: PayloadRequest } = {}): Promise<void> {
+  const { keep, req } = options
+  // The database finds candidates only: `contains` ignores case, and "_" stands for any letter.
+  const where: Where = { or: [{ test: { equals: key } }, { test: { contains: `${key}@` } }] }
+  const { docs } = await payload.db.find<{ id: string; test?: unknown }>({ collection: slug as never, where, pagination: false, limit: 0, req } as never)
+  const ids = docs.filter(({ test }) => test !== keep && (test === key || String(test).startsWith(`${key}@`))).map(({ id }) => id)
+  if (ids.length > 0) await payload.db.deleteMany({ collection: slug as never, where: { id: { in: ids } }, req })
+}
 
 const DAY_MS = 86_400_000
 

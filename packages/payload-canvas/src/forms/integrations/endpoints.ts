@@ -8,7 +8,7 @@ import { isAdminUser } from '../../plugin/access'
 import { normalizeIntegrations } from './config'
 import { integrationFields, sampleRows, submissionContent } from './content'
 import { deliveriesOf, sendAgain, type DeliveryView } from './deliveries'
-import { askService, canEditForms, connectionInfos, formIntegrationsOf, sendSubmission, settingsUrlFor, siteUrlOf, type FormIntegrationsRuntime } from './runtime'
+import { askService, canEditForms, canOpenSettings, connectionInfos, formIntegrationsOf, sendSubmission, settingsUrlFor, siteUrlOf, type FormIntegrationsRuntime } from './runtime'
 import { FORM_INTEGRATIONS_PATH, type AskAnswer, type FormIntegrationsAnswer, type SendAgainAnswer, type TestAnswer } from './shared'
 import { FormIntegrationError } from './types'
 
@@ -62,8 +62,11 @@ export function formIntegrationEndpoints(): Endpoint[] {
     ),
 
     // The choices of an option, the fields of a service, or a check of a connection.
-    endpoint('post', '/ask', 'forms', async (req, runtime, body) => {
+    endpoint('post', '/ask', 'admin', async (req, runtime, body) => {
       const want = body.want === 'targets' || body.want === 'check' ? body.want : { option: str(body.option) }
+      // "Check connection" is a button of the settings with the keys, which have a rule of their own.
+      const allowed = (await canEditForms(req, runtime)) || (want === 'check' && (await canOpenSettings(req, runtime)))
+      if (!allowed) return refuse(403, 'You are not allowed to change forms.')
       try {
         const answer = await askService(req.payload, runtime, { type: str(body.type), connection: str(body.connection) || undefined, options: objectOf(body.options), want })
         return json({ ok: true, ...answer } satisfies AskAnswer)

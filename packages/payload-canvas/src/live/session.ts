@@ -275,6 +275,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   const sessions = new Map<string, Session>()
   const loading = new Map<string, { promise: Promise<Session>; invalidate: () => void }>()
   const leases = createSessionLeases({ timers, logger, onLost: (key) => dropLost(key) })
+  /** The server shuts down (`stop`). */
+  let stopping = false
   const mutex = createKeyedMutex()
   const resetMutex = createKeyedMutex()
   const activeActions = new Map<string, Promise<void>>()
@@ -288,6 +290,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   // ---- loading ----------------------------------------------------------
 
   const load = async (target: SessionTarget, store: LiveDocStore): Promise<Session> => {
+    if (stopping) throw openElsewhere()
     const key = channelKey(target.collection, target.id)
     const open = sessions.get(key)
     // A server that slept (a paused machine, a long stop) may have lost the document meanwhile.
@@ -316,10 +319,6 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
               overrideAccess: true,
               // Every locale: the session holds the stored layout with its translations.
               context: { [ALL_LOCALES_KEY]: true },
-            })
-            .catch(async (error: unknown) => {
-              await leases.release(key)
-              throw error
             })
           // An action may have started and finished while this read was in flight.
           if (invalidated) continue
@@ -361,7 +360,11 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
           sessions.set(key, session)
           return session
         }
-      })()
+      })().catch(async (error: unknown) => {
+        // Not opened (no such document, a layout that cannot be read): free for another server.
+        await leases.release(key)
+        throw error
+      })
       pending = { promise, invalidate: () => { invalidated = true } }
       loading.set(key, pending)
       void promise.then(
@@ -435,6 +438,19 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     }, evictAfterMs)
   }
 
+  /** Ends the connections of a session. The editors connect again by themselves. */
+  const closeEditors = (session: Session) => {
+    for (const member of session.members.values()) {
+      try {
+        member.send?.({ type: 'error', error: OPEN_ELSEWHERE_MESSAGE } as unknown as MultiplayerEvent)
+        member.close?.()
+      } catch {
+        // Already closed.
+      }
+    }
+    session.members.clear()
+  }
+
   /**
    * Another server owns the document: this session ends without a save, because a save would
    * overwrite that server's edits. The editors reconnect and get the current state.
@@ -449,15 +465,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     if (session.persistTimer !== null) timers.clear(session.persistTimer)
     session.persistTimer = null
     logger.error(`[websiteBuilder] Another server took over ${key} while this one did not answer.${unsaved ? ' The edits it had not saved are lost.' : ''}`)
-    for (const member of session.members.values()) {
-      try {
-        member.send?.({ type: 'error', error: OPEN_ELSEWHERE_MESSAGE } as unknown as MultiplayerEvent)
-        member.close?.()
-      } catch {
-        // Already closed.
-      }
-    }
-    session.members.clear()
+    closeEditors(session)
   }
 
   const schedulePersist = (session: Session) => {
@@ -1346,7 +1354,17 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     },
 
     async stop() {
+      // From here on no document opens and no edit arrives: a server that still answers its last
+      // requests must not go on with a page that the next server may take.
+      stopping = true
       await this.flushAll()
+      for (const session of sessions.values()) {
+        cancelEvict(session)
+        // Not saved (the database is away): the edits stay until the process ends.
+        if (dirty(session)) continue
+        sessions.delete(session.key)
+        closeEditors(session)
+      }
       await leases.releaseAll()
     },
 

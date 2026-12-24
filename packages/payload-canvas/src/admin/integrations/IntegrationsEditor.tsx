@@ -408,7 +408,8 @@ function Mapping({ config, service, fields, path, connection, readOnly, set, opt
         )}
       </p>
       {rows.map((row) => (
-        <div key={row.target.key} className="form-service__pair">
+        // `SelectInput` takes no `aria-labelledby`: the group carries the name.
+        <fieldset key={row.target.key} className="form-service__pair" aria-labelledby={`${path}-${row.target.key}-label`}>
           <span className="form-service__pair-label" id={`${path}-${row.target.key}-label`}>
             {row.target.label}
             {row.target.required ? <span className="form-service__required"> *</span> : null}
@@ -426,7 +427,7 @@ function Mapping({ config, service, fields, path, connection, readOnly, set, opt
             value={row.source ?? NOTHING}
             onChange={(option: Picked) => setSource(row, pickedOne(option))}
           />
-        </div>
+        </fieldset>
       ))}
       {!readOnly && more.length > 0 && (
         <SelectInput

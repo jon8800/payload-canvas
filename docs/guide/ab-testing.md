@@ -147,6 +147,7 @@ The assistant and the MCP tools can make a test, read it and keep a version: `cr
 
 ## Limits
 
+- A block with its own `<noscript>` (some embed codes) does not belong in version A: visitors of the other versions then load the part of version A after it, hidden.
 - One test cannot sit inside another. Fields inside a form cannot be tested: test the whole form. Each version of a form built on the page is a form of its own, with its own submissions.
 - Tests need the builder's JSON layout. A collection that edits its own Payload `blocks` field has none.
 - Numbers show after a few seconds: each server collects them in memory and adds them to the database together. Several servers can count at once.

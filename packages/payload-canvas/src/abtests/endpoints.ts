@@ -10,7 +10,7 @@ import { designAccess, isAdminUser } from '../plugin/access'
 import type { AbCollector } from './collect'
 import { AB_GOALS_SCRIPT } from './scripts'
 import { AB_COLLECTOR_KEY, AB_PATH } from './shared'
-import { allCountsOf, findAbTest, loadResults, type StoredAbTest } from './store'
+import { countsKey, deleteCounts, findAbTest, loadResults, type StoredAbTest } from './store'
 import type { AbResults } from './stats'
 
 export type AbResultsResponse =
@@ -49,10 +49,11 @@ export async function resetNumbers(req: PayloadRequest, collector: AbCollector, 
   if (exists && !(await liveRuntimeOf(req.payload).canUpdate(req, test.pageCollection, test.pageId))) return { status: 403, error: 'You cannot change this page.' }
   // The date first: from now on counts go under a new name (`countsKey`). Other servers may write
   // counts from before under the old one for a few more seconds; nobody reads those.
-  await req.payload.update({ collection: config.slug as never, id: test.id, data: { resetAt: new Date().toISOString() } as never, overrideAccess: true, depth: 0 })
+  const resetAt = new Date().toISOString()
+  await req.payload.update({ collection: config.slug as never, id: test.id, data: { resetAt } as never, overrideAccess: true, depth: 0 })
   collector.forget(key)
   await counter.flush(req.payload)
-  await req.payload.db.deleteMany({ collection: config.countsSlug as never, where: allCountsOf(key) })
+  await deleteCounts(req.payload, config.countsSlug, key, { keep: countsKey({ key, resetAt }) })
   return null
 }
 

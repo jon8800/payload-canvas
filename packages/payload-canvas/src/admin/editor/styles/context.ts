@@ -5,7 +5,7 @@ import { createContext, use } from 'react'
 import { findBlock, getBlockDefinition, partClassNameOf, setStyleValue, type Breakpoint, type StyleTokens, type Variant } from '../../../core'
 import type { Block, Operation } from '../../../core/types'
 import { storesClasses } from '../actions'
-import { allSelected, isMulti, sameClassChange } from '../selection'
+import { allSelected, sameClassChange } from '../selection'
 import type { BuilderClass } from '../../../classes/shared'
 import type { ClassesController } from '../classes/controller'
 import type { ValueStore } from '../valueStore'
@@ -80,7 +80,7 @@ export function writeClassName(runtime: Runtime, target: StyleTarget, next: stri
  * others: a style set in the panel goes to the whole selection, and their other classes stay.
  */
 function applyClassNames(runtime: Runtime, target: StyleTarget, next: string, change: (className: string) => string, mergeKey?: string) {
-  const ops = [classNameOp(target, next)]
+  const ops = next === currentClassName(runtime, target) ? [] : [classNameOp(target, next)]
   const state = runtime.store.getState()
   const selected = allSelected(state)
   if (selected.length > 1 && selected.includes(target.blockId)) {
@@ -97,7 +97,7 @@ function applyClassNames(runtime: Runtime, target: StyleTarget, next: string, ch
       if (after !== before) ops.push(classNameOp(other, after))
     }
   }
-  runtime.store.apply(ops, { mergeKey })
+  if (ops.length > 0) runtime.store.apply(ops, { mergeKey })
 }
 
 /** The classes of a block the Styles panel can change, as a list of one. Null for a block without styles. */
@@ -114,7 +114,8 @@ const classNameOp = ({ blockId, part }: StyleTarget, className: string): Operati
 /** Applies `change` to the latest classes of the block or part, as one undo step per `mergeKey`. */
 export function updateClassName(runtime: Runtime, target: StyleTarget, change: (className: string) => string, mergeKey: string) {
   const next = change(currentClassName(runtime, target)).trim().replace(/\s+/g, ' ')
-  if (next !== currentClassName(runtime, target)) applyClassNames(runtime, target, next, change, mergeKey)
+  // With several blocks selected, `change` also goes to the others: this one may have it already.
+  applyClassNames(runtime, target, next, change, mergeKey)
 }
 
 /** Applies `change` to an editable class's styles, like `updateClassName` does for a block. */
@@ -142,8 +143,6 @@ export function writeStyle(
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
-  // With several blocks selected, another one may still miss the value.
-  if (next === before && !isMulti(runtime.store.getState())) return null
   // Edits to one property at one variant within a second become one undo step (sliders, typing).
   applyClassNames(runtime, target, next, change, `style:${target.blockId}:${target.part ?? ''}:${property}:${variantKey(variant)}`)
   return null

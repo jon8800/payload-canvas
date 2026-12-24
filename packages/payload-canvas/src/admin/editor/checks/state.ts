@@ -267,10 +267,19 @@ export function markDecorative(runtime: Runtime, check: PageCheck) {
 }
 
 let recheckTimer: ReturnType<typeof setTimeout> | undefined
+/** Everyone who waits for the next check. A new wait starts the time again for all of them. */
+let waiting: Array<() => void> = []
 function recheckSoon(runtime: Runtime): Promise<void> {
   clearTimeout(recheckTimer)
   return new Promise((resolve) => {
-    recheckTimer = setTimeout(() => void checkNow(runtime).then(() => resolve()), RECHECK_MS)
+    waiting.push(resolve)
+    recheckTimer = setTimeout(() => {
+      const done = waiting
+      waiting = []
+      void checkNow(runtime).finally(() => {
+        for (const end of done) end()
+      })
+    }, RECHECK_MS)
   })
 }
 
@@ -318,6 +327,7 @@ export async function publishPage(runtime: Runtime): Promise<void> {
 export async function fixAndPublish(runtime: Runtime, checks: readonly PageCheck[]): Promise<void> {
   await fixChecks(runtime, checks)
   const state = checksOf(runtime).state.get()
-  if (state.error || shownChecks(runtime, state).some((c) => c.level === 'problem')) return
+  // Closed or published meanwhile.
+  if (!state.open || !state.publishing || state.error || shownChecks(runtime, state).some((c) => c.level === 'problem')) return
   await publishNow(runtime)
 }

@@ -257,9 +257,11 @@ describe('after the test', () => {
     assert.equal(await results(), 0)
     assert.equal(await collector.collect(beacon(view)), null)
     assert.equal(await results(), 1)
+    // A test whose key only looks alike, with its own numbers.
+    await storeCounts(payload, 'builder-ab-counts', { test: 'old_b_test@x1', version: 'va', day: '2026-12-24', visitors: 7, conversions: 0 })
     // The next reset removes both.
     assert.equal(await resetNumbers({ payload, user: editor, context: {} } as never, collector, 'b_test'), null)
-    assert.equal((await payload.count({ collection: 'builder-ab-counts' as never, where: { test: { contains: 'b_test' } }, overrideAccess: true })).totalDocs, 0)
+    assert.equal((await payload.count({ collection: 'builder-ab-counts' as never, where: { test: { contains: 'b_test' } }, overrideAccess: true })).totalDocs, 1)
   })
   it('asks for the goals file only while a running test needs it', async () => {
     const config = payload.config.custom![AB_CONFIG_KEY]

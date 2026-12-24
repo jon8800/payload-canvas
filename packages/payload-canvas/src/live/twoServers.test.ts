@@ -8,6 +8,7 @@ import type { BlockDefinition, Layout } from '../core/types'
 import { actorFromUser, type LiveDocStore } from './apply'
 import { LEASE_MS, LIVE_LEASES_SLUG, OPEN_ELSEWHERE_MESSAGE } from './lease'
 import { createSessionManager, type SessionTarget } from './session'
+import { JSON_CODEC } from './storage'
 import type { MultiplayerEvent } from './types'
 
 const blocks: BlockDefinition[] = [{ type: 'heading', label: 'Heading', fields: [{ name: 'text', type: 'text' }] }]
@@ -112,6 +113,28 @@ describe('two servers, one page', () => {
       assert.equal((await b.edit('B goes on')).ok, true)
     })
   }
+
+  it('a page that cannot be read stays free for the other server', async () => {
+    const db = database()
+    const codec = { ...JSON_CODEC, decode: () => { throw new Error('unknown block') } }
+    const clock = { now: 0 }
+    await assert.rejects(server(db, clock).sessions.connect({ target: { ...target, codec }, store: db.store, clientId: 'a', user, send: () => {} }), /unknown block/)
+    assert.equal(db.leases(), 0)
+    await server(db, clock).open('tab-b')
+  })
+
+  it('a server that stops saves, closes its editors and takes no more edits', async () => {
+    const clock = { now: 0 }
+    const db = database()
+    const a = server(db, clock)
+    const editor = await a.open('tab-a')
+    await a.edit('Last words')
+    await a.sessions.stop()
+    assert.deepEqual([db.text(), editor.closed(), db.leases(), (await a.edit('Too late')).ok], ['Last words', true, 0, false])
+    const b = server(db, clock)
+    await b.open('tab-a')
+    assert.equal((await b.edit('Next server')).ok, true)
+  })
 
   it('gives the page to one of two servers that open it at the same moment', async () => {
     const db = database()

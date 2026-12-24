@@ -150,3 +150,7 @@ export function summaryOf(text: string, max = 155): string {
   if (sentence > max * 0.5) return cut.slice(0, sentence + 1)
   return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:–-]+$/, '')}…`
 }
+/** True when a text prop holds nothing, in no locale: only then may a fix delete the block. */
+export function emptyInEveryLocale(block: Block, prop: string): boolean {
+  return [block.props, ...Object.values(block.locales ?? {})].every((props) => String(props?.[prop] ?? '').trim() === '')
+}

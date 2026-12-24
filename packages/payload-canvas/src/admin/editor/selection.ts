@@ -83,12 +83,13 @@ export function moveGroupOps(layout: Layout, blocks: readonly BlockDefinition[],
     ops.push(op)
     return null
   }
-  for (const id of ids) {
-    const block = findBlock(layout, id)
-    const refused = block ? placementError(blocks, layout, to.parentId, to.slot ?? 'children', block) : null
-    if (refused) return { ok: false, error: refused }
+  /** Asked on the list as it is by then: each block takes a place of a slot with a limit. */
+  const move = (id: string, position: Position): string | null => {
+    const block = findBlock(current, id)
+    const refused = block ? placementError(blocks, current, position.parentId, position.slot ?? 'children', block) : null
+    return refused ?? run({ type: 'move', id, to: position })
   }
-  const failed = run({ type: 'move', id: leadId, to })
+  const failed = move(leadId, to)
   if (failed) return { ok: false, error: failed }
   const lead = ids.indexOf(leadId)
   /** Puts `id` next to `other`, which is in its final list already. */
@@ -100,7 +101,7 @@ export function moveGroupOps(layout: Layout, blocks: readonly BlockDefinition[],
     const base = sameList && own.index < anchor.index ? anchor.index - 1 : anchor.index
     const index = side === 'before' ? base : base + 1
     if (sameList && own.index === index) return null
-    return run({ type: 'move', id, to: { parentId: anchor.parentId, slot: anchor.slot, index } })
+    return move(id, { parentId: anchor.parentId, slot: anchor.slot, index })
   }
   for (let i = lead - 1; i >= 0; i--) {
     const error = place(ids[i]!, ids[i + 1]!, 'before')
@@ -162,9 +163,16 @@ export function unwrapOps(layout: Layout, blocks: readonly BlockDefinition[], id
   const children = Object.values(block?.slots ?? {}).flat()
   if (!block || !location || children.length === 0) return { ok: false, error: 'There are no blocks inside to keep' }
   const ops: Operation[] = []
+  // The page without the container: its place is free for one of its blocks.
+  const without = applyOperation(layout, { type: 'remove', id })
+  if (!without.ok) return { ok: false, error: without.error }
+  let trial = without.layout
   for (const [i, child] of children.entries()) {
-    const refused = placementError(blocks, layout, location.parentId, location.slot, child)
+    const refused = placementError(blocks, trial, location.parentId, location.slot, child)
     if (refused) return { ok: false, error: refused }
+    const placed = applyOperation(trial, { type: 'insert', block: child, to: { parentId: location.parentId, slot: location.slot, index: location.index + i } })
+    if (!placed.ok) return { ok: false, error: placed.error }
+    trial = placed.layout
     ops.push({ type: 'move', id: child.id, to: { parentId: location.parentId, slot: location.slot, index: location.index + 1 + i } })
   }
   ops.push({ type: 'remove', id })
