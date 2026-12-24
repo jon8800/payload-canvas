@@ -90,7 +90,7 @@ describe('getStyleValue: exact, shorthand, inherited', () => {
     ['hover:pt-4', 'padding-top', BASE, null],
     // unknown variants never count
     ['dark:pt-4', 'padding-top', BASE, null],
-    ['group-hover:pt-4', 'padding-top', v('base', 'hover'), null],
+    ['peer-hover:pt-4', 'padding-top', v('base', 'hover'), null],
     ['[&>*]:p-4', 'padding', BASE, null],
     // ambiguity in get
     ['text-lg text-red-500 text-center', 'font-size', BASE, 'lg set text-lg'],
@@ -324,7 +324,7 @@ describe('unmanagedClasses', () => {
     ['', []],
     ['flex p-4 text-lg', []],
     ['flex foo p-4 transition', ['foo', 'transition']],
-    ['dark:bg-black hover:bg-red-500 group-hover:pt-4', ['dark:bg-black', 'group-hover:pt-4']],
+    ['dark:bg-black hover:bg-red-500 peer-hover:pt-4', ['dark:bg-black', 'peer-hover:pt-4']],
     ['rounded-t-lg size-4 border-x inset-x-0 rounded-tl-sm', ['rounded-t-lg', 'size-4', 'border-x', 'inset-x-0']],
     ['shadow-red-500 shadow-md border-t-red-500', ['shadow-red-500', 'border-t-red-500']],
     ['[&>*]:p-4 md:lg:p-4 -pt-4', ['[&>*]:p-4', 'md:lg:p-4', '-pt-4']],
@@ -341,7 +341,7 @@ describe('variantsInUse', () => {
     ['', []],
     ['p-4 flex', []],
     ['lg:p-4 md:p-2 hover:bg-red-500 md:hover:pt-1 md:flex', ['base/hover', 'md/default', 'md/hover', 'lg/default']],
-    ['dark:p-4 md:foo group-hover:pt-2', []],
+    ['dark:p-4 md:foo peer-hover:pt-2', []],
     ['md:rounded-t-lg', ['md/default']],
     ['focus:p-1 active:p-2 2xl:p-3', ['base/focus', 'base/active', '2xl/default']],
   ]

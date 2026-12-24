@@ -17,6 +17,7 @@ import { useRuntime } from '../runtime'
 import { Select, type SelectOption } from '../ui/Select'
 import { useStyles } from './context'
 import { STATE_LABELS } from './labels'
+import { startParentHover, StateOptions } from './StateOptions'
 import { Popover, usePopover } from './popover'
 import { BREAKPOINT_NAMES, breakpointRange, BREAKPOINTS, breakpointWidths } from './tokens'
 
@@ -31,7 +32,7 @@ function safeVariantsInUse(className: string, tokens: StyleTokens): Variant[] {
 export function VariantBar() {
   const runtime = useRuntime()
   const { store } = runtime
-  const { className, variant, tokens } = useStyles()
+  const { blockId, className, editingClass, variant, tokens } = useStyles()
   const widths = useMemo(() => breakpointWidths(tokens), [tokens])
   const inUse = useMemo(() => safeVariantsInUse(className, tokens), [className, tokens])
   const prefix = variantPrefix(variant)
@@ -54,13 +55,13 @@ export function VariantBar() {
   return (
     <div className="builder-styles__variants">
       <div className="builder-styles__state-row">
-        <p className="builder-styles__screen" data-tooltip={`Your changes apply to ${range ? `${name}, ${range}` : 'every screen size'}. Pick the screen size in the top bar.`}>
+        <p className="builder-styles__screen" data-tooltip={`Your changes apply to ${range ? `${name}, ${range}` : 'every screen size'}. Pick the screen size in the top bar.${prefix ? ` Class prefix: ${prefix}` : ''}`}>
           <Icon name={icon} size={14} />
           <span className="builder-styles__visually-hidden">Styles for </span>
           <strong>{name}</strong>
           {range && <span className="builder-styles__screen-range">{range}</span>}
-          {/* The Tailwind prefix, for developers. */}
-          {prefix && <code>{prefix}</code>}
+          {/* The Tailwind prefix, for developers. The state select says the state already. */}
+          {prefix && variant.state === 'default' && <code>{prefix}</code>}
         </p>
         <div className="builder-styles__state-field">
           <span aria-hidden="true">State</span>
@@ -69,11 +70,16 @@ export function VariantBar() {
             aria-label="State"
             options={stateOptions}
             value={variant.state}
-            onValueChange={(state) => state && store.setVariant({ ...variant, state: state as StyleState })}
+            onValueChange={(state) => {
+              if (!state) return
+              if (state === 'group-hover' && !editingClass) startParentHover(runtime, blockId)
+              store.setVariant({ ...variant, state: state as StyleState })
+            }}
           />
         </div>
         <LabelHelp />
       </div>
+      <StateOptions />
       {otherSizes.length > 0 && (
         <p className="builder-styles__other-sizes">
           Also styled for{' '}

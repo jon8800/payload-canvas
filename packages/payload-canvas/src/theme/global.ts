@@ -8,6 +8,7 @@ import { designAccess } from '../plugin/access'
 import { deriveColors } from './colors'
 import { DEFAULT_THEME_SLUG, resolveDarkSelectors, type ThemeOptions } from './config'
 import { forgetThemeVariables } from './server'
+import { oppositeColors, SCHEMES_MAX, schemeId, type ThemeScheme } from './schemes'
 import { VARIABLE_TYPES, variableNameProblem, variableValueProblem, type ThemeVariableType } from './variables'
 
 const CLIENT = 'payload-canvas/theme-client'
@@ -17,6 +18,7 @@ const SLIDER_FIELD = `${CLIENT}#ThemeSliderField`
 const SAVE_SIGNAL = `${CLIENT}#ThemeSaveSignal`
 const VARIABLE_VALUE_FIELD = `${CLIENT}#ThemeVariableValueField`
 const VARIABLE_ROW_LABEL = `${CLIENT}#ThemeVariableRowLabel`
+const SCHEME_ROW_LABEL = `${CLIENT}#ThemeSchemeRowLabel`
 const VARIABLES_WARNING = `${CLIENT}#ThemeVariablesWarning`
 
 /** Name of the hidden field that holds the derived color variables. */
@@ -89,6 +91,7 @@ function themeFields(darkSelectors: readonly string[]): Field[] {
         custom: { min: 0, max: 2, step: 0.125, unit: 'rem', fallback: 0.625 },
       },
     },
+    schemesField(),
     variablesField(darkSelectors),
     // Warns while a rename or a removal would break blocks or classes that use a variable.
     { name: 'variablesWarning', type: 'ui', admin: { components: { Field: VARIABLES_WARNING } } },
@@ -96,6 +99,46 @@ function themeFields(darkSelectors: readonly string[]): Field[] {
     // Renders nothing. After each save it tells open builder canvases to reload the theme.
     { name: 'themeSaveSignal', type: 'ui', admin: { components: { Field: SAVE_SIGNAL } } },
   ]
+}
+
+/**
+ * Colour schemes: other sets of the colours above, for sections that switch to them. See
+ * `schemes.ts`. A new row with no colours gets the opposite of the theme's colours on save.
+ */
+function schemesField(): ArrayField {
+  return {
+    name: 'schemes',
+    type: 'array',
+    label: 'Colour schemes',
+    labels: { singular: 'Colour scheme', plural: 'Colour schemes' },
+    maxRows: SCHEMES_MAX,
+    admin: {
+      description:
+        'Other sets of your colours, for example a dark one. In the builder, a section picks one under Styles > Background. Leave the colours empty and save: a dark version of your colours is made for you, and you can change it.',
+      initCollapsed: true,
+      components: { RowLabel: SCHEME_ROW_LABEL },
+    },
+    fields: [
+      {
+        name: 'name',
+        type: 'text',
+        required: true,
+        admin: { placeholder: 'Dark' },
+        validate: (value: unknown, { data }: { data?: unknown }) => {
+          const id = schemeId(value)
+          if (!id) return 'Enter a name with letters.'
+          const rows = ((data as { schemes?: { name?: unknown }[] } | undefined)?.schemes ?? []).filter((row) => schemeId(row?.name) === id)
+          return rows.length > 1 ? 'Another colour scheme has this name.' : true
+        },
+      },
+      {
+        name: 'colors',
+        type: 'group',
+        label: 'Colours',
+        fields: COLORS.map((color) => ({ ...colorField(color), admin: { description: 'Empty: the colour above.', components: { Field: COLOR_FIELD } } })),
+      },
+    ],
+  }
 }
 
 const typeOf = (siblingData: unknown): ThemeVariableType => {
@@ -172,11 +215,12 @@ function variablesField(darkSelectors: readonly string[]): ArrayField {
   }
 }
 
-/** Derives the color variables on the same write, so API consumers get them too. */
-const deriveTokens: GlobalBeforeChangeHook = ({ data, originalDoc }) => ({
-  ...data,
-  [DERIVED_TOKENS_FIELD]: deriveColors({ ...originalDoc?.colors, ...data.colors }),
-})
+/** Derives the color variables on the same write, so API consumers get them too. Fills new colour schemes. */
+const deriveTokens: GlobalBeforeChangeHook = ({ data, originalDoc }) => {
+  const colors = { ...originalDoc?.colors, ...data.colors }
+  const schemes = (data.schemes as ThemeScheme[] | undefined)?.map((scheme) => (Object.values(scheme.colors ?? {}).some(Boolean) ? scheme : { ...scheme, colors: oppositeColors(colors) }))
+  return { ...data, ...(schemes ? { schemes } : {}), [DERIVED_TOKENS_FIELD]: deriveColors(colors) }
+}
 
 /**
  * Clears Next's caches after a save: the theme's cache tag, and every page's cached render

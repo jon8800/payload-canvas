@@ -706,6 +706,7 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
           ai: options.ai ? aiClientConfig(options.ai, `${apiRoute}${AI_PATH}`) : null,
           savedSections: savedSections && collectionOptions.sections !== false ? { collection: savedSections.slug } : null,
           themeEndpoint: theme ? theme.endpoint : null,
+          ...(theme ? { themeSlug: theme.slug } : {}),
           // A Payload blocks field stores no classes.
           classes: classes && !storage ? classes.client : null,
           comments: comments ? comments.client : null,

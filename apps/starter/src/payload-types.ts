@@ -4247,6 +4247,45 @@ export interface ThemeSetting {
    */
   borderRadius?: string | null;
   /**
+   * Other sets of your colours, for example a dark one. In the builder, a section picks one under Styles > Background. Leave the colours empty and save: a dark version of your colours is made for you, and you can change it.
+   */
+  schemes?:
+    | {
+        name: string;
+        colors?: {
+          /**
+           * Empty: the colour above.
+           */
+          primary?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          secondary?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          accent?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          muted?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          destructive?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          background?: string | null;
+          /**
+           * Empty: the colour above.
+           */
+          foreground?: string | null;
+        };
+        id?: string | null;
+      }[]
+    | null;
+  /**
    * Named colors, sizes and fonts. Blocks and classes use them by name, so one change here updates every page.
    */
   variables?:
@@ -4402,6 +4441,23 @@ export interface ThemeSettingsSelect<T extends boolean = true> {
         baseMultiplier?: T;
       };
   borderRadius?: T;
+  schemes?:
+    | T
+    | {
+        name?: T;
+        colors?:
+          | T
+          | {
+              primary?: T;
+              secondary?: T;
+              accent?: T;
+              muted?: T;
+              destructive?: T;
+              background?: T;
+              foreground?: T;
+            };
+        id?: T;
+      };
   variables?:
     | T
     | {

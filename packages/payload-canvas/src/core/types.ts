@@ -6,6 +6,7 @@ import type { Field, PayloadRequest } from 'payload'
 import type { AiClientConfig } from '../ai/types'
 import type { BlockMotion, MotionPatch } from './motion'
 import type { BlockVisibility } from './visibility'
+import type { SchemeToken } from '../theme/schemes'
 import type { VariableToken } from '../theme/variables'
 
 // ---------------------------------------------------------------------------
@@ -434,6 +435,8 @@ export type BuilderClientConfig = {
    * library's section thumbnails follow it. Null without the theme global.
    */
   themeEndpoint: string | null
+  /** Slug of the theme global, for links to it. */
+  themeSlug?: string
   /**
    * Editable classes (`websiteBuilder({ classes })`): the classes collection and the plugin's class
    * endpoints. Null or left out when turned off. Shape: `ClassesClientConfig` in `classes/shared.ts`.
@@ -626,6 +629,8 @@ export type StyleTokens = {
    * without variables.
    */
   variables?: VariableToken[]
+  /** The theme's colour schemes (`theme/schemes.ts`). Left out without schemes. */
+  schemes?: SchemeToken[]
 }
 
 /** One `@utility` class of the site. A `/* @canvas Group: Label *\/` comment right above the rule sets `label` and `group`. */

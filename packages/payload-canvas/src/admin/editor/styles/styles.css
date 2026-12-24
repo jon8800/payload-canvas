@@ -163,6 +163,31 @@
   }
 
   /* Wider screen sizes where the block already has styles; a click shows and edits that size. */
+  /* The rows under the state: whose hover counts, and "Change smoothly". */
+  .builder-styles__state-options {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .builder-styles__scheme {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 18px;
+    padding: 0 5px;
+    border: 1px solid var(--bs-border);
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .builder-styles__scheme > span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
   .builder-styles__other-sizes {
     margin: 0;
     color: var(--bs-muted);

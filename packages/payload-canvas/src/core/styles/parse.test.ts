@@ -353,7 +353,7 @@ describe('parseVariant and variantPrefix', () => {
     [['focus'], 'base/focus'],
     [['active'], 'base/active'],
     [['dark'], null],
-    [['group-hover'], null],
+    [['peer-hover'], null],
     [['md', 'lg'], null],
     [['hover', 'focus'], null],
     [['base'], null],

@@ -3,6 +3,7 @@
 // per-request data, so it caches (tools + system are the cached prefix). Everything that changes per
 // request (layout, selection, canvas width, template sample) goes into the context message.
 
+import { SCHEMES_NOTE } from '../theme/schemes'
 import { isRichText, richTextToPlain } from '../core/bindings'
 import { localeLabel } from '../core/locale'
 import { sectionVersions } from '../core/sections'
@@ -66,6 +67,10 @@ function stylingGuide(tokens: StyleTokens | null): string {
   if (tokens.radius.length > 0) lines.push(`- Radius (rounded-<name>): ${names(tokens.radius)}.`)
   if (tokens.shadows.length > 0) lines.push(`- Shadows (shadow-<name>): ${names(tokens.shadows)}.`)
   if (tokens.containers.length > 0) lines.push(`- Container widths (max-w-<name>): ${names(tokens.containers)}.`)
+  const schemes = tokens.schemes ?? []
+  if (schemes.length > 0) {
+    lines.push(`- Colour schemes: ${schemes.map((s) => `${s.id} (${s.label})`).join(', ')}. ${SCHEMES_NOTE}`)
+  }
   const variables = tokens.variables ?? []
   if (variables.length > 0) {
     const list = variables.slice(0, 60).map((v) => `${v.name} (${v.type}: ${v.value}${v.darkValue ? `, dark ${v.darkValue}` : ''})`)

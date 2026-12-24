@@ -52,7 +52,8 @@ import { builderViewPath, documentPath, draftPreviewPath } from '../plugin/links
 import { siteCssConfigOf } from '../plugin'
 import { listableCollections, prepareBlocks } from '../plugin/listCollections'
 import { getStyleTokens } from '../css'
-import { themeVariablesOf, withThemeVariables } from '../theme/server'
+import { SCHEMES_NOTE } from '../theme/schemes'
+import { themeSchemesOf, themeVariablesOf, withThemeVariables } from '../theme/server'
 import { describeVariables, variableTokens, VARIABLES_NOTE } from '../theme/variables'
 import { DEFAULT_SAVED_SECTIONS_SLUG, loadSavedSections, savedSectionsConfigOf } from '../plugin/sections'
 import { templatesConfigOf } from '../plugin/templates'
@@ -363,7 +364,11 @@ async function siteClassesOf(req: PayloadRequest | undefined): Promise<Record<st
 async function variablesOf(req: PayloadRequest | undefined): Promise<Record<string, unknown>> {
   if (!req?.payload?.config) return {}
   const list = variableTokens(await themeVariablesOf(req.payload))
-  return list.length > 0 ? { variables: describeVariables(list), variablesNote: VARIABLES_NOTE } : {}
+  const schemes = await themeSchemesOf(req.payload)
+  return {
+    ...(list.length > 0 ? { variables: describeVariables(list), variablesNote: VARIABLES_NOTE } : {}),
+    ...(schemes.length > 0 ? { schemes: schemes.map(({ id, label }) => ({ id, label })), schemesNote: SCHEMES_NOTE } : {}),
+  }
 }
 
 /** The collection's own Payload blocks field (the block types it holds), or undefined for a JSON layout. */

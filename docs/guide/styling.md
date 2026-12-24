@@ -80,6 +80,10 @@ Two more points:
 - Tailwind sorts its rules inside one stylesheet, so `m-0 mt-auto` works on one block. It cannot sort across stylesheets: a stored `m-0` (the page's CSS) beats an `mt-auto` from your site's CSS on the same element, because the page's CSS comes later.
 - The canvas loads the same CSS in the same order, so the canvas and the site agree.
 
+### Parent hover
+
+**State > Parent hover** in the Styles panel styles a block while the pointer is on a block around it: an arrow that moves when its card is hovered, a picture that zooms with the whole link. **Hover on** picks the block whose hover counts. The panel writes Tailwind's own classes: `group` on that block and `group-hover:` on the styled one. **Change: Smoothly** adds a short transition, for every state. Named groups (`group/card`) stay as you wrote them in the classes field.
+
 ### Classes on inner elements
 
 A block can let the user style some of its inner elements, not only its root: a carousel's arrows, a collection list's page links, the `empty` slot of a collection list. These elements are the block's **parts**. Each part's classes live in `block.partClassName`, by part name.
@@ -392,6 +396,16 @@ Other frontends: `loadTheme(payload)` from `payload-canvas/react/server` returns
 **Caching.** `ThemeStyle` reads the global once per request, never from Next's data cache. The read sits in its own `<Suspense>` boundary, so it works with Next's Cache Components; see [Cache Components](./rendering.md#cache-components) to keep the theme in the static shell. After each save the plugin calls `revalidateTag(<cacheTag>, { expire: 0 })` and `revalidatePath('/', 'layout')`, so statically rendered pages render again with the new theme. Tag your own cached theme reads with the cache tag. Saves with `context: { disableRevalidate: true }` (seed scripts) skip this.
 
 **Styles panel.** The color swatches read the canvas, so they show the theme's colors. The Font list shows the theme's families ("Inter", not `var(--font-sans)`).
+
+### Colour schemes
+
+A colour scheme is a second set of the theme's colours, for example a dark one. Add it in the Theme global under **Colour schemes**: give it a name and save. With no colours of its own it gets the opposite of the theme's colours (a dark version of a light theme), which you can then change. Up to 8 schemes.
+
+In the builder, select a section and pick the scheme under **Styles > Background > Scheme**. Its background, its text and every theme colour inside it follow (`bg-card`, `text-muted-foreground`, `border-border`, a button's `bg-primary`), so no block needs new classes. In a dark scheme the design variables use their dark value.
+
+The block gets the attribute `data-scheme="dark"` (`attrs: { data: { scheme: 'dark' } }` in a layout), and the theme's CSS sets the variables on it. Your own components can use the attribute too. Your app's CSS must read the variables where they are used, as shadcn/ui sets it up: `@theme inline { --color-primary: var(--primary) }`. With a plain `@theme` block, colours are fixed on `:root` and do not follow.
+
+The schemes are fields of the Theme global (`schemes`), so a production site needs a migration (`payload migrate:create`).
 
 ### Design variables
 
