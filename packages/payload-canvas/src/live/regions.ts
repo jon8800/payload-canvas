@@ -336,7 +336,9 @@ export async function writeRegionFields(req: PayloadRequest, options: RegionWrit
       let next: Doc = stored
       const touched = new Set<string>()
       for (const change of changes) {
-        const value = keepHidden(valueAtDocPath(stored, change.path), change.value)
+        // A JSON field is one value: a key left out of it was removed, not hidden.
+        const whole = regionFieldOf(regions, change.path)?.field
+        const value = whole?.path === change.path && whole.field.type === 'json' ? change.value : keepHidden(valueAtDocPath(stored, change.path), change.value)
         if (sameFieldValue(valueAtDocPath(next, change.path), value)) continue
         const result = setDocPath(next, change.path, value)
         if (!result.ok) {

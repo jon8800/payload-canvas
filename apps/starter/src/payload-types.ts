@@ -87,6 +87,8 @@ export interface Config {
     'payload-mcp-api-keys': PayloadMcpApiKey;
     'payload-mcp-oauth': PayloadMcpOauth;
     search: Search;
+    'builder-form-deliveries': BuilderFormDelivery;
+    'builder-form-delivery-attempts': BuilderFormDeliveryAttempt;
     'builder-templates': BuilderTemplate;
     'builder-sections': BuilderSection;
     'builder-classes': BuilderClass;
@@ -145,6 +147,8 @@ export interface Config {
     'payload-mcp-api-keys': PayloadMcpApiKeysSelect<false> | PayloadMcpApiKeysSelect<true>;
     'payload-mcp-oauth': PayloadMcpOauthSelect<false> | PayloadMcpOauthSelect<true>;
     search: SearchSelect<false> | SearchSelect<true>;
+    'builder-form-deliveries': BuilderFormDeliveriesSelect<false> | BuilderFormDeliveriesSelect<true>;
+    'builder-form-delivery-attempts': BuilderFormDeliveryAttemptsSelect<false> | BuilderFormDeliveryAttemptsSelect<true>;
     'builder-templates': BuilderTemplatesSelect<false> | BuilderTemplatesSelect<true>;
     'builder-sections': BuilderSectionsSelect<false> | BuilderSectionsSelect<true>;
     'builder-classes': BuilderClassesSelect<false> | BuilderClassesSelect<true>;
@@ -164,6 +168,7 @@ export interface Config {
   globals: {
     'site-settings': SiteSetting;
     'review-settings': ReviewSetting;
+    'builder-form-integrations': BuilderFormIntegration;
     'theme-settings': ThemeSetting;
     'builder-classes-sheet': BuilderClassesSheet;
     'builder-ai-settings': BuilderAiSetting;
@@ -172,6 +177,7 @@ export interface Config {
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'review-settings': ReviewSettingsSelect<false> | ReviewSettingsSelect<true>;
+    'builder-form-integrations': BuilderFormIntegrationsSelect<false> | BuilderFormIntegrationsSelect<true>;
     'theme-settings': ThemeSettingsSelect<false> | ThemeSettingsSelect<true>;
     'builder-classes-sheet': BuilderClassesSheetSelect<false> | BuilderClassesSheetSelect<true>;
     'builder-ai-settings': BuilderAiSettingsSelect<false> | BuilderAiSettingsSelect<true>;
@@ -1808,6 +1814,18 @@ export interface Form {
     };
     turnstileSiteKey?: string | null;
   };
+  /**
+   * Where the form sends each answer: [{ type, options, connection?, mapping?, onlyIf? }]. Types: slack, discord, mailchimp, brevo, hubspot, webhook. Never holds a key.
+   */
+  integrations?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   source?: {
     collection?: string | null;
     document?: string | null;
@@ -2381,6 +2399,7 @@ export interface PayloadMcpApiKey {
         | 'createForm'
         | 'editFormFields'
         | 'updateFormSettings'
+        | 'listIntegrationChoices'
         | 'listTemplates'
         | 'getBindingSources'
       )[]
@@ -2423,6 +2442,7 @@ export interface PayloadMcpApiKey {
         | 'createForm'
         | 'editFormFields'
         | 'updateFormSettings'
+        | 'listIntegrationChoices'
         | 'listTemplates'
         | 'getBindingSources'
       )[]
@@ -2502,6 +2522,47 @@ export interface Search {
       };
   excerpt?: string | null;
   slug?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-deliveries".
+ */
+export interface BuilderFormDelivery {
+  id: number;
+  key: string;
+  submission: string;
+  form?: string | null;
+  integration: string;
+  type: string;
+  label?: string | null;
+  status: string;
+  attempts: number;
+  tries: number;
+  round: number;
+  nextAt?: string | null;
+  detail?: string | null;
+  error?: string | null;
+  httpStatus?: number | null;
+  finishedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-delivery-attempts".
+ */
+export interface BuilderFormDeliveryAttempt {
+  id: number;
+  key: string;
+  delivery: string;
+  startedAt: string;
+  finishedAt?: string | null;
+  outcome?: string | null;
+  detail?: string | null;
+  httpStatus?: number | null;
+  nextAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -3749,6 +3810,7 @@ export interface FormsSelect<T extends boolean = true> {
             };
         turnstileSiteKey?: T;
       };
+  integrations?: T;
   source?:
     | T
     | {
@@ -3919,6 +3981,45 @@ export interface SearchSelect<T extends boolean = true> {
   doc?: T;
   excerpt?: T;
   slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-deliveries_select".
+ */
+export interface BuilderFormDeliveriesSelect<T extends boolean = true> {
+  key?: T;
+  submission?: T;
+  form?: T;
+  integration?: T;
+  type?: T;
+  label?: T;
+  status?: T;
+  attempts?: T;
+  tries?: T;
+  round?: T;
+  nextAt?: T;
+  detail?: T;
+  error?: T;
+  httpStatus?: T;
+  finishedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-delivery-attempts_select".
+ */
+export interface BuilderFormDeliveryAttemptsSelect<T extends boolean = true> {
+  key?: T;
+  delivery?: T;
+  startedAt?: T;
+  finishedAt?: T;
+  outcome?: T;
+  detail?: T;
+  httpStatus?: T;
+  nextAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -4184,6 +4285,26 @@ export interface ReviewSetting {
   createdAt?: string | null;
 }
 /**
+ * Connect the services your forms send answers to. Then choose them in a form, under Integrations.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-integrations".
+ */
+export interface BuilderFormIntegration {
+  id: number;
+  connections?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "theme-settings".
  */
@@ -4408,6 +4529,16 @@ export interface ReviewSettingsSelect<T extends boolean = true> {
   averageRating?: T;
   totalReviewCount?: T;
   lastSyncedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-form-integrations_select".
+ */
+export interface BuilderFormIntegrationsSelect<T extends boolean = true> {
+  connections?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -401,7 +401,7 @@ export default buildConfig({
       },
       exclude: {
         collections: ['users', 'form-submissions', 'exports', 'imports', 'search'],
-        globals: ['theme-settings'],
+        globals: ['theme-settings', 'builder-form-integrations'],
       },
       // `forms: true` adds the form tools (listForms, getForm, createForm, editFormFields, updateFormSettings).
       customTools: builderMcpTools({ blocks: builderBlocks, sections: sectionLibrary, collections: builderCollections, forms: true }),
@@ -446,6 +446,9 @@ export default buildConfig({
       // Users with the Editor role get content mode: they change text, images and links, not the design.
       editor: { openInBuilder: true, canEditDesign: ({ user }) => isDesigner(user) },
       // The form builder: forms open in the same full-screen builder (fields left, preview, settings right).
+      // Each form can send its answers to Slack, Discord, Mailchimp, Brevo, HubSpot or a webhook (its
+      // Integrations settings). An admin adds the keys under Settings → Form integrations, or the server
+      // environment has them (see .env.example). Your own service: `forms: { integrations: { providers } }`.
       forms: true,
       // @feature:ai
       // AI assistant in the editor. BUILDER_AI_FAKE=1 (dev only) plays a scripted model. Else OpenRouter:

@@ -4,7 +4,7 @@ Edit the forms of the official [`@payloadcms/plugin-form-builder`](https://paylo
 
 - **Left:** the form's fields in Layers. Drag to reorder. The Blocks tab adds a field of any type the form-builder plugin offers. Duplicate and delete work as for blocks.
 - **Centre:** a live preview of the form alone, rendered by your app's own form component, so it matches the site. A click on a field selects it.
-- **Right:** the selected field's settings with Payload's own inputs, on up to three tabs: **Field** (name, label, description, placeholder, default value, options, label visibility, radio display), **Validation** (required, error message, file types, size and number of files) and **Conditions** (display conditions). The settings hold only content and behaviour. Looks, the width too, are the field's classes in the **Styles** panel, as for any block: see [Field width](#field-width). With no field selected, the panel shows the form's settings in sections that fold: **General** (title, submit button label), **After submit** (confirmation type, message, redirect) and **Mail** (the emails). Any other top-level `group` field of the forms collection (for example spam protection settings) gets a section of its own.
+- **Right:** the selected field's settings with Payload's own inputs, on up to three tabs: **Field** (name, label, description, placeholder, default value, options, label visibility, radio display), **Validation** (required, error message, file types, size and number of files) and **Conditions** (display conditions). The settings hold only content and behaviour. Looks, the width too, are the field's classes in the **Styles** panel, as for any block: see [Field width](#field-width). With no field selected, the panel shows the form's settings in sections that fold: **General** (title, submit button label), **After submit** (confirmation type, message, redirect) **Mail** (the emails) and **Integrations** (Slack, Mailchimp, a webhook and more, see [Integrations](#integrations)). Any other top-level `group` field of the forms collection (for example spam protection settings) gets a section of its own.
 - **No sections:** form fields are not page sections, so the form builder has no Sections tab and no "Save as section…".
 - **Top bar:** title, save state, undo and redo, and **All fields** for Payload's own edit screen. Each change saves at once (forms have no drafts).
 - **Styles:** a field's looks (its box, label, input, help text, error, options) are edited in the Styles panel, as on pages. They are stored in the field's hidden `cssClass` and `partClasses`.
@@ -297,7 +297,7 @@ In the builder, each of these inputs has an **Insert field** menu with the form'
 
 ## AI agents edit forms
 
-`builderMcpTools({ forms: true })` (the same value as the plugin's `forms`) adds five MCP tools:
+`builderMcpTools({ forms: true })` (the same value as the plugin's `forms`) adds six MCP tools:
 
 | Tool | Does |
 |---|---|
@@ -305,14 +305,16 @@ In the builder, each of these inputs has an **Insert field** menu with the form'
 | `getForm` | One form: its fields in order (type, name, label, required, className (its classes, width included), options, message text, display conditions and `shows`, the conditions in words), the field types this site offers, the settings and a guide. Includes unsaved edits of people who have the form open. |
 | `createForm` | A new form with its fields and settings. |
 | `editFormFields` | Changes the fields, in order, all or nothing: `add { type, values, index? }`, `update { field, values, unset? }`, `move { field, index }`, `remove { field }`, `setConditions { field, conditions }`. `field` is the name or the id. |
-| `updateFormSettings` | Title, submit button, confirmation, redirect, emails and other settings groups (spam protection). |
+| `updateFormSettings` | Title, submit button, confirmation, redirect, emails, integrations and other settings groups (spam protection). |
+| `listIntegrationChoices` | The choices of an integration, read from the service: Mailchimp audiences, Brevo lists, contact fields. |
 
 - Field changes are commits to the form's live session, as in the form builder. An open builder shows each change at once, and the form saves about a second later.
 - Settings save through the same code as the settings panel (Payload's Local API as the key's user, with the document's write gate). An open builder reloads them.
+- Agents see each integration, whether it is ready, and the connections by name. They never see or set a key: an admin adds it.
 - Agents send rich text (a message field, the confirmation message, email bodies) as plain text, one paragraph per line, and read it back as plain text.
 - The tools check names (letters, digits and `_`, unique in the form) and conditions (a rule names another field of the form). A new field without a name gets one from its label ("Company size" becomes `company_size`); options sent as strings get a value from the label. Renaming a field renames it in the other fields' rules.
 - The tool descriptions explain the field types and the condition format: `{ match: "all" | "any", rules: [{ field, operator, value }] }`, operators `equals`, `notEquals`, `contains`, `isEmpty`, `isNotEmpty`.
-- The editor's AI assistant has the same field changes in the form builder (`getForm`, `editFormFields`), with a prompt and suggestions for forms.
+- The editor's AI assistant has the same field changes in the form builder (`getForm`, `editFormFields`), with a prompt and suggestions for forms. It also reads and sets the form's integrations (`getFormIntegrations`, `setFormIntegrations`); these save at once, outside the undo.
 - `formFieldOps(layout, changes, definitions)` (pure, in `payload-canvas/forms`) turns the changes into builder operations, for your own tools.
 
 ## Spam protection
@@ -348,6 +350,140 @@ Your form sends the checks' values next to the answers: `{ form, submissionData,
   formOverrides: { fields: ({ defaultFields }) => [...defaultFields, spamProtectionField({ defaults: spamDefaults })] },
   formSubmissionOverrides: { hooks: { beforeValidate: [formSpamProtection({ defaults: spamDefaults, trustedIpHeader: 'x-forwarded-for' }), formSubmissionConditions()] } },
   ```
+
+## Integrations
+
+A form can send each answer to other services: **Slack**, **Discord**, **Mailchimp**, **Brevo**, **HubSpot**, or any address with a **Webhook** (Zapier, Make, n8n, your own server). It is on when `forms` is on. It adds a field, a global and two hidden collections, so create a migration (`pnpm payload migrate:create`) before you deploy.
+
+### Set it up (editors)
+
+1. Open the form (or the Form block on a page). In its settings, open **Integrations** and click **Add integration**.
+2. The first time, click **Connect Slack** (or the other service). An admin pastes the key there once, with the steps on the screen. Every form can then use it.
+3. Choose the options, for example the Mailchimp audience. Under **What goes where** the form's fields are matched for you: change a line only when it is wrong.
+4. Click **Send a test**. You see the service's real answer.
+
+- **When to send:** with a tick box in the form, an integration can send only the answers where it is ticked. Use it for a newsletter.
+- **A form on a page** sends to a new integration after you publish the page, like its other settings.
+- **Mailchimp** asks new people to confirm by email first (you can turn that off). A person who unsubscribed is never subscribed again without confirming.
+- **Webhook:** paste the address in the form. To sign requests or add headers, save the webhook under **Form integrations** instead, and choose it in the form.
+
+### See what was sent
+
+A submission shows **Sent to**, with each service, its status and the service's own error text. **Send again** sends it once more, with the form's settings of now. The list of submissions has the same in its **Sent to** column (add it under Columns when your site sets its own columns).
+
+- A visitor never waits for a service. Sending starts after the answer is stored.
+- When a service is busy or down (no connection, 429, 5xx), the site tries again after 30 seconds, 2 minutes, 10 minutes, 1 hour and 6 hours. A refused request (a wrong key, a bad address) is not tried again.
+- Answers that the spam checks refuse are not stored, so they are not sent.
+
+### Keys
+
+Keys live in the global **Form integrations** (slug `builder-form-integrations`), encrypted with Payload's `secret`. They are never sent to the browser or to AI agents. When the `secret` changes, paste them again.
+
+The server environment works too. A service whose key is set there shows as connected:
+
+| Service | Variable |
+|---|---|
+| Slack | `SLACK_WEBHOOK_URL` |
+| Discord | `DISCORD_WEBHOOK_URL` |
+| Mailchimp | `MAILCHIMP_API_KEY` |
+| Brevo | `BREVO_API_KEY` |
+| HubSpot | `HUBSPOT_ACCESS_TOKEN` (a service key, or the token of an older private app) |
+
+### Options
+
+```ts
+websiteBuilder({
+  forms: {
+    integrations: {
+      // Add your own service, or return a shorter list.
+      providers: (builtIn) => [...builtIn, crm],
+      // Who may open the keys. Default: every admin user.
+      settings: { access: ({ req }) => isAdmin(req.user) },
+    },
+  },
+})
+```
+
+| Option | Default | |
+|---|---|---|
+| `providers` | the six services | A list, or a function that gets the built-in ones. |
+| `settings` | | `slug`, `access` and `admin` of the global with the keys. |
+| `allowPrivateNetworks` | `false` | Webhooks to private, local and cloud metadata addresses are refused, also after a redirect. `true` allows them all; a list allows these host names (they may use `http` too). |
+| `shouldSend` | | `({ submission, form, req }) => boolean`. Return false for a submission your own check marked as spam. |
+| `timeoutMs`, `maxAttempts` | `10000`, `6` | Longest wait for one request, and the tries of one delivery. |
+| `siteUrl` | `serverURL` | The address of links in messages. Without one, messages have no link to the admin. |
+| `deliveries` | | `slug` and `attemptsSlug` of the two hidden collections of the log. |
+
+`forms: { integrations: false }` turns it all off.
+
+- **An import or a seed** should not send old answers. Create them with `context: { [SKIP_FORM_INTEGRATIONS_CONTEXT]: true }` (from `payload-canvas`).
+- **Several servers** can share the database: each try is claimed there, so only one sends it. When a server stops in the middle of a request, the try is repeated with the same id. Slack and Discord cannot drop such a repeat; the others can.
+- **After a restart** the server goes on when Payload starts, which in Next is the first request that uses it. Where no server keeps running (serverless), call `processFormDeliveries(payload)` from a cron job.
+- **Files** are sent as links to your private upload collection. Whoever opens one has to be signed in, as before.
+
+### What a webhook gets
+
+```json
+{
+  "event": "form.submitted",
+  "id": "msg_75ebb9cd71e6…",
+  "test": false,
+  "createdAt": "2026-12-24T11:09:11.725Z",
+  "form": { "id": "18", "title": "Contact" },
+  "submission": { "id": "32", "url": "https://example.com/admin/collections/form-submissions/32" },
+  "page": "https://example.com/contact",
+  "answers": { "name": "Ada Lovelace", "email": "ada@example.com", "terms": true },
+  "fields": [{ "name": "name", "label": "Your name", "type": "text", "value": "Ada Lovelace" }],
+  "files": [{ "field": "cv", "name": "cv.pdf", "url": "https://example.com/api/form-files/file/cv.pdf" }]
+}
+```
+
+Any 2xx status counts as received. Requests carry `webhook-id` (the same for each try, so you can drop repeats) and `webhook-timestamp`. With a signing secret they also carry `webhook-signature`, as in [Standard Webhooks](https://www.standardwebhooks.com): `v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<body>`. The key is the base64 part after `whsec_`, or the secret as it is without that prefix. Check it with the raw body, and refuse an old timestamp:
+
+```ts
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+const body = await request.text()
+const id = request.headers.get('webhook-id')
+const time = request.headers.get('webhook-timestamp')
+const key = Buffer.from(process.env.WEBHOOK_SECRET.replace('whsec_', ''), 'base64')
+const expected = Buffer.from(`v1,${createHmac('sha256', key).update(`${id}.${time}.${body}`).digest('base64')}`)
+const given = Buffer.from(request.headers.get('webhook-signature') ?? '')
+const valid = given.length === expected.length && timingSafeEqual(given, expected) && Math.abs(Date.now() / 1000 - Number(time)) < 300
+```
+
+### Your own service
+
+```ts
+import { integrationError, type FormIntegration } from 'payload-canvas/forms'
+
+export const crm: FormIntegration = {
+  type: 'crm',
+  label: 'Our CRM',
+  description: 'Create a lead.',
+  credentials: [{ name: 'token', label: 'API token', required: true, env: 'CRM_TOKEN' }],
+  options: [{ name: 'team', label: 'Team', type: 'select', choices: [{ label: 'Sales', value: 'sales' }] }],
+  // The fields that take answers. `kind` helps the matching.
+  targets: [
+    { key: 'email', label: 'Email', kind: 'email', required: true },
+    { key: 'name', label: 'Name', kind: 'fullName' },
+  ],
+  async send({ mapped, options, credentials, idempotencyKey, fetch }) {
+    const response = await fetch('https://crm.example.com/api/leads', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${credentials.token}`, 'content-type': 'application/json', 'idempotency-key': idempotencyKey },
+      body: JSON.stringify({ ...mapped, team: options.team }),
+    })
+    if (!response.ok) throw await integrationError('Our CRM', response)
+    return { detail: 'Created a lead.' }
+  },
+}
+```
+
+- Use the `fetch` it gets: it has the time limit and refuses private addresses.
+- `integrationError` puts the service's own words in the log, and tries again on 429 and 5xx. Throw a `FormIntegrationError` to decide yourself (`retry`).
+- Return `{ skipped: 'why' }` when an answer is not for the service. `submission` holds every answer, for a service without `targets`.
+- `load` on a select option and `loadTargets` read choices from the service. `check` is the **Check connection** button.
 
 ## Render forms with your own components
 
