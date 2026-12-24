@@ -24,6 +24,8 @@ import { dropAt, endSmoothDrag, isSmoothDrag, MAKE_ROOM_EASING, SETTLE_EASING, s
 import { Inspector } from './Inspector'
 import { CommentsOrInspector } from './comments/CommentsPanel'
 import { useCommentFromURL } from './comments/useCommentFromURL'
+import { useRunningTestWarning } from './abtest/AbTestPanel'
+import { useBlockFromURL } from './abtest/useBlockFromURL'
 import { EditorBody } from './layout/EditorBody'
 import { LeftPanel } from './layout/LeftPanel'
 import { selectLeftTab } from './layout/leftTabs'
@@ -161,6 +163,8 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
   useTemplateController(runtime)
   useComponentRefresh(runtime)
   useCommentFromURL(runtime)
+  useBlockFromURL(runtime)
+  useRunningTestWarning(runtime)
   useEffect(() => runtime.assistant?.setDocument(config.collection, docId), [runtime, config.collection, docId])
   useEffect(() => () => runtime.assistant?.stop(), [runtime])
   // The hidden thumbnail iframe goes with the editor.

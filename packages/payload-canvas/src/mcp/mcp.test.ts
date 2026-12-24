@@ -119,6 +119,9 @@ describe('builderMcpTools', () => {
         'getClass:read',
         'upsertClass:update',
         'deleteClass:delete',
+        'createAbTest:update',
+        'getAbTestResults:read',
+        'pickAbTestWinner:update',
       ],
     )
     for (const t of tools) {

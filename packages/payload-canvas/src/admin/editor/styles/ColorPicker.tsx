@@ -104,7 +104,7 @@ function Swatch({ color, alpha, size }: { color: string | null; alpha?: number |
 
 export function ColorField({ prop }: { prop: string }) {
   const { tokens } = useStyles()
-  const { def, value, isSet, set } = useProp(prop)
+  const { def, value, isSet, set, mixed } = useProp(prop)
   const pop = usePopover('auto')
   // Resolve once for the button swatch too. Cheap: only var() values touch the iframe.
   const swatches = useSwatchColors(tokens.colors)
@@ -123,7 +123,7 @@ export function ColorField({ prop }: { prop: string }) {
         onClick={(e) => pop.toggle(e.currentTarget)}
       >
         <Swatch color={value ? swatchFor(value.value, swatches, tokens.colors) : null} alpha={current?.alpha} />
-        <span className="builder-styles__color-text">{arbitraryText(current?.color ?? '') ?? (text || '–')}</span>
+        <span className="builder-styles__color-text">{arbitraryText(current?.color ?? '') ?? (text || (mixed ? 'Mixed' : '–'))}</span>
       </button>
       <Popover {...pop.props} label={def.label} className="builder-styles__popover--color">
         {pop.open && (

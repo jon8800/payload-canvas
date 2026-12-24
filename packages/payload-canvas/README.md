@@ -110,6 +110,7 @@ Add the definition to `blocks` (`[...defaultBlocks(), pricing]`), and give `comp
 | [Styling](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/styling.md) | Classes, shared classes, the theme and design variables |
 | [Animations](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/animations.md) | Entrance, hover, press, scroll and loop |
 | [Templates and dynamic content](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/templates.md) | One layout for every post, bound fields, collection lists, conditions |
+| [A/B tests](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/ab-testing.md) | Test another version of a section, read the result, use the winner |
 | [Forms](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/forms.md) | The form builder, forms on pages, spam protection, submissions |
 | [Rendering on your site](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/rendering.md) | Page parts, your own frame, static pages, Cache Components |
 | [Server components in the canvas](https://github.com/jon8800/payload-canvas/blob/main/docs/guide/server-blocks.md) | Blocks that load data |

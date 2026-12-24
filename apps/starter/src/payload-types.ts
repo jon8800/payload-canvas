@@ -93,6 +93,8 @@ export interface Config {
     'builder-sections': BuilderSection;
     'builder-classes': BuilderClass;
     'builder-comments': BuilderComment;
+    'builder-ab-tests': BuilderAbTest;
+    'builder-ab-counts': BuilderAbCount;
     'reference-index': ReferenceIndex;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -153,6 +155,8 @@ export interface Config {
     'builder-sections': BuilderSectionsSelect<false> | BuilderSectionsSelect<true>;
     'builder-classes': BuilderClassesSelect<false> | BuilderClassesSelect<true>;
     'builder-comments': BuilderCommentsSelect<false> | BuilderCommentsSelect<true>;
+    'builder-ab-tests': BuilderAbTestsSelect<false> | BuilderAbTestsSelect<true>;
+    'builder-ab-counts': BuilderAbCountsSelect<false> | BuilderAbCountsSelect<true>;
     'reference-index': ReferenceIndexSelect<false> | ReferenceIndexSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -2389,11 +2393,15 @@ export interface PayloadMcpApiKey {
         | 'applyOperations'
         | 'validateLayout'
         | 'getPreviewUrl'
+        | 'getTransferGuide'
         | 'generateImage'
         | 'listClasses'
         | 'getClass'
         | 'upsertClass'
         | 'deleteClass'
+        | 'createAbTest'
+        | 'getAbTestResults'
+        | 'pickAbTestWinner'
         | 'listForms'
         | 'getForm'
         | 'createForm'
@@ -2432,11 +2440,15 @@ export interface PayloadMcpApiKey {
         | 'applyOperations'
         | 'validateLayout'
         | 'getPreviewUrl'
+        | 'getTransferGuide'
         | 'generateImage'
         | 'listClasses'
         | 'getClass'
         | 'upsertClass'
         | 'deleteClass'
+        | 'createAbTest'
+        | 'getAbTestResults'
+        | 'pickAbTestWinner'
         | 'listForms'
         | 'getForm'
         | 'createForm'
@@ -2626,6 +2638,52 @@ export interface BuilderComment {
   editedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * Every A/B test of the site. Make one in the builder: select a block, open its menu and choose “Test another version”.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-tests".
+ */
+export interface BuilderAbTest {
+  id: number;
+  name?: string | null;
+  pageTitle?: string | null;
+  /**
+   * What visitors get now, from the published page.
+   */
+  status?: ('draft' | 'running' | 'finished') | null;
+  goal?: ('click' | 'block' | 'form' | 'visit' | 'event') | null;
+  startedAt?: string | null;
+  endedAt?: string | null;
+  resetAt?: string | null;
+  key: string;
+  blockId?: string | null;
+  pageCollection?: string | null;
+  pageId?: string | null;
+  versions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-counts".
+ */
+export interface BuilderAbCount {
+  id: number;
+  test: string;
+  version: string;
+  day: string;
+  visitors: number;
+  conversions: number;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2861,6 +2919,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'builder-comments';
         value: number | BuilderComment;
+      } | null)
+    | ({
+        relationTo: 'builder-ab-tests';
+        value: number | BuilderAbTest;
+      } | null)
+    | ({
+        relationTo: 'builder-ab-counts';
+        value: number | BuilderAbCount;
       } | null)
     | ({
         relationTo: 'reference-index';
@@ -4101,6 +4167,37 @@ export interface BuilderCommentsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-tests_select".
+ */
+export interface BuilderAbTestsSelect<T extends boolean = true> {
+  name?: T;
+  pageTitle?: T;
+  status?: T;
+  goal?: T;
+  startedAt?: T;
+  endedAt?: T;
+  resetAt?: T;
+  key?: T;
+  blockId?: T;
+  pageCollection?: T;
+  pageId?: T;
+  versions?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-ab-counts_select".
+ */
+export interface BuilderAbCountsSelect<T extends boolean = true> {
+  test?: T;
+  version?: T;
+  day?: T;
+  visitors?: T;
+  conversions?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "reference-index_select".
  */
 export interface ReferenceIndexSelect<T extends boolean = true> {
@@ -4471,10 +4568,10 @@ export interface BuilderClassesSheet {
  */
 export interface BuilderAiSetting {
   id: number;
-  chatApiKey?: string | null;
   /**
-   * Used for image generation. It wins over OPENROUTER_API_KEY in the server environment. Saved encrypted. Nobody can read it back here.
+   * Used for the AI assistant and image generation. It wins over OPENROUTER_API_KEY in the server environment. Saved encrypted. Nobody can read it back here.
    */
+  chatApiKey?: string | null;
   imageApiKey?: string | null;
   keyStatus?:
     | {

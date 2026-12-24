@@ -61,16 +61,21 @@ function InvalidUrl({ attributes, className }: { attributes: Record<string, stri
  *   that opens the video with sound in a modal dialog) render client parts from `./VideoModes`.
  * - `focal` (the block's own focal point) wins over the poster's.
  */
-export function Video({ props, className, attributes, partAttributes, mode, canvasMode }: BlockComponentProps) {
+export function Video({ props, className, attributes: own, partAttributes, mode, canvasMode, lazy }: BlockComponentProps) {
   const canvas = mode === 'canvas' || canvasMode !== undefined
   const settings = videoSettingsOf(props)
   // The canvas never autoplays: editing stays calm.
   const options = { autoplay: settings.autoplay && !canvas, loop: settings.loop, muted: settings.muted, controls: settings.controls }
   const hidden = decorativeAttributes(settings.decorative)
   const posterDoc = isDoc(props.poster) ? props.poster : undefined
-  const poster = posterDoc ? (posterDoc.url as string) : undefined
-  const focal = focalStyle(posterDoc, props.focal)
+  const posterUrl = posterDoc ? (posterDoc.url as string) : undefined
   const playback = playbackOf(props)
+  // In a running A/B test the poster waits in an attribute until the visitor gets this version
+  // (`AbTest` sets it): the browser loads the poster of a hidden video too.
+  const waits = lazy === true && posterUrl !== undefined && playback !== 'dialog'
+  const poster = waits ? undefined : posterUrl
+  const attributes: BlockElementAttributes = waits ? ({ ...own, 'data-ab-poster': posterUrl } as unknown as BlockElementAttributes) : own
+  const focal = focalStyle(posterDoc, props.focal)
   const modes = { props, className, attributes, partAttributes, poster, focal, autoplay: settings.autoplay }
 
   // A missing source means the default ("upload"), unless only a URL is set.
@@ -157,7 +162,7 @@ export function Video({ props, className, attributes, partAttributes, mode, canv
       muted={video.muted}
       controls={video.controls}
       playsInline
-      preload={videoPreload(settings.priority)}
+      preload={lazy ? 'none' : videoPreload(settings.priority)}
       style={mergeStyle(attributes.style, video.style)}
     >
       {sources.map((source) => (

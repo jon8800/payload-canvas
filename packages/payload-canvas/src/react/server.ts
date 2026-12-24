@@ -17,4 +17,6 @@ export { pageCssHash, prunePageCss, PAGE_CSS_KEEP_MS, PAGE_CSS_PATH } from '../c
 export { PAGE_CSS_PRECEDENCE } from './render/ActiveStylesheet'
 
 export { compilePageCss, pageCssLink, type PageCssLinkOptions, type PageCssPart, type PageCssProps } from './page/pageCss'
+export { AbTestScript, type AbTestScriptProps } from './abtests/AbTestScript'
+export { AB_TEST_SCRIPT_HASHES } from '../abtests/scripts'
 export { BuilderHead, BuilderPage, loadPage, type BuilderHeadProps, type BuilderPageProps, type LoadPageArgs } from './page/BuilderPage'

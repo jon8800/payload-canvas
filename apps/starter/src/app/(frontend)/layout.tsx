@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 
 import { getServerSideURL } from '@/utilities/getURL'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
-import { ClassesStyle, ThemeStyle } from 'payload-canvas/react/server'
+import { AbTestScript, ClassesStyle, ThemeStyle } from 'payload-canvas/react/server'
 import config from '@payload-config'
 import { getPayload } from 'payload'
 
@@ -24,6 +24,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ThemeStyle payload={payload} />
         {/* The editable classes: after the site's CSS and the theme, before each page's CSS. */}
         <ClassesStyle payload={payload} />
+        {/* A/B tests: counts goals that visitors reach on another page. Nothing without such a test. */}
+        <AbTestScript payload={payload} />
       </head>
       <body className="font-sans antialiased">{children}</body>
     </html>

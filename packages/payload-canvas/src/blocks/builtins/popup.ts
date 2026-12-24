@@ -37,24 +37,6 @@ export function popupBlock(): BlockDefinition {
     category: 'Interactive',
     fields: [
       {
-        name: 'label',
-        type: 'text',
-        label: 'Name for screen readers',
-        localized: true,
-        admin: { placeholder: 'Empty: the first heading inside' },
-      },
-      {
-        name: 'anchor',
-        type: 'text',
-        label: 'Open from links to #',
-        admin: { placeholder: 'newsletter', custom: { builderContent: false } },
-        custom: {
-          ai: {
-            description: 'Links to "#" plus this name open the popup too.',
-          },
-        },
-      },
-      {
         name: 'openWhen',
         type: 'select',
         label: 'Open by itself',
@@ -84,7 +66,7 @@ export function popupBlock(): BlockDefinition {
         ],
         admin: { description: 'After a visitor sends a form in the popup, it never opens by itself again.', custom: { builderCondition: OPENS_ITSELF } },
       },
-      { name: 'openDays', type: 'number', label: 'Days until then', defaultValue: 7, min: 1, max: 365, admin: { custom: { builderCondition: { all: [OPENS_ITSELF, { field: 'openRepeat', equals: 'days' }] } } } },
+      { name: 'openDays', type: 'number', label: 'Days to wait', defaultValue: 7, min: 1, max: 365, admin: { custom: { builderCondition: { all: [OPENS_ITSELF, { field: 'openRepeat', equals: 'days' }] } } } },
       {
         name: 'openPages',
         type: 'textarea',
@@ -95,6 +77,24 @@ export function popupBlock(): BlockDefinition {
           description: 'One address per line. * stands for anything, ! leaves a page out. Empty: every page that has this popup (put it in the footer to have it on the whole site).',
           custom: { builderCondition: OPENS_ITSELF, builderContent: false },
         },
+      },
+      {
+        name: 'anchor',
+        type: 'text',
+        label: 'Open from links to #',
+        admin: { placeholder: 'newsletter', custom: { builderContent: false } },
+        custom: {
+          ai: {
+            description: 'Links to "#" plus this name open the popup too.',
+          },
+        },
+      },
+      {
+        name: 'label',
+        type: 'text',
+        label: 'Name for screen readers',
+        localized: true,
+        admin: { placeholder: 'Empty: the first heading inside' },
       },
       labelsField(POPUP_LABELS, { closeLabel: 'Close button' }),
     ],

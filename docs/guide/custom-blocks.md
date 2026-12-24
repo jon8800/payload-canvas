@@ -155,6 +155,10 @@ export function ProductScene({ props, className, attributes }: BlockComponentPro
 
 A server component cannot call hooks. When the canvas renders a block on the server (see [Server components in the canvas](./server-blocks.md#server-components-in-the-canvas)), the component gets the same value as its `canvasMode` prop: `'canvas'` or `'thumbnail'`. On the site the prop is missing. A component made with `fromPayloadComponent` gets it as `builder.canvasMode`, so a `{ block, context }` component can pass it on: `props: (block, context, builder) => ({ block, context: { ...context, mode: builder.canvasMode ?? 'site' } })`. Client components inside a server block call `useCanvasMode()` as usual.
 
+## Inside an A/B test: `lazy`
+
+A component inside a version of a running [A/B test](./ab-testing.md) gets `lazy: true`. The visitor may never see it, so load nothing ahead: no eager images, no preloads.
+
 ## Interactive blocks on the canvas
 
 A tab, a slide or a popup keeps some content out of view. On the canvas, an editor must still reach that content, and must still use the block's buttons. `payload-canvas/react` has three tools for this:

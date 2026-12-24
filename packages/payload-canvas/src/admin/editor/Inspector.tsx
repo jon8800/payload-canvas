@@ -42,6 +42,8 @@ import { RegionPane } from './regions/RegionPane'
 import { FramePartPane } from './parts/FramePartPane'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { ComponentBanner, ComponentValuesPanel } from './sections/ComponentFields'
+import { AB_TEST_BLOCK } from '../../abtests/shared'
+import { AbTestBanner, AbTestPanel, AbTestSettings, isAbBlock } from './abtest/AbTestPanel'
 
 // Panels most sessions never open load when they do. A pause of a few milliseconds, once.
 const AssistantPanel = lazy(() => import('./assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })))
@@ -212,12 +214,16 @@ function BlockPane() {
       <BlockHeader block={block} />
       <BlockProblems blockId={block.id} />
       <EditingBanner blockId={block.id} />
+      <AbTestBanner blockId={block.id} />
       <LocaleNote blockId={block.id} tab={tab} />
       {/* A Payload blocks field holds the blocks' own fields only: no tabs, the content shows; blocks with class keys add Styles. */}
       {!contentMode && tabs.length > 1 && <Tabs value={tab} onChange={setTab} options={tabs.map((id) => ({ id, label: TAB_LABELS[id] }))} />}
-      {tab === 'content' && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && <AbTestPanel block={block} />}
+      {tab === 'content' && !isAbBlock(block.type) && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && !contentMode && <BlockContentFields block={block} />}
+      {tab === 'content' && block.type === AB_TEST_BLOCK && <AbTestSettings block={block} />}
       {tab === 'content' && block.type === SECTION_REF_BLOCK && <ComponentValuesPanel block={block} />}
-      {tab === 'content' && !contentMode && !tabs.includes('styles') && <NoStylesNote type={block.type} styled={styled} />}
+      {tab === 'content' && !contentMode && !tabs.includes('styles') && !isAbBlock(block.type) && <NoStylesNote type={block.type} styled={styled} />}
       {tab === 'styles' && <StyleFields block={block} />}
       {tab === 'motion' && (
         <Suspense fallback={null}>

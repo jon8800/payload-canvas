@@ -1,6 +1,7 @@
 // Names for blocks in the outline, the breadcrumbs, the inspector and the publish problems.
 // Pure functions: the type label comes from the caller (the block definition's `label`).
 
+import { AB_TEST_BLOCK } from '../../abtests/shared'
 import { FORM_BLOCK, isFormFieldType } from '../../forms/pageForms'
 import { iconLabel } from '../../blocks/builtins/icon'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
@@ -155,6 +156,7 @@ function makePreview(block: Block): string {
       // message field has neither: it shows the start of its rich text. A form shows its title.
       if (isFormFieldType(block.type)) return clip(str('label') || str('name') || (typeof props.message === 'string' ? props.message.trim() : lexicalText(props.message).trim()))
       if (block.type === FORM_BLOCK) return clip(str('title'))
+      if (block.type === AB_TEST_BLOCK && str('name')) return clip(str('name'))
       if (childrenOf(block).length > 0) return innerTitle(block)
       return clip(str('text') || str('label') || str('quote') || str('title') || str('alt'))
   }

@@ -9,6 +9,8 @@ import { localeLabel } from '../core/locale'
 import { sectionVersions } from '../core/sections'
 import type { BlockDefinition, Layout, LocaleSettings, SectionDefinition, StyleTokens, TemplateContext, ThemeToken } from '../core/types'
 import { BINDINGS_GUIDE, describeBlock, layoutGuide, outline } from '../mcp/shared'
+import { AB_TESTS_GUIDE } from '../abtests/agent'
+import { AB_TEST_BLOCK } from '../abtests/shared'
 import { componentProperties } from '../core/components'
 import { formFieldTypes, FORM_FIELDS_GUIDE } from '../forms/fieldOps'
 
@@ -157,6 +159,7 @@ RICH TEXT
     stylingGuide(catalog.tokens),
     layoutGuide('the block catalog'),
     ANIMATIONS_GUIDE,
+    ...(catalog.blocks.some((block) => block.type === AB_TEST_BLOCK) ? [`A/B TESTS\n${AB_TESTS_GUIDE}\nYou cannot publish: tell the user to press Start test in the test's panel.`] : []),
     ...(catalog.bindings ? [BINDINGS_GUIDE] : []),
     `BLOCK CATALOG (JSON). Every block type you can use, with its props, slots, description and an example. getBlockSchema returns the exact JSON Schema of one type.\n${JSON.stringify(catalog.blocks.map(describeBlock))}`,
     sectionCatalog(catalog.sections, catalog.savedSections === true),

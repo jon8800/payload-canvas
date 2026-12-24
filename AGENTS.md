@@ -50,6 +50,7 @@ payload-toolkit/                 # the repo folder
       src/protocol/          #   postMessage protocol between editor and canvas iframe
       src/admin/             #   editor UI (Payload-native, plain CSS, no Tailwind); server/ holds the full-screen view (RSC)
       src/plugin/            #   websiteBuilder(): fields, save hook, builder view + tab, templates collection, endpoints
+      src/abtests/           #   A/B tests: blocks, inline scripts, split, statistics, count endpoint, sync, MCP tools
       src/ai/                #   AI assistant loop, chat and image adapters
       src/theme/             #   the Theme global and its CSS output
       src/migrate/           #   migrating existing Payload `blocks` fields into layouts
@@ -74,6 +75,7 @@ Builder rules that are easy to break:
 - `websiteBuilder()` must come after every plugin that moves fields (into tabs or groups), so the layout field stays top-level. The starter's `statusBadges()` runs after it: it only adds a list cell to `_status`.
 - Block components receive only plain data (links arrive pre-resolved), so custom blocks may be client components. Never pass functions as component props.
 - Generated layout CSS is scoped to block elements (`.flex:where(.builder-css)`); `RenderLayout` adds `builder-css` to every block's `className`. App components need no `classes` list (the app's own CSS covers them). Only a component from a package the app's CSS does not scan lists its classes in `classes` and puts `builder-css` (`BUILDER_CSS_CLASS`) on those elements.
+- The inline scripts of A/B tests (`src/abtests/scripts.ts`) are plain text with published hashes for a Content Security Policy. A change needs new hashes (the test prints them) and a line in the changelog. `visitor.ts` holds the same rules for navigation inside the app: change both.
 - Exactly one copy of `@payloadcms/ui` / `next` may be installed. After any dependency change, check that `readlink -f packages/payload-canvas/node_modules/@payloadcms/ui apps/starter/node_modules/@payloadcms/ui` all point to one `.pnpm` folder. The root `@babel/core` + `babel-plugin-macros` devDependencies exist only for this.
 - If Turbopack reports "Module not found" for a file that exists (after renames), restart the dev server.
 

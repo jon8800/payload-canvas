@@ -62,6 +62,7 @@ websiteBuilder({
 | `references` | `{ field?, usedIn?, protectDelete?, maxListed? } \| false` | Which media and documents each layout uses: "Used in" lists and delete protection. On by default. `false` turns it off. See [References and Used in](./references.md#references-and-used-in). |
 | `forms` | `{ collection?, integrations? } \| boolean` | The form builder for the forms of `@payloadcms/plugin-form-builder` (add that plugin first). Default slug `forms`. `integrations`: sending answers to Slack, Mailchimp, a webhook and more, on by default, `false` turns it off ([Integrations](./forms.md#integrations)). See [Form builder](./forms.md#form-builder). |
 | `comments` | `{ slug?, access?, admin?, hooks? } \| boolean` | Comments on blocks in the builder, stored in a `builder-comments` collection. On by default. `false` turns it off. See [Comments on the canvas](./multiplayer.md#comments-on-the-canvas). |
+| `abTests` | `{ consent?, respectDoNotTrack?, analytics?, trustedIpHeader?, slug?, countsSlug?, admin? } \| boolean` | A/B tests of blocks and sections. On by default. `false` turns it off. See [A/B tests](./ab-testing.md). |
 
 For each listed collection the plugin adds:
 
@@ -112,8 +113,8 @@ It also adds these endpoints (signed-in users only):
 | `payload-canvas/live` | server | the live sessions and endpoints |
 | `payload-canvas/client` | Payload import map only | admin client components (layout field, Builder tab, `DocumentEditView` for `openInBuilder`, `ArrayRowLabel`) |
 | `payload-canvas/rsc` | Payload import map only | admin server components (the builder view, the tab redirect) |
-| `payload-canvas/react` | your site and the canvas (server and client) | `RenderLayout`, `defaultComponents`, `fromPayloadComponent(s)`, `withPageData`, `withLinkComponent`, `lazyBlock`, `renderOnServer`, `editableText`, `editableImage`, `useCanvasMode`, `useCanvasReveal`, `REVEAL_EVENT`, `CANVAS_CONTROL_ATTRIBUTE`, `builtinComponents`, link helpers, `ThemeLive`, types |
-| `payload-canvas/react/server` | server only | `loadLayoutData`, `loadTemplate`, `loadTheme`, `ThemeStyle`, `createCanvasServer` (they call Payload's Local API) |
+| `payload-canvas/react` | your site and the canvas (server and client) | `RenderLayout`, `defaultComponents`, `fromPayloadComponent(s)`, `withPageData`, `withLinkComponent`, `lazyBlock`, `renderOnServer`, `editableText`, `editableImage`, `useCanvasMode`, `useCanvasReveal`, `REVEAL_EVENT`, `CANVAS_CONTROL_ATTRIBUTE`, `builtinComponents`, `trackGoal`, `setAbTestConsent`, link helpers, `ThemeLive`, types |
+| `payload-canvas/react/server` | server only | `loadLayoutData`, `loadTemplate`, `loadTheme`, `ThemeStyle`, `AbTestScript`, `AB_TEST_SCRIPT_HASHES`, `createCanvasServer` (they call Payload's Local API) |
 | `payload-canvas/react/canvas` | client only | `BuilderCanvas`, the runtime for the editor's iframe |
 | `payload-canvas/protocol`, `/css-browser` | used by `payload-canvas/react` | the editor–canvas message types, the in-browser CSS compiler. You do not import them yourself. |
 

@@ -17,6 +17,8 @@ import { missingAdapterProblem, SETTINGS_KEY_HINT } from './config'
 import { createImageService, generateImageToMedia, type GenerateImageOutcome, type ImageService } from './images/service'
 import { adapterIdentity, runAgent } from './loop'
 import { classesConfigOf, loadClasses } from '../classes'
+import { describeTests } from '../abtests/agent'
+import { abCollectorOf } from '../abtests/endpoints'
 import { breakpointsPx, contextText, formSystemPrompt, systemPrompt } from './prompt'
 import { AI_PATH } from './path'
 import { suggestEndpoint } from './suggest'
@@ -394,6 +396,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
                 ...(isForm && forms.integrations ? { formIntegrations: agentIntegrations(req, { collection: forms.slug, id: body.id, server: target, layout: () => workspace.view }) } : {}),
                 searchMedia: mediaSearch(req, mediaCollection),
                 generateImage: assistantImageGenerator(req, images, controller.signal),
+                abTestResults: (current) => describeTests(req, abCollectorOf(req.payload), current),
               },
               emit: (event) => write(sseFrame(event.type, event)),
               signal: controller.signal,

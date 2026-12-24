@@ -1,5 +1,6 @@
 // Which inspector tab a selected block opens on. Pure: no DOM, no React.
 
+import { AB_TEST_BLOCK, AB_VARIANT_BLOCK } from '../../abtests/shared'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { blockParts } from '../../core/classes'
 import type { BlockDefinition } from '../../core/types'
@@ -52,6 +53,8 @@ export function hasStyles(def: BlockDefinition | undefined): boolean {
  */
 export function blockTabs(def: BlockDefinition | undefined, builderData: boolean): BlockTab[] {
   const tabs: BlockTab[] = ['content']
+  // An A/B test and its versions have no element of their own: nothing to style, move or name.
+  if (def?.type === AB_TEST_BLOCK || def?.type === AB_VARIANT_BLOCK) return tabs
   if (hasStyles(def)) tabs.push('styles')
   if (!builderData) return tabs
   if (def?.type !== SECTION_REF_BLOCK) tabs.push('motion')

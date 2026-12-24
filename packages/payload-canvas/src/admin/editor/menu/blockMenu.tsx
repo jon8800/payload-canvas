@@ -35,6 +35,7 @@ import {
   toggleSelectionHidden,
   ungroupBlock,
 } from '../actions'
+import { abTestMenu } from '../abtest/actions'
 import { contentModeAllows } from '../contentMode'
 import type { IconName } from '../icons'
 import { useRuntime, type Runtime } from '../runtime'
@@ -147,6 +148,7 @@ export function blockMenuEntries(runtime: Runtime, id: string, origin: MenuOrigi
       disabled: parseClipboard(storedClipboard()) === null,
       run: () => pasteStoredBlocks(runtime),
     },
+    ...abTestMenu(runtime, block),
     'separator',
     ...(canGroup(runtime) ? [{ icon: 'stack' as const, label: 'Group in a Stack', keys: keys('group'), run: () => groupSelection(runtime) }] : []),
     ...(canGroup(runtime) && block.type === 'stack' && Object.values(block.slots ?? {}).some((list) => list.length > 0)
