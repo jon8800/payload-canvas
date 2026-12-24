@@ -42,6 +42,7 @@ import { captureFieldSemantics } from '../core/fieldSemantics'
 import { FIELD_REGISTRY_KEY } from '../live/fieldChecks'
 import { CONTENT_MODE_KEY, withDesignAccess, type ContentModeConfig } from '../live/contentMode'
 import { regionEndpoints } from '../live/regions'
+import { leasesCollection } from '../live/lease'
 import { defaultWriteGate, installLocalApiBoundary, installTransactionSignals, withGateSignals } from '../live/writeGate'
 import {
   type BindingCheck,
@@ -777,7 +778,8 @@ export function websiteBuilder(options: WebsiteBuilderOptions): Plugin {
       })
         .concat(classes ? [withDesignAccess(classes.collection)] : [])
         .concat(comments ? [comments.collection] : [])
-        .concat(abTests ? abTests.collections : []),
+        .concat(abTests ? abTests.collections : [])
+        .concat([leasesCollection()]),
       // Server-only: the MCP tools read the live runtime from here, so they share the bus and lock.
       custom: {
         ...config.custom,

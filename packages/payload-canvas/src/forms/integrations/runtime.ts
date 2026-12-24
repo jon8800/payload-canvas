@@ -109,7 +109,7 @@ export type SendOutcome =
   | { status: 'skipped'; detail: string }
   | { status: 'failed'; error: string; httpStatus: number | null; retry: boolean; retryAfterMs: number | null }
 
-const failed = (error: string): SendOutcome => ({ status: 'failed', error, httpStatus: null, retry: false, retryAfterMs: null })
+const failed = (error: string): Extract<SendOutcome, { status: 'failed' }> => ({ status: 'failed', error, httpStatus: null, retry: false, retryAfterMs: null })
 
 /** Sends one submission with one integration of the form, with the settings of this moment. Never throws. */
 export async function sendSubmission(
@@ -124,7 +124,8 @@ export async function sendSubmission(
   try {
     connections = await loadConnections(payload, runtime.slugs.settings, runtime.integrations)
   } catch (error) {
-    return failed(error instanceof Error ? error.message : String(error))
+    // The database, not the settings: worth another try.
+    return { ...failed(error instanceof Error ? error.message : String(error)), retry: true }
   }
   const infos = connections.map((item) => connectionInfo(item, runtime.integrations.find((other) => other.type === item.type)))
   const problems = integrationProblems(config, info, infos, fields)
@@ -132,6 +133,9 @@ export async function sendSubmission(
     const connect = problems.some((problem) => problem.code === 'connect')
     return failed(`${problems.map((problem) => problem.message).join(' ')}${connect ? ' Connect it in the form integrations settings, then send again.' : ''}`)
   }
+  // Asked at every send, "Send again" too: without the tick this person's answers go nowhere.
+  const box = config.onlyIf ? submission.answers.find((answer) => answer.name === config.onlyIf) : null
+  if (config.onlyIf && box?.raw !== true) return { status: 'skipped', detail: `"${box?.label ?? config.onlyIf}" was not ticked.` }
   const connection = connectionOf(config, info, connections)
   const targets = mappingTargets(info.targets, config.mapping)
   const mapped = mappedValues(resolveMapping(targets, fields, config.mapping), answerValues(submission.answers))

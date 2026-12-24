@@ -17,7 +17,7 @@ import { indexLayout, normalizeLayout } from '../core/tree'
 import type { BlockDefinition, Layout, LocaleSettings, Operation } from '../core/types'
 import { validateLayout, type LayoutError } from '../core/validate'
 import { actorFromUser, payloadErrorMessage, resolveOperations, splitLayoutErrors, type LiveDocStore } from './apply'
-import { createSessionLeases } from './lease'
+import { createSessionLeases, LEASE_RENEW_MS, OPEN_ELSEWHERE_MESSAGE, openElsewhere } from './lease'
 import { createKeyedMutex } from './mutex'
 import { sameValue } from './fieldsGuard'
 import { JSON_CODEC, type LayoutCodec } from './storage'
@@ -414,6 +414,8 @@ type Session = {
   docVersion: number
   /** The newest queued adoption of a save's hook changes (`queueAdopt`), until it runs. */
   adopting: Promise<void> | null
+  /** Another server owns the document now (live/lease.ts): this session is closed and never saves again. */
+  lost: boolean
 }
 
 /**
@@ -561,7 +563,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   const sessions = new Map<string, Session>()
   const loading = new Map<string, { promise: Promise<Session>; invalidate: () => void }>()
-  const leases = createSessionLeases({ timers, logger })
+  const leases = createSessionLeases({ timers, logger, onLost: (key) => dropLost(key) })
   const mutex = createKeyedMutex()
   const resetMutex = createKeyedMutex()
   const activeActions = new Map<string, Promise<void>>()
@@ -577,7 +579,9 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   const load = async (target: SessionTarget, store: LiveDocStore): Promise<Session> => {
     const key = channelKey(target.collection, target.id)
     const open = sessions.get(key)
-    if (open) {
+    // A server that slept (a paused machine, a long stop) may have lost the document meanwhile.
+    // When the database does not answer, the session goes on: its next save asks again.
+    if (open && (await leases.confirm(key, 2 * LEASE_RENEW_MS).catch(() => true)) && sessions.get(key) === open) {
       open.store = store
       return open
     }
@@ -641,6 +645,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
             docFailed: false,
             docVersion: 0,
             adopting: null,
+            lost: false,
           }
           sessions.set(key, session)
           return session
@@ -700,7 +705,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   // ---- persistence ------------------------------------------------------
 
-  const dirty = (session: Session) => session.seq > session.persistedSeq || session.externalPending
+  const dirty = (session: Session) => !session.lost && (session.seq > session.persistedSeq || session.externalPending)
 
   const cancelEvict = (session: Session) => {
     if (session.evictTimer === null) return
@@ -709,7 +714,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
   }
 
   const maybeEvict = (session: Session) => {
-    if (session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key) || session.evictTimer !== null) return
+    if (session.lost || session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key) || session.evictTimer !== null) return
     session.evictTimer = timers.set(() => {
       session.evictTimer = null
       if (session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key)) return
@@ -717,6 +722,31 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       sessions.delete(session.key)
       void leases.release(session.key)
     }, evictAfterMs)
+  }
+
+  /**
+   * Another server owns the document: this session ends without a save, because a save would
+   * overwrite that server's edits. The editors reconnect and get the current state.
+   */
+  const dropLost = (key: string) => {
+    const session = sessions.get(key)
+    if (!session) return
+    const unsaved = dirty(session)
+    session.lost = true
+    sessions.delete(key)
+    cancelEvict(session)
+    if (session.persistTimer !== null) timers.clear(session.persistTimer)
+    session.persistTimer = null
+    logger.error(`[websiteBuilder] Another server took over ${key} while this one did not answer.${unsaved ? ' The edits it had not saved are lost.' : ''}`)
+    for (const member of session.members.values()) {
+      try {
+        member.send?.({ type: 'error', error: OPEN_ELSEWHERE_MESSAGE } as unknown as MultiplayerEvent)
+        member.close?.()
+      } catch {
+        // Already closed.
+      }
+    }
+    session.members.clear()
   }
 
   const schedulePersist = (session: Session) => {
@@ -793,6 +823,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       const current = (await readStored(session))[target.field]
       if (activeActions.has(session.key)) return PAUSED
       if (codec.isStored ? codec.isStored(layout, current) : sameJson(codec.encode(layout, current), current)) return UNCHANGED
+      // The last question before the write: is the document still this server's?
+      if (!(await leases.confirm(session.key))) return PAUSED
       session.writing = true
       try {
         return await write(layout, req)
@@ -1233,6 +1265,105 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   // ---- public API -------------------------------------------------------
 
+  /** Applies one batch to an open session, or refuses it. */
+  const commitTo = async (session: Session, args: CommitArgs, blocks: BlockDefinition[]): Promise<CommitResult> => {
+    const { user, actor, clientId, batchId, baseSeq } = args
+    const reject = (status: number, error: string, errors?: LayoutError[]): CommitResult => ({
+      ok: false,
+      status,
+      error,
+      seq: session.seq,
+      ...(errors ? { errors } : {}),
+    })
+
+    if (baseSeq !== undefined && (!Number.isInteger(baseSeq) || baseSeq > session.seq)) {
+      return reject(409, 'The editing session restarted. Reload the document.')
+    }
+    let ops: unknown[]
+    if (typeof args.ops === 'function') {
+      const built = args.ops(session.layout)
+      if (typeof built === 'string') return reject(400, built)
+      ops = built
+    } else {
+      ops = args.ops
+    }
+    let resolved = resolveOperations(session.layout, ops, blocks, args.localization)
+    if (!resolved.ok) {
+      return reject(409, resolved.error)
+    }
+    // The field's own rules for what it stores (copied rows of a Payload blocks field get new
+    // ids). Editors get these operations, so every copy of the layout matches.
+    const prepared = codecOfTarget(session.target).prepare?.(session.layout, resolved.ops, session.ownRowIds)
+    if (prepared && prepared !== resolved.ops) {
+      resolved = resolveOperations(session.layout, prepared, blocks, args.localization)
+      if (!resolved.ok) {
+        return reject(409, resolved.error)
+      }
+    }
+    if (args.contentOnly) {
+      const problem = contentModeProblem(session.layout, resolved.layout, blocks)
+      if (problem) {
+        return reject(403, problem)
+      }
+    }
+    if (args.access) {
+      // No other commit runs meanwhile (mutex), and hook changes queue behind this one. The
+      // document's other fields as stored now: a save that commits during the check runs it again.
+      const access = args.access
+      const { layout: before } = session
+      const after = resolved.layout
+      const changes = resolved.ops
+      let denied: string | null
+      try {
+        denied = await withCurrent(session, (doc) => access({ before, after, ops: changes, doc }))
+      } catch (error) {
+        logger.error(`[websiteBuilder] Could not check access for a commit to ${session.key}.`, error)
+        return reject(503, 'The document could not be checked. Try again.')
+      }
+      if (denied) {
+        return reject(403, denied)
+      }
+    }
+    // Lost while the checks ran.
+    if (session.lost) return reject(503, OPEN_ELSEWHERE_MESSAGE)
+    // What the field cannot store is refused, never saved in part (a Payload blocks field).
+    const storageProblems = codecOfTarget(session.target).problems(resolved.layout)
+    if (storageProblems.length > 0) {
+      return reject(422, storageProblems.join(' '))
+    }
+    const validateOptions = { localization: args.localization ?? null }
+    session.knownBlocking ??= new Set(splitLayoutErrors(validateLayout(session.layout, blocks, validateOptions)).blocking.map(errorKey))
+    const known = session.knownBlocking
+    const { blocking, warnings } = splitLayoutErrors(validateLayout(resolved.layout, blocks, validateOptions))
+    const added = blocking.filter((e) => !known.has(errorKey(e)))
+    if (added.length > 0) {
+      return reject(400, 'The resulting layout is invalid. Nothing was applied.', added)
+    }
+
+    session.layout = resolved.layout
+    session.seq += 1
+    session.knownBlocking = new Set(blocking.map(errorKey))
+    session.user = user
+    const event: LiveCommitEvent = {
+      type: 'commit',
+      seq: session.seq,
+      ops: resolved.ops,
+      actor,
+      ...(clientId ? { clientId } : {}),
+      ...(batchId ? { batchId } : {}),
+      at: new Date(timers.now()).toISOString(),
+    }
+    session.log.push(event)
+    if (session.log.length > logSize) session.log.splice(0, session.log.length - logSize)
+    session.unsaved.push({ seq: session.seq, ops: resolved.ops })
+
+    const afterCommit = actor.type === 'ai' ? touchAi(session, actor, lastChangedId(resolved.ops)) : null
+    deliver(session, event, eventId(session))
+    afterCommit?.()
+    markDirty(session)
+    return { ok: true, seq: session.seq, sessionId: session.sessionId, layout: session.layout, ops: resolved.ops, warnings }
+  }
+
   return {
     async connect(args) {
       const { target, store, clientId, user, after, send, close } = args
@@ -1293,7 +1424,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     },
 
     async commit(args) {
-      const { target, store, user, actor, clientId, batchId, baseSeq } = args
+      const { target, store } = args
       // A Payload blocks field checks against its own block types (a form's field blocks).
       const blocks = (target.codec?.blocks as BlockDefinition[] | undefined) ?? args.blocks
       return mutex.run(channelKey(target.collection, target.id), async (): Promise<CommitResult> => {
@@ -1304,106 +1435,12 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
           return { ok: false, status: statusOf(error), error: error instanceof Error ? error.message : String(error), seq: 0 }
         }
         cancelEvict(session)
-        const reject = (status: number, error: string, errors?: LayoutError[]): CommitResult => ({
-          ok: false,
-          status,
-          error,
-          seq: session.seq,
-          ...(errors ? { errors } : {}),
-        })
-
-        if (baseSeq !== undefined && (!Number.isInteger(baseSeq) || baseSeq > session.seq)) {
+        // Every way out puts the eviction back (it does nothing while someone is here or a save waits).
+        try {
+          return await commitTo(session, args, blocks)
+        } finally {
           maybeEvict(session)
-          return reject(409, 'The editing session restarted. Reload the document.')
         }
-        let ops: unknown[]
-        if (typeof args.ops === 'function') {
-          const built = args.ops(session.layout)
-          if (typeof built === 'string') return reject(400, built)
-          ops = built
-        } else {
-          ops = args.ops
-        }
-        let resolved = resolveOperations(session.layout, ops, blocks, args.localization)
-        if (!resolved.ok) {
-          maybeEvict(session)
-          return reject(409, resolved.error)
-        }
-        // The field's own rules for what it stores (copied rows of a Payload blocks field get new
-        // ids). Editors get these operations, so every copy of the layout matches.
-        const prepared = codecOfTarget(session.target).prepare?.(session.layout, resolved.ops, session.ownRowIds)
-        if (prepared && prepared !== resolved.ops) {
-          resolved = resolveOperations(session.layout, prepared, blocks, args.localization)
-          if (!resolved.ok) {
-            maybeEvict(session)
-            return reject(409, resolved.error)
-          }
-        }
-        if (args.contentOnly) {
-          const problem = contentModeProblem(session.layout, resolved.layout, blocks)
-          if (problem) {
-            maybeEvict(session)
-            return reject(403, problem)
-          }
-        }
-        if (args.access) {
-          // No other commit runs meanwhile (mutex), and hook changes queue behind this one. The
-          // document's other fields as stored now: a save that commits during the check runs it again.
-          const access = args.access
-          const { layout: before } = session
-          const after = resolved.layout
-          const changes = resolved.ops
-          let denied: string | null
-          try {
-            denied = await withCurrent(session, (doc) => access({ before, after, ops: changes, doc }))
-          } catch (error) {
-            logger.error(`[websiteBuilder] Could not check access for a commit to ${session.key}.`, error)
-            maybeEvict(session)
-            return reject(503, 'The document could not be checked. Try again.')
-          }
-          if (denied) {
-            maybeEvict(session)
-            return reject(403, denied)
-          }
-        }
-        // What the field cannot store is refused, never saved in part (a Payload blocks field).
-        const storageProblems = codecOfTarget(session.target).problems(resolved.layout)
-        if (storageProblems.length > 0) {
-          maybeEvict(session)
-          return reject(422, storageProblems.join(' '))
-        }
-        const validateOptions = { localization: args.localization ?? null }
-        session.knownBlocking ??= new Set(splitLayoutErrors(validateLayout(session.layout, blocks, validateOptions)).blocking.map(errorKey))
-        const known = session.knownBlocking
-        const { blocking, warnings } = splitLayoutErrors(validateLayout(resolved.layout, blocks, validateOptions))
-        const added = blocking.filter((e) => !known.has(errorKey(e)))
-        if (added.length > 0) {
-          maybeEvict(session)
-          return reject(400, 'The resulting layout is invalid. Nothing was applied.', added)
-        }
-
-        session.layout = resolved.layout
-        session.seq += 1
-        session.knownBlocking = new Set(blocking.map(errorKey))
-        session.user = user
-        const event: LiveCommitEvent = {
-          type: 'commit',
-          seq: session.seq,
-          ops: resolved.ops,
-          actor,
-          ...(clientId ? { clientId } : {}),
-          ...(batchId ? { batchId } : {}),
-          at: new Date(timers.now()).toISOString(),
-        }
-        session.log.push(event)
-        if (session.log.length > logSize) session.log.splice(0, session.log.length - logSize)
-        session.unsaved.push({ seq: session.seq, ops: resolved.ops })
-
-        const afterCommit = actor.type === 'ai' ? touchAi(session, actor, lastChangedId(resolved.ops)) : null
-        deliver(session, event, eventId(session))
-        afterCommit?.()
-        markDirty(session)
-        return { ok: true, seq: session.seq, sessionId: session.sessionId, layout: session.layout, ops: resolved.ops, warnings }
       })
     },
 
@@ -1533,6 +1570,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         // changes belong to the state the reset replaces, and puts back when `save` fails. The gate
         // is only passed, never held across `save`. Guarded saves that come after are refused.
         if (gate) await gate.run(writeKey(collection, id), {}, async () => {})
+        // Another server's editors would go on with the old layout and save it back.
+        if (!(await leases.confirm(key).catch(() => true))) throw openElsewhere()
         let before: ResetUndo | null = null
         await replaceState(key, (session, prior) => {
           before = {
@@ -1563,6 +1602,8 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         while (activeActions.has(key)) await activeActions.get(key)
         const session = sessions.get(key)
         if (!session) return { ok: true }
+        // Publish stores what this session holds: never when another server has newer edits.
+        if (!(await leases.confirm(key).catch(() => true))) return { ok: false, error: OPEN_ELSEWHERE_MESSAGE }
         // Hook changes of a committed save first (outside every lock): the layout must hold them
         // before it is saved or published.
         if (session.adopting) {
@@ -1581,6 +1622,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
         if (activeActions.has(key) || session.adopting) continue
         // A save that started before the last commits leaves them dirty: save once more.
         if (dirty(session) && session.failures === 0) await save()
+        if (session.lost) return { ok: false, error: OPEN_ELSEWHERE_MESSAGE }
         if (activeActions.has(key) || session.adopting) continue
         if (!dirty(session)) return { ok: true }
         return { ok: false, error: session.saveError?.message ?? 'The draft could not be saved.' }

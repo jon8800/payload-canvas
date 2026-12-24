@@ -95,6 +95,7 @@ export interface Config {
     'builder-comments': BuilderComment;
     'builder-ab-tests': BuilderAbTest;
     'builder-ab-counts': BuilderAbCount;
+    'builder-live-leases': BuilderLiveLease;
     'reference-index': ReferenceIndex;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -157,6 +158,7 @@ export interface Config {
     'builder-comments': BuilderCommentsSelect<false> | BuilderCommentsSelect<true>;
     'builder-ab-tests': BuilderAbTestsSelect<false> | BuilderAbTestsSelect<true>;
     'builder-ab-counts': BuilderAbCountsSelect<false> | BuilderAbCountsSelect<true>;
+    'builder-live-leases': BuilderLiveLeasesSelect<false> | BuilderLiveLeasesSelect<true>;
     'reference-index': ReferenceIndexSelect<false> | ReferenceIndexSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -2687,6 +2689,18 @@ export interface BuilderAbCount {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-live-leases".
+ */
+export interface BuilderLiveLease {
+  id: number;
+  key: string;
+  doc: string;
+  generation: number;
+  server: string;
+  at: number;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -4195,6 +4209,17 @@ export interface BuilderAbCountsSelect<T extends boolean = true> {
   day?: T;
   visitors?: T;
   conversions?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "builder-live-leases_select".
+ */
+export interface BuilderLiveLeasesSelect<T extends boolean = true> {
+  key?: T;
+  doc?: T;
+  generation?: T;
+  server?: T;
+  at?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

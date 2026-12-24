@@ -199,6 +199,42 @@ describe('deliveries', () => {
     assert.equal(crm.calls.length, 1)
   })
 
+  it('asks for the tick at every send, and never sends because a text field took its name', async () => {
+    const box = { blockType: 'checkbox', name: 'news', label: 'Newsletter' }
+    const form = await makeForm([{ id: 'a', type: 'crm' }], [box])
+    const id = await submit(form.id, { email: 'a@b.co', news: 'false' })
+    const [sent] = await settled(id)
+    assert.equal(sent!.status, 'sent')
+    // The editor adds the condition later, then someone clicks "Send again".
+    await payload.update({ collection: 'forms' as never, id: form.id, data: { integrations: [{ id: 'a', type: 'crm', onlyIf: 'news' }] } as never, overrideAccess: true })
+    const again = await answer(rest('POST', `/builder/form-integrations/deliveries/${id}/send-again`, 'admin', { delivery: sent!.id, attempts: sent!.attempts }))
+    assert.deepEqual([again.delivery.status, again.delivery.detail], ['skipped', '"Newsletter" was not ticked.'])
+    const replaced = await makeForm([{ type: 'crm', onlyIf: 'news' }], [{ ...box, blockType: 'text' }])
+    const [refused] = await settled(await submit(replaced.id, { email: 'a@b.co', news: 'no thanks' }))
+    assert.equal(refused!.status, 'failed')
+    assert.match(refused!.error!, /not a tick box any more/)
+    assert.equal(crm.calls.length, 1)
+  })
+
+  it('tries again when the settings cannot be read', async () => {
+    const read = payload.db.findGlobal
+    payload.db.findGlobal = async () => {
+      throw new Error('connection lost')
+    }
+    let id: number
+    try {
+      id = await submit((await makeForm([{ type: 'crm' }])).id)
+      const [first] = await settled(id)
+      assert.deepEqual([first!.status, first!.error], ['retrying', 'The form integrations settings could not be read. Try again in a moment.'])
+      assert.equal((await rest('GET', '/builder/form-integrations', 'admin')).status, 503)
+    } finally {
+      payload.db.findGlobal = read
+    }
+    await setDelivery((await logOf(id))[0]!.id, { nextAt: past() })
+    await processFormDeliveries(payload)
+    assert.equal((await logOf(id))[0]!.status, 'sent')
+  })
+
   it('tries again on a busy service with the same key, then gives up', async () => {
     crm.answer = async () => {
       throw new FormIntegrationError('CRM answered 503: crm-token-123456 is busy', { status: 503 })

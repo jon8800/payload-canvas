@@ -65,6 +65,14 @@ describe('integrationProblems', () => {
     assert.deepEqual(problems({ options: { audience: 'x' }, mapping: { FNAME: 'old' }, onlyIf: 'gone' }, [one]), ['mapping', 'mapping'])
   })
 
+  it('a text field in the place of the tick box is not consent', () => {
+    const settings = { id: 'a', type: 'mailchimp', options: { audience: 'x' }, onlyIf: 'news' }
+    for (const [blockType, expected] of [['checkbox', []], ['text', ['"News" is not a tick box any more. Choose the box that must be ticked.']]] as const) {
+      const found = integrationProblems(settings, info('mailchimp'), [one], [...FIELDS, { name: 'news', label: 'News', blockType }])
+      assert.deepEqual(found.map((problem) => problem.message), expected)
+    }
+  })
+
   it('a webhook needs an address or a saved webhook, and never takes a saved one by itself', () => {
     const saved = { id: 'w', type: 'webhook', name: 'CRM', ready: true }
     assert.deepEqual(problems({ type: 'webhook' }), ['option'])

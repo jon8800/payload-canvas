@@ -221,6 +221,18 @@ describe('storing counts', () => {
     const [saved] = (await stored('t3')) as unknown as Array<{ visitors: number; conversions: number }>
     assert.deepEqual([saved!.visitors, saved!.conversions, counter.waiting], [3, 1, 0])
   })
+  it('says that counts wait while they are being written', async () => {
+    const counter = new AbCounter(COUNTS, 60_000)
+    const database = Promise.withResolvers<void>()
+    const slow = { ...payload, db: { ...payload.db, updateOne: async (args: never) => (await database.promise, payload.db.updateOne(args)) } } as unknown as Payload
+    counter.add(slow, { test: 't4', version: 'v', day: '2026-12-24' }, 'view')
+    const written = counter.flush(slow)
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(counter.waiting, 1)
+    database.resolve()
+    await written
+    assert.equal(counter.waiting, 0)
+  })
   it('opens a new window after the time', () => {
     const window = new FixedWindow(2, 1000, 3)
     assert.deepEqual([window.take('a', 0), window.take('a', 1), window.take('a', 2), window.take('a', 1000)], [true, true, false, true])
@@ -238,6 +250,16 @@ describe('after the test', () => {
     assert.equal(await collector.collect(beacon({ ...view, e: 'goal', s: before_ })), 'reset')
     const found = await currentResults({ payload } as PayloadRequest, collector, 'b_test')
     assert.equal(found!.results.visitors, 0)
+  })
+  it('leaves out counts from before that another server still held', async () => {
+    await storeCounts(payload, 'builder-ab-counts', { test: 'b_test', version: 'va', day: '2026-12-24', visitors: 40, conversions: 4 })
+    const results = async () => (await currentResults({ payload } as PayloadRequest, collector, 'b_test'))!.results.visitors
+    assert.equal(await results(), 0)
+    assert.equal(await collector.collect(beacon(view)), null)
+    assert.equal(await results(), 1)
+    // The next reset removes both.
+    assert.equal(await resetNumbers({ payload, user: editor, context: {} } as never, collector, 'b_test'), null)
+    assert.equal((await payload.count({ collection: 'builder-ab-counts' as never, where: { test: { contains: 'b_test' } }, overrideAccess: true })).totalDocs, 0)
   })
   it('asks for the goals file only while a running test needs it', async () => {
     const config = payload.config.custom![AB_CONFIG_KEY]

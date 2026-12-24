@@ -43,6 +43,15 @@ describe('staticPagesHooks', () => {
     await afterChange({ collection: drafts, doc: { id: 1, ...doc }, previousDoc, req } as never)
     return count
   }
+  /** How often a save clears that looks like one draft after another, while a public version exists. */
+  const clearsUnseen = async (draft: boolean) => {
+    let count = 0
+    const { beforeOperation, afterChange } = staticPagesHooks(() => count++)
+    const req = { context: {}, payload: { findByID: async () => ({ _status: 'published' }) } } as unknown as PayloadRequest
+    await beforeOperation({ args: { draft }, collection: drafts, operation: 'update', req } as never)
+    await afterChange({ collection: drafts, doc: { id: 1, _status: 'draft' }, previousDoc: { _status: 'draft' }, operation: 'update', req } as never)
+    return count
+  }
   it('clears on a publish and an unpublish', async () => {
     assert.equal(await clears({ _status: 'published' }, { _status: 'draft' }), 1)
     assert.equal(await clears({ _status: 'draft' }, { _status: 'published' }, 'draft'), 1)
@@ -50,6 +59,20 @@ describe('staticPagesHooks', () => {
   it('does not clear for drafts, also not for the first one after a publish', async () => {
     assert.equal(await clears({ _status: 'draft' }, { _status: 'draft' }), 0)
     assert.equal(await clears({ _status: 'draft' }, { _status: 'published' }, 'published'), 0)
+  })
+  it('clears for an unpublish with a newer draft, which looks like one draft after another', async () => {
+    assert.deepEqual([await clearsUnseen(false), await clearsUnseen(true)], [1, 0])
+  })
+  it('clears for an unpublished global, not for its drafts', () => {
+    const global = { slug: 'site', versions: { drafts: {} } }
+    for (const draft of [false, true]) {
+      let count = 0
+      const { beforeGlobalOperation, afterGlobalChange } = staticPagesHooks(() => count++)
+      const req = {} as PayloadRequest
+      void beforeGlobalOperation({ args: { draft }, global, operation: 'update', req } as never)
+      void afterGlobalChange({ global, doc: { _status: 'draft' }, req } as never)
+      assert.equal(count, draft ? 0 : 1)
+    }
   })
   it('follows context.disableRevalidate', async () => {
     assert.equal(await clears({ _status: 'published' }, undefined, 'published', { disableRevalidate: true }), 0)

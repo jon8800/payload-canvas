@@ -28,7 +28,12 @@ function endpoint(method: 'get' | 'post', path: string, needs: 'forms' | 'admin'
       if (needs === 'forms' && !(await canEditForms(req, runtime))) return refuse(403, 'You are not allowed to change forms.')
       if (method === 'post') await addDataAndFileToRequest(req).catch(() => undefined)
       const body = req.data && typeof req.data === 'object' ? (req.data as Record<string, unknown>) : {}
-      return handler(req, runtime, body)
+      try {
+        return await handler(req, runtime, body)
+      } catch (error) {
+        if (error instanceof FormIntegrationError) return refuse(503, error.message)
+        throw error
+      }
     },
   }
 }

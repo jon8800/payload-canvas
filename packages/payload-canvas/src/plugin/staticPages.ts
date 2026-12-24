@@ -8,7 +8,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { revalidatePath, revalidateTag } from 'next/cache'
-import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionConfig, Config, Endpoint, Field, GlobalAfterChangeHook, PayloadRequest } from 'payload'
+import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionBeforeOperationHook, CollectionConfig, Config, Endpoint, Field, GlobalAfterChangeHook, GlobalBeforeOperationHook, PayloadRequest } from 'payload'
 
 import { clearAgainAfterResponse } from './clearAgain'
 
@@ -125,13 +125,37 @@ async function publicVersionStays(req: PayloadRequest, collection: string, id: u
   return stored?._status === 'published'
 }
 
+/**
+ * The saves of a request that write the public document itself, not a draft next to it: an
+ * unpublish, or a save without `draft`. The status alone does not tell: with a newer draft, Payload
+ * hands the hooks that draft as `previousDoc`, so an unpublish looks like one draft after another.
+ */
+const publicSaves = new WeakMap<object, Set<string>>()
+
+function notePublicSave(req: PayloadRequest, slug: string, args: { draft?: boolean }) {
+  if (args.draft) return
+  const known = publicSaves.get(req) ?? new Set<string>()
+  known.add(slug)
+  publicSaves.set(req, known)
+}
+
+const beforeOperation: CollectionBeforeOperationHook = ({ args, collection, operation, req }) => {
+  if (operation === 'update' || operation === 'updateByID') notePublicSave(req, collection.slug, args as { draft?: boolean })
+  return args
+}
+
+const beforeGlobalOperation: GlobalBeforeOperationHook = ({ args, global, operation, req }) => {
+  if (operation === 'update') notePublicSave(req, `global:${global.slug}`, args as { draft?: boolean })
+  return args
+}
+
 /** The hooks for a collection and a global. `run` clears the pages (tests pass their own). */
 export function staticPagesHooks(run: (req: PayloadRequest) => void) {
-  const afterChange: CollectionAfterChangeHook = async ({ collection, doc, previousDoc, req }) => {
+  const afterChange: CollectionAfterChangeHook = async ({ collection, doc, operation, previousDoc, req }) => {
     if (req.context?.disableRevalidate) return doc
     if (!collection.versions?.drafts) {
       if (visibleChange(doc, previousDoc)) run(req)
-    } else if (doc._status === 'published') run(req)
+    } else if (doc._status === 'published' || (operation === 'update' && publicSaves.get(req)?.has(collection.slug))) run(req)
     // The first draft after a publish looks like an unpublish here (`previousDoc` is the newest version).
     else if (previousDoc?._status === 'published' && !(await publicVersionStays(req, collection.slug, doc.id))) run(req)
     return doc
@@ -141,10 +165,10 @@ export function staticPagesHooks(run: (req: PayloadRequest) => void) {
     return doc
   }
   const afterGlobalChange: GlobalAfterChangeHook = ({ doc, req, global }) => {
-    if (!global.versions?.drafts || doc._status === 'published') run(req)
+    if (!global.versions?.drafts || doc._status === 'published' || publicSaves.get(req)?.has(`global:${global.slug}`)) run(req)
     return doc
   }
-  return { afterChange, afterDelete, afterGlobalChange }
+  return { beforeOperation, beforeGlobalOperation, afterChange, afterDelete, afterGlobalChange }
 }
 
 /**
@@ -178,6 +202,7 @@ export function withStaticPages(config: Config, options: StaticPagesOptions, sta
             ...collection,
             hooks: {
               ...collection.hooks,
+              beforeOperation: [...(collection.hooks?.beforeOperation ?? []), hooks.beforeOperation],
               afterChange: [...(collection.hooks?.afterChange ?? []), hooks.afterChange],
               afterDelete: [...(collection.hooks?.afterDelete ?? []), hooks.afterDelete],
             },
@@ -185,7 +210,7 @@ export function withStaticPages(config: Config, options: StaticPagesOptions, sta
         : collection,
     ),
     globals: (config.globals ?? []).map((global) =>
-      ignored.has(global.slug) ? global : { ...global, hooks: { ...global.hooks, afterChange: [...(global.hooks?.afterChange ?? []), hooks.afterGlobalChange] } },
+      ignored.has(global.slug) ? global : { ...global, hooks: { ...global.hooks, beforeOperation: [...(global.hooks?.beforeOperation ?? []), hooks.beforeGlobalOperation], afterChange: [...(global.hooks?.afterChange ?? []), hooks.afterGlobalChange] } },
     ),
     endpoints: [...(config.endpoints ?? []), endpoint],
   }

@@ -10,7 +10,7 @@ import type { AbTestsServerConfig } from './config'
 import { AbCounter, dayOf } from './counter'
 import { FixedWindow, hashAddress } from './limits'
 import { AB_BOTS } from './scripts'
-import { findAbTest, type StoredAbTest } from './store'
+import { countsKey, findAbTest, type StoredAbTest } from './store'
 
 /** What the browser sends. `s`: the minute the visitor saw the test, with a goal. */
 export type AbBeacon = { test: string; version: string; event: 'view' | 'goal'; seen: number | null }
@@ -92,7 +92,7 @@ export class AbCollector {
       // Seen before the numbers were reset (or in the future): this visitor is not in them.
       if ((test.resetAt && beacon.seen! < Math.floor(Date.parse(test.resetAt) / 60_000)) || seen > now + 5 * 60_000) return 'reset'
     }
-    this.counter.add(req.payload, { test: test.key, version: beacon.version, day: dayOf(now) }, beacon.event)
+    this.counter.add(req.payload, { test: countsKey(test), version: beacon.version, day: dayOf(now) }, beacon.event)
     return null
   }
 }

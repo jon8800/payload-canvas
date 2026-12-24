@@ -9,6 +9,7 @@ import type { SuggestItem, SuggestResponse } from '../../../ai/suggest'
 import { responseErrorMessage } from '../../../core/responseError'
 import { showUndo } from '../notifyToast'
 import type { Runtime } from '../runtime'
+import { settled } from './settled'
 import { createValueStore, type ValueStore } from '../valueStore'
 import type { SeoFields } from './run'
 import type { CheckFix, PageCheck } from './types'
@@ -283,9 +284,17 @@ const PENDING_LIMIT_MS = 8000
 
 /** Waits until this editor's last edits reached the server, then publishes. */
 export async function publishNow(runtime: Runtime): Promise<void> {
+  if (!(await settled(() => runtime.live.get()?.pending === true, PENDING_LIMIT_MS))) {
+    // Publishing now would leave these edits out. The panel stays, so the person can try again.
+    const message = 'Not published: your last changes are still saving. Try again when the top bar says "Saved".'
+    if (checksOf(runtime).state.get().open) patch(runtime, { error: message })
+    else {
+      patch(runtime, { publishing: false })
+      runtime.warn(message)
+    }
+    return
+  }
   closeChecks(runtime)
-  const until = Date.now() + PENDING_LIMIT_MS
-  while (runtime.live.get()?.pending && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 100))
   await runtime.doc.run('publish')
 }
 

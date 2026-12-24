@@ -1,6 +1,6 @@
 // Reads the tests and their numbers. Server-only.
 
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest, Where } from 'payload'
 
 import type { AbTestsServerConfig } from './config'
 import type { AbGoal, AbStatus, AbTestInfo } from './shared'
@@ -52,6 +52,15 @@ export async function findAbTest(payload: Payload, config: AbTestsServerConfig, 
   return toStoredTest(doc as Record<string, unknown> | null)
 }
 
+/**
+ * Whose numbers a count belongs to: the test since its last reset. A server that still holds counts
+ * from before a reset writes them under the old name, where nobody adds them up.
+ */
+export const countsKey = (test: Pick<StoredAbTest, 'key' | 'resetAt'>): string => (test.resetAt ? `${test.key}@${Date.parse(test.resetAt).toString(36)}` : test.key)
+
+/** Every count of a test, from before its resets too. */
+export const allCountsOf = (key: string): Where => ({ or: [{ test: { equals: key } }, { test: { contains: `${key}@` } }] })
+
 const DAY_MS = 86_400_000
 
 /** Days the test has collected numbers: from its start (or the last reset) to its end or now. */
@@ -62,10 +71,10 @@ export function daysRunning(test: Pick<StoredAbTest, 'startedAt' | 'endedAt' | '
 }
 
 /** The totals per version. Versions without a row have zeros. */
-export async function loadCounts(payload: Payload, config: AbTestsServerConfig, test: Pick<StoredAbTest, 'key' | 'versions'>) {
+export async function loadCounts(payload: Payload, config: AbTestsServerConfig, test: Pick<StoredAbTest, 'key' | 'versions' | 'resetAt'>) {
   const { docs } = await payload.db.find<{ version?: unknown; visitors?: unknown; conversions?: unknown; id: string }>({
     collection: config.countsSlug as never,
-    where: { test: { equals: test.key } },
+    where: { test: { equals: countsKey(test) } },
     pagination: false,
     limit: 0,
   } as never)

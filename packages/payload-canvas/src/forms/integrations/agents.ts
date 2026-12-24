@@ -13,7 +13,7 @@ import { normalizeIntegrations } from './config'
 import { integrationFields } from './content'
 import { integrationsForAgents, integrationStatus } from './guide'
 import { askService, canEditForms, connectionInfos, formIntegrationsOf } from './runtime'
-import { FORM_INTEGRATIONS_FIELD, FormIntegrationError, type IntegrationFormField } from './types'
+import { FORM_INTEGRATIONS_FIELD, FormIntegrationError, type FormConnectionInfo, type IntegrationFormField } from './types'
 
 /** What the assistant's tools call. */
 export type AgentIntegrations = {
@@ -31,7 +31,14 @@ export const NO_INTEGRATIONS: AgentIntegrations = { read: async () => OFF, choic
 export async function formIntegrationsForAgent(req: PayloadRequest, doc: Record<string, unknown>, fields = integrationFields(doc.fields as never)): Promise<Record<string, unknown>> {
   const runtime = formIntegrationsOf(req.payload)
   if (!runtime || !(await canEditForms(req, runtime))) return {}
-  const connections = await connectionInfos(req.payload, runtime)
+  let connections: FormConnectionInfo[]
+  try {
+    connections = await connectionInfos(req.payload, runtime)
+  } catch (error) {
+    // The form itself can still be read.
+    if (error instanceof FormIntegrationError) return { integrationsError: error.message }
+    throw error
+  }
   const parsed = normalizeIntegrations(doc[FORM_INTEGRATIONS_FIELD], runtime.infos)
   return { integrationStatus: parsed.ok ? integrationStatus(parsed.list, runtime.infos, connections, fields) : [], ...integrationsForAgents(runtime.infos, connections) }
 }

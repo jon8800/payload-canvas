@@ -14,7 +14,7 @@ import { openSecret } from '../../ai/settings/secret'
 import type { AiKeyStatus } from '../../ai/settings/shared'
 import { createId } from '../../core/ids'
 import { isPlainObject } from '../../core/plainObject'
-import { integrationInfo, SERVER_CONNECTION, type FormConnectionInfo, type FormIntegration, type FormIntegrationInfo } from './types'
+import { FormIntegrationError, integrationInfo, SERVER_CONNECTION, type FormConnectionInfo, type FormIntegration, type FormIntegrationInfo } from './types'
 
 export const DEFAULT_FORM_INTEGRATIONS_SLUG = 'builder-form-integrations'
 /** The label the values are sealed with. */
@@ -180,15 +180,17 @@ export function formConnectionsGlobal(options: FormConnectionsGlobalOptions): Gl
   }
 }
 
-/** Every connection with its values: the server's own, then the admin's. Read from the database, without hooks. */
+/** Every connection with its values: the server's own, then the admin's. Read from the database, without hooks. Throws when the database does not answer. */
 export async function loadConnections(payload: Payload, slug: string, integrations: readonly FormIntegration[]): Promise<FormConnection[]> {
   const own = integrations.flatMap((integration) => serverConnection(integration) ?? [])
-  let stored: StoredConnection[] = []
+  let stored: StoredConnection[]
   try {
     const row = (await payload.db.findGlobal({ slug })) as Record<string, unknown> | null | undefined
     stored = storedList(row?.connections)
   } catch (error) {
     payload.logger.warn({ err: error }, `website builder: could not read the form integrations ("${slug}").`)
+    // Never an empty list: that would read as "not connected" and end every waiting delivery.
+    throw new FormIntegrationError('The form integrations settings could not be read. Try again in a moment.', { retry: true })
   }
   return [
     ...own,

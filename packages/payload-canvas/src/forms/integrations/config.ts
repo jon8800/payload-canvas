@@ -2,6 +2,7 @@
 // an integration can send. Pure and client-safe: the save hook, the editor and the sender use it.
 
 import { isPlainObject } from '../../core/plainObject'
+import { TICK_FIELD_TYPES } from '../answers'
 import { resolveMapping, mappingTargets } from './mapping'
 import { needsConnection, type FormConnectionInfo, type FormIntegrationConfig, type FormIntegrationInfo, type FormIntegrationOption, type IntegrationFormField } from './types'
 
@@ -119,6 +120,9 @@ export function integrationProblems(
     if (missing) problems.push({ code: 'mapping', message: `${target.label}: the field "${source}" is no longer in the form.` })
     else if (target.required && !source) problems.push({ code: 'mapping', message: `Choose the form field for "${target.label}".` })
   }
-  if (config.onlyIf && !fields.some((field) => field.name === config.onlyIf)) problems.push({ code: 'mapping', message: `The tick box "${config.onlyIf}" is no longer in the form.` })
+  const box = config.onlyIf ? fields.find((field) => field.name === config.onlyIf) : null
+  if (config.onlyIf && !box) problems.push({ code: 'mapping', message: `The tick box "${config.onlyIf}" is no longer in the form.` })
+  // Another field with the same name says nothing about consent: nothing is sent until the editor picks a box.
+  else if (box && !TICK_FIELD_TYPES.has(box.blockType)) problems.push({ code: 'mapping', message: `"${box.label}" is not a tick box any more. Choose the box that must be ticked.` })
   return problems
 }

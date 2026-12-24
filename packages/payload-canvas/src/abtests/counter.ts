@@ -44,6 +44,8 @@ export class AbCounter {
   #timer: ReturnType<typeof setTimeout> | null = null
   #writing: Promise<void> = Promise.resolve()
   #warned = false
+  /** Rows a write took from memory and has not stored yet. */
+  #inFlight = 0
 
   constructor(collection: string, flushMs = AB_FLUSH_MS) {
     this.#collection = collection
@@ -56,9 +58,9 @@ export class AbCounter {
     else this.#plan(payload)
   }
 
-  /** Counts that wait in memory. */
+  /** Rows that are not in the database yet: in memory, or in a write that still runs. */
   get waiting(): number {
-    return this.#rows.size
+    return this.#rows.size + this.#inFlight
   }
 
   /** Writes what waits. One write runs at a time; a row that fails waits for the next one. Never throws. */
@@ -68,6 +70,7 @@ export class AbCounter {
     this.#writing = this.#writing.then(async () => {
       const rows = [...this.#rows.values()]
       this.#rows = new Map()
+      this.#inFlight = rows.length
       let failure: unknown = null
       for (const row of rows) {
         if (failure) {
@@ -80,7 +83,9 @@ export class AbCounter {
           failure = error
           this.#put(row)
         }
+        this.#inFlight--
       }
+      this.#inFlight = 0
       if (!failure) {
         this.#warned = false
         return
@@ -90,11 +95,6 @@ export class AbCounter {
       this.#plan(payload)
     })
     return this.#writing
-  }
-
-  /** Forgets the waiting counts of a test (its numbers were reset). */
-  drop(test: string): void {
-    for (const [key, row] of this.#rows) if (row.test === test) this.#rows.delete(key)
   }
 
   #put(row: CountRow): void {

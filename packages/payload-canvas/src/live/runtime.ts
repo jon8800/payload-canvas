@@ -20,8 +20,8 @@ export const LIVE_RUNTIME_KEY = 'websiteBuilderLive'
 // v8: awareness carries the field the editor types in.
 // v9: the session's save holds the write gate, and a Payload blocks field has its codec.
 // v10: sessions read the document's other fields again after every committed save (`currentDoc`).
-// v11: sessions hold a lease, so one server at a time has a document open.
-const GLOBAL_KEY = Symbol.for('payload-canvas/live-runtime-v11')
+// v12: sessions hold a lease in the database, so one server at a time has a document open.
+const GLOBAL_KEY = Symbol.for('payload-canvas/live-runtime-v12')
 
 const ACCESS_TTL_MS = 30_000
 

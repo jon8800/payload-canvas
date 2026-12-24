@@ -8,9 +8,18 @@ import { overflowClasses, setOnPhones, setWhereItApplies } from './classes'
 import { contrast, distance, hex, readableColor, shadeWithContrast, type Rgba } from './color'
 import { altFromName, closest, headingFixes, linkSpots, linkTarget, pageFor, summaryOf, type HeadingInfo } from './content'
 import { seoFieldsOf } from './seo'
+import { settled } from './settled'
 
 const rgb = (r: number, g: number, b: number): Rgba => ({ r, g, b, a: 1 })
 const white = rgb(255, 255, 255)
+
+describe('waiting for the last edits before Publish', () => {
+  it('says yes once they are saved, and no when they are still on their way', async () => {
+    const start = Date.now()
+    assert.equal(await settled(() => Date.now() - start < 150, 2000), true)
+    assert.equal(await settled(() => true, 50), false)
+  })
+})
 
 describe('readable colours', () => {
   it('measures contrast as WCAG does', () => {
