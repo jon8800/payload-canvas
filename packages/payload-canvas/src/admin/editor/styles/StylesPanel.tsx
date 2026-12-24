@@ -8,18 +8,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { bareClass, classTokens, mergeSiteClasses, type BuilderClass } from '../../../classes/shared'
-import { partClassNameOf, STYLE_PROPERTIES } from '../../../core'
+import { findBlock, partClassNameOf, STYLE_PROPERTIES } from '../../../core'
 import type { Block, StyleTokens } from '../../../core/types'
 import { ClassManager } from '../classes/ClassManager'
 import { useRuntime } from '../runtime'
 import { useEditor } from '../store'
-import { createValueStore, useValue } from '../valueStore'
+import { createValueStore, sameItems, useValue } from '../valueStore'
+import { allSelected } from '../selection'
 import { ClassBanner, ClassBar, ClassExtras, ClassMenu } from './ClassBar'
 import { ClassCss } from './ClassCss'
 import { ClassDialog } from './ClassDialog'
 import { CodeSection, openCodeSection } from './CodeSection'
-import { StylesContext, updateClassName, updateClassStyles, writeClassStyle, writeStyle, type StylesContextValue } from './context'
-import { createReader, variantKey } from './model'
+import { StylesContext, updateClassName, updateClassStyles, writeClassStyle, writeStyle, stylableClasses, type StylesContextValue } from './context'
+import { createReader, sharedReader, variantKey } from './model'
 import { stopEditorKeys } from './popover'
 import { quietClasses } from './RawClasses'
 import { StyleSections } from './sections'
@@ -81,6 +82,12 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
     if (targetId !== null && !editing) classes?.target.set(null)
   }, [blockId, targetId, editing, classes])
 
+  // With several blocks selected, a control shows a value only when all of them share it.
+  const others = useEditor(
+    runtime.store,
+    (s) => (part || editing ? [] : allSelected(s).flatMap((id) => (id === blockId ? [] : (stylableClasses(runtime, findBlock(s.layout, id)) ?? [])))),
+    sameItems,
+  )
   const value = useMemo<StylesContextValue>(
     () => ({
       blockId,
@@ -90,9 +97,9 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
       className,
       variant,
       tokens,
-      read: createReader(className, variant, tokens),
+      read: others.length > 0 ? sharedReader([className, ...others].map((classes) => createReader(classes, variant, tokens))) : createReader(className, variant, tokens),
       canvasRead:
-        BREAKPOINTS.indexOf(canvasBreakpoint) > BREAKPOINTS.indexOf(variant.breakpoint)
+        others.length === 0 && BREAKPOINTS.indexOf(canvasBreakpoint) > BREAKPOINTS.indexOf(variant.breakpoint)
           ? createReader(className, { ...variant, breakpoint: canvasBreakpoint }, tokens)
           : null,
       canvasBreakpoint,
@@ -109,7 +116,7 @@ export function StylesPanel({ block, part = null }: { block: Block; part?: strin
       },
       error,
     }),
-    [runtime, classes, editing, blockId, part, block.type, className, variant, tokens, error, canvasBreakpoint],
+    [runtime, classes, editing, blockId, part, block.type, className, variant, tokens, error, canvasBreakpoint, others],
   )
 
   return (

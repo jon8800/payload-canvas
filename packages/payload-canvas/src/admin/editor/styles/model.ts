@@ -29,6 +29,8 @@ export const variantKey = (v: Variant) => `${v.breakpoint}:${v.state}`
 /** Reads style values of one className at one variant. Results are cached per reader. */
 export type StyleReader = {
   get(property: string): StyleValue | null
+  /** Several blocks are selected and they have different values: `get` gives null. */
+  mixed?(property: string): boolean
 }
 
 export function createReader(className: string, variant: Variant, tokens: StyleTokens): StyleReader {
@@ -47,6 +49,17 @@ export function createReader(className: string, variant: Variant, tokens: StyleT
       return value
     },
   }
+}
+
+/** The values several blocks share. Where they differ, there is no value to show. */
+export function sharedReader(readers: readonly StyleReader[]): StyleReader {
+  const [first, ...others] = readers
+  const text = (value: StyleValue | null) => (value ? `${value.negative ? '-' : ''}${value.value}` : '')
+  const mixed = (property: string) => {
+    const own = text(first!.get(property))
+    return others.some((reader) => text(reader.get(property)) !== own)
+  }
+  return { get: (property) => (mixed(property) ? null : first!.get(property)), mixed }
 }
 
 /**

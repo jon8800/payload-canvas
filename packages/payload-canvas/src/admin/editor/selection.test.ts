@@ -5,6 +5,8 @@ import { applyOperations } from '../../core'
 import type { Block, BlockDefinition, Layout, Operation } from '../../core/types'
 import { blockToAdd, moveGroupOps, rangeIds, sameClassChange, selectedBlocks, shiftOps, unwrapOps, wrapOps } from './selection'
 import { createEditorStore } from './store'
+import { createReader, sharedReader } from './styles/model'
+import { FALLBACK_TOKENS } from './styles/tokens'
 
 const blocks: BlockDefinition[] = [
   { type: 'stack', label: 'Stack', fields: [], slots: { children: {} } },
@@ -95,5 +97,17 @@ describe('the store', () => {
     assert.deepEqual([store.getState().alsoSelected, store.getState().selectedId], [[], 'b'])
     store.select('a')
     assert.deepEqual(store.getState().alsoSelected, [])
+  })
+})
+
+describe('several blocks', () => {
+  it('shows a value only when every block has it', () => {
+    const at = { breakpoint: 'base', state: 'default' } as const
+    const reader = sharedReader(['p-4 text-lg', 'p-4 text-sm', 'p-4 -mt-2'].map((c) => createReader(c, at, FALLBACK_TOKENS)))
+    assert.equal(reader.get('padding')?.value, '4')
+    assert.equal(reader.mixed?.('padding'), false)
+    assert.equal(reader.get('font-size'), null)
+    assert.equal(reader.mixed?.('margin-top'), true)
+    assert.equal(reader.mixed?.('gap'), false)
   })
 })

@@ -37,10 +37,10 @@ import {
   type EnterFrom,
   type EnterMotion,
   type EnterTiming,
-} from '../../core'
+} from '../../core/motion'
 
 import { createProgressLoop, type ProgressLoop } from './progress'
-import { ENTER_ANIMATION_PREFIX, HIDE_ANIMATION } from './style'
+import { ENTER_ANIMATION_PREFIX, HIDE_ANIMATION } from './names'
 
 type Controls = ReturnType<typeof animate>
 

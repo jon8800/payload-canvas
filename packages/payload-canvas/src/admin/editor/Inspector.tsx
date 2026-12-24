@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckboxInput, TextareaInput, TextInput } from '@payloadcms/ui'
-import { useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState, type ChangeEvent } from 'react'
 
 import { blockParts, dataText, findBlock, getBlockDefinition, htmlIdProblem, htmlIdsOf, parseDataText, parseStyleText, styleNameProblem, styleText } from '../../core'
 import { AttrBindSlot, useBindingScope } from './templates/Bindable'
@@ -19,8 +19,6 @@ import { blockName, typeName } from './names'
 import { RenameInput } from './Outline'
 import { EditingBanner } from './live/PresenceUI'
 import { LocaleNote } from './locale/LocaleField'
-import { MotionPanel } from './motion/MotionPanel'
-import { AssistantPanel } from './assistant/AssistantPanel'
 import { useAccessRefresh } from './fields/access'
 import { InputError } from './fields/CheckedInputs'
 import { BlockContentFields } from './renderField'
@@ -45,10 +43,17 @@ import { FramePartPane } from './parts/FramePartPane'
 import { SECTION_REF_BLOCK } from '../../blocks/builtins/sectionRef'
 import { ComponentBanner, ComponentValuesPanel } from './sections/ComponentFields'
 
+// Panels most sessions never open load when they do. A pause of a few milliseconds, once.
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })))
+const MotionPanel = lazy(() => import('./motion/MotionPanel').then((m) => ({ default: m.MotionPanel })))
+
 export function Inspector() {
   const runtime = useRuntime()
   const { inspectorRef } = runtime
   const tab = useValue(runtime.inspectorTab)
+  // Once opened, the assistant stays mounted, so its scroll position and draft stay too.
+  const [assistantOpened, setAssistantOpened] = useState(false)
+  if (tab === 'assistant' && !assistantOpened) setAssistantOpened(true)
   const setTab = (next: InspectorTab) => (next === 'assistant' ? runtime.toggleAssistant(true) : runtime.inspectorTab.set(next))
   // Field access: ask the server again after edits to blocks with access rules.
   useAccessRefresh()
@@ -74,7 +79,11 @@ export function Inspector() {
         <ComponentBanner />
         <BlockPane />
       </div>
-      {runtime.assistant && <AssistantPanel hidden={tab !== 'assistant'} />}
+      {runtime.assistant && assistantOpened && (
+        <Suspense fallback={null}>
+          <AssistantPanel hidden={tab !== 'assistant'} />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -210,7 +219,11 @@ function BlockPane() {
       {tab === 'content' && block.type === SECTION_REF_BLOCK && <ComponentValuesPanel block={block} />}
       {tab === 'content' && !contentMode && !tabs.includes('styles') && <NoStylesNote type={block.type} styled={styled} />}
       {tab === 'styles' && <StyleFields block={block} />}
-      {tab === 'motion' && <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />}
+      {tab === 'motion' && (
+        <Suspense fallback={null}>
+          <MotionPanel blockId={block.id} blockType={block.type} motion={block.motion} />
+        </Suspense>
+      )}
       {tab === 'advanced' && <AdvancedFields block={block} />}
     </div>
   )

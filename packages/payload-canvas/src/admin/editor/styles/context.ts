@@ -3,7 +3,7 @@
 import { createContext, use } from 'react'
 
 import { findBlock, getBlockDefinition, partClassNameOf, setStyleValue, type Breakpoint, type StyleTokens, type Variant } from '../../../core'
-import type { Operation } from '../../../core/types'
+import type { Block, Operation } from '../../../core/types'
 import { storesClasses } from '../actions'
 import { allSelected, isMulti, sameClassChange } from '../selection'
 import type { BuilderClass } from '../../../classes/shared'
@@ -99,6 +99,10 @@ function applyClassNames(runtime: Runtime, target: StyleTarget, next: string, ch
   }
   runtime.store.apply(ops, { mergeKey })
 }
+
+/** The classes of a block the Styles panel can change, as a list of one. Null for a block without styles. */
+export const stylableClasses = (runtime: Runtime, block: Block | null): string[] | null =>
+  block && storesClasses(runtime, block.type) && takesClasses(runtime, block.type) ? [block.className ?? ''] : null
 
 const takesClasses = (runtime: Runtime, type: string) => getBlockDefinition(runtime.config.blocks, type)?.styles !== false
 

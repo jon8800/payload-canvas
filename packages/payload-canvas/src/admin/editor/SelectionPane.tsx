@@ -8,7 +8,7 @@ import type { Block } from '../../core/types'
 import { canGroup, copySelection, duplicateSelection, groupSelection, removeSelection, storesBuilderData, storesClasses, toggleSelectionHidden } from './actions'
 import { BlockIcon, Icon, type IconName } from './icons'
 import { BLOCK_KEYS, keyText } from './menu/keys'
-import { blockName, componentMark } from './names'
+import { blockName, blockPreview, componentMark } from './names'
 import { useRuntime } from './runtime'
 import { allSelected } from './selection'
 import { useEditor } from './store'
@@ -58,7 +58,7 @@ export function SelectionPane() {
       </div>
       <div className="builder-selection__actions" role="toolbar" aria-label="Actions for the selected blocks">
         {actions.map((action) => (
-          <button key={action.label} type="button" className="builder-selection__action" data-tooltip={keyText(action.keys)} onClick={action.run}>
+          <button key={action.label} type="button" className="builder-selection__action" data-danger={action.icon === 'delete' || undefined} data-tooltip={keyText(action.keys)} onClick={action.run}>
             <Icon name={action.icon} size={16} />
             {action.label}
           </button>
@@ -66,10 +66,12 @@ export function SelectionPane() {
       </div>
       <ul className="builder-selection__list" aria-label="Selected blocks">
         {blocks.slice(0, SHOWN).map((block) => {
-          const name = blockName(block, runtime.blockLabel(block.type))
+          // The icon says the type, so the chip shows what tells the blocks apart: their text.
+          const type = blockName(block, runtime.blockLabel(block.type))
+          const name = blockPreview(block) || type
           return (
             <li key={block.id} className="builder-selection__item" {...componentMark(block)}>
-              <button type="button" className="builder-selection__name" data-tooltip="Select only this block" onClick={() => runtime.store.select(block.id)}>
+              <button type="button" className="builder-selection__name" data-tooltip={`Select only this ${type}`} onClick={() => runtime.store.select(block.id)}>
                 <BlockIcon name={runtime.blockIcon(block.type)} size={12} />
                 <span>{name}</span>
               </button>
@@ -84,8 +86,7 @@ export function SelectionPane() {
       {styled ? (
         <div className="builder-editor__fields">
           <p className="builder-editor__hint">
-            {styledCount === blocks.length ? 'A style you set changes every selected block.' : `A style you set changes ${styledCount} of the ${blocks.length} blocks. The others have no styles.`} The values are those of{' '}
-            {blockName(styled, runtime.blockLabel(styled.type))}.
+            {styledCount === blocks.length ? 'A style you set changes every selected block.' : `A style you set changes ${styledCount} of the ${blocks.length} blocks. The others have no styles.`}
           </p>
           <StylesPanel key={styled.id} block={styled} />
         </div>
