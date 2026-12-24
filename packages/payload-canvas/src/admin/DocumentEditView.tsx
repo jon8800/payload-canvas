@@ -7,7 +7,7 @@ import { useEffect } from 'react'
 
 import { builderOpening, builderViewPath, FORM_PARAM, opensInBuilder } from '../plugin/links'
 import { formChosen, rememberForm } from './formChoice'
-import './layoutField.scss'
+import './layoutField.css'
 
 /**
  * The default edit view of a builder collection with `editor.openInBuilder` on

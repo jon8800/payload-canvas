@@ -34,7 +34,7 @@ All entries must show one version. Pin `payload`, `@payloadcms/*` and `next` to 
 
 **After adding `payload-mcp-toolkit`, `user.email` fails to typecheck.** The toolkit adds an API-key auth strategy, so `req.user` and `payload.auth()` can return an API key. Check `'email' in user` before you read user fields.
 
-**Turbopack.** The package works with Turbopack (`next dev` and `next build`, the default in Next 16) and webpack. It ships `.scss` files for the admin, which Next compiles the same way it compiles Payload's own SCSS.
+**Turbopack.** The package works with Turbopack (`next dev` and `next build`, the default in Next 16) and webpack. It ships plain `.css` files for the admin, which Next bundles like any other stylesheet.
 
 ## Limits
 

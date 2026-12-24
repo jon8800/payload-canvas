@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { HexColorPicker } from 'react-colorful'
 
 import { FieldShell, labelText } from './FieldShell'
-import './fields.scss'
+import './fields.css'
 
 const PRESETS = [
   '#000000', '#374151', '#6b7280', '#9ca3af', '#d1d5db', '#ffffff',

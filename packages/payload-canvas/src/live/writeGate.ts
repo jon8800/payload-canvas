@@ -162,7 +162,7 @@ const isUpdateByID = (args: { id?: unknown; where?: unknown }) =>
  * writes any, so no gate can keep it from writing over a save that commits in between.
  */
 function bulkRefused(collection: string): APIError {
-  return new APIError(`Not saved: bulk updates of "${collection}" are not supported, because they can overwrite other saves of a document. Update each document by ID.`, 409, { collection }, true)
+  return new APIError(`Not saved: bulk updates of "${collection}" are not supported, because they can overwrite other saves of a document. Use updateEach() from "payload-canvas/live", or update each document by ID.`, 409, { collection }, true)
 }
 
 export function createWriteGate(options: WriteGateOptions = {}): WriteGate {

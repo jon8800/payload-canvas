@@ -32,7 +32,7 @@ import { useEditor } from './store'
 import { visibilityRows } from './templates/visibilityRows'
 import { conditionSummary } from './fields/conditions'
 import { useValue, useValueSelector } from './valueStore'
-import './outline.scss'
+import './outline.css'
 
 type Row = OutlineRowData
 

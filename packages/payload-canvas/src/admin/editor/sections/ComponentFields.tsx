@@ -27,7 +27,7 @@ import { RenderBlockFields } from '../renderField'
 import { useRuntime } from '../runtime'
 import { useValue } from '../valueStore'
 import { editsSection, usedInText, useOwnProperties, useUsedIn } from './components'
-import './components.scss'
+import './components.css'
 
 /** The input of a property on a copy: the bound field, named after the property, never required. */
 function propertyField(property: ComponentProperty): Field {

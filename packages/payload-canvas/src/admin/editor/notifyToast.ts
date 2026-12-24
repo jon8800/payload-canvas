@@ -10,7 +10,7 @@ import { toast } from '@payloadcms/ui'
 import { createUndoNotices } from './notify'
 import type { EditorStore } from './store'
 
-import './notify.scss'
+import './notify.css'
 
 const UNDO_MS = 8000
 

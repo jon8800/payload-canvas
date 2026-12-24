@@ -28,11 +28,11 @@ A website builder plugin for Payload CMS v3: composable layout blocks, a visual 
 - **Never run `payload migrate` against the local dev database.** Dev uses `push: true` — Drizzle auto-syncs schema on `pnpm dev`. Migration files are only for production deploys; generate via `pnpm payload migrate:create` when prepping a release.
 - **Don't hand-write migrations to express things Payload's collection config can already declare.** For compound unique constraints, use `indexes: [{ fields: [...], unique: true }]` at the collection level paired with `disableUnique: true` on individual fields.
 - **Data migrations go through the Payload Local API**, not raw SQL, so they work on any database adapter.
-- **No Tailwind utilities inside admin code.** Admin components use SCSS under `@layer payload-default` with Payload CSS variables only. Tailwind Preflight would leak into the admin and break Payload's UI.
+- **No Tailwind utilities inside admin code.** Admin components use plain CSS (no SCSS: Payload 4 drops it) under `@layer payload-default` with Payload CSS variables only. Tailwind Preflight would leak into the admin and break Payload's UI.
 - **Server Components by default** — push client boundaries to leaf nodes only.
 - **Use public Payload APIs** (`@payloadcms/ui` exports, documented hooks) over deep imports of Payload internals.
 - **Write files as UTF-8 without a BOM.** Turbopack fails to parse `tsconfig.json` with a BOM. On Windows PowerShell 5.1, `Set-Content -Encoding utf8` adds a BOM — use the Write/Edit tools instead.
-- **Payload 4 is coming** (canary today). Keep admin UI code in a thin layer — Payload CSS variables, Base UI primitives, SCSS — so it can be adapted when v4 changes the admin UI.
+- **Payload 4 is coming** (canary today). Keep admin UI code in a thin layer — Payload CSS variables, Base UI primitives, plain CSS — so it can be adapted when v4 changes the admin UI.
 
 ## Repository layout
 
@@ -48,7 +48,7 @@ payload-toolkit/                 # the repo folder
       src/mcp/               #   builderMcpTools() for payload-mcp-toolkit
       src/css/               #   Tailwind compile: server (save hook) and browser (canvas)
       src/protocol/          #   postMessage protocol between editor and canvas iframe
-      src/admin/             #   editor UI (Payload-native, SCSS, no Tailwind); server/ holds the full-screen view (RSC)
+      src/admin/             #   editor UI (Payload-native, plain CSS, no Tailwind); server/ holds the full-screen view (RSC)
       src/plugin/            #   websiteBuilder(): fields, save hook, builder view + tab, templates collection, endpoints
       src/ai/                #   AI assistant loop, chat and image adapters
       src/theme/             #   the Theme global and its CSS output

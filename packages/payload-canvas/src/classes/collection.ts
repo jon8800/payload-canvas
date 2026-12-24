@@ -2,7 +2,7 @@
 // (the revalidation imports next/cache).
 
 import { revalidatePath, revalidateTag } from 'next/cache'
-import { clearAgainAfterResponse } from '../core/clearAgain'
+import { clearAgainAfterResponse } from '../plugin/clearAgain'
 import {
   APIError,
   type CollectionAfterChangeHook,

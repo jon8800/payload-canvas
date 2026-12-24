@@ -10,7 +10,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { revalidatePath, revalidateTag } from 'next/cache'
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, CollectionConfig, Config, Endpoint, Field, GlobalAfterChangeHook, PayloadRequest } from 'payload'
 
-import { clearAgainAfterResponse } from '../core/clearAgain'
+import { clearAgainAfterResponse } from './clearAgain'
 
 export type StaticPagesOptions = {
   /**

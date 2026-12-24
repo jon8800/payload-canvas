@@ -2,7 +2,7 @@
 
 // The editor side of hiding the side panels (collapse.ts): which panels are hidden, the Ctrl+\ key
 // on the admin document, and showing the right panel when something opens in it. `EditorPanels`
-// calls it and puts `data-hide-left` / `data-hide-right` on the editor's body; layout.scss hides the panels.
+// calls it and puts `data-hide-left` / `data-hide-right` on the editor's body; layout.css hides the panels.
 
 import { useEffect } from 'react'
 

@@ -6,7 +6,7 @@
 import { Icon } from './icons'
 import { useRuntime } from './runtime'
 import { GUIDE_URL, shortcutGroups, shortcutList, type Shortcut, type ShortcutId, type ShortcutOptions } from './shortcuts'
-import './shortcutList.scss'
+import './shortcutList.css'
 
 function ShortcutRows({ items, short = false }: { items: Shortcut[]; short?: boolean }) {
   return (

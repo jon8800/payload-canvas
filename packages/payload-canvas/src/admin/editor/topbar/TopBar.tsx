@@ -31,7 +31,7 @@ import { tabTitle } from './tabTitle'
 import { useDismiss } from './useDismiss'
 import { editViewPath, listViewPath } from '../../../plugin/links'
 import { forgetForm } from '../../formChoice'
-import './topbar.scss'
+import './topbar.css'
 
 /**
  * The `from` query parameter (where the editor came from, e.g. the page builder that opened a

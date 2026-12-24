@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { googleFontsHref } from '../css'
 import { FieldShell, labelText } from './FieldShell'
 import { GOOGLE_FONTS } from './googleFonts'
-import './fields.scss'
+import './fields.css'
 
 const MAX_VISIBLE = 50
 

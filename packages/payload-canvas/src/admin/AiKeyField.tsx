@@ -5,7 +5,7 @@ import type { StaticDescription, TextFieldClientComponent } from 'payload'
 import { useState } from 'react'
 
 import { KEY_STATUS_FIELD, type AiKeyFieldCustom, type AiKeyStatus } from '../ai/settings/shared'
-import './aiKeyField.scss'
+import './aiKeyField.css'
 
 function statusText(status: AiKeyStatus | undefined): string {
   if (status?.state === 'set') return status.last4 ? `Set, ends in …${status.last4}` : 'Set'

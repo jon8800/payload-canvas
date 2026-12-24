@@ -24,7 +24,7 @@ import { useRuntime, type Runtime } from '../runtime'
 import { useEditor } from '../store'
 import { isTemplateDoc } from '../templates/state'
 import { useValueSelector } from '../valueStore'
-import './empty.scss'
+import './empty.css'
 
 /** Categories of the suggested sections, in order: a page usually starts with these. */
 const SUGGESTED = ['Heroes', 'Features', 'Calls to action']

@@ -2,6 +2,7 @@
 // SSE, commit, awareness and operations endpoints, and the document meta and publish endpoints.
 // See docs/architecture.md section 12.
 export * from './types'
+export { updateEach, type UpdateEachArgs, type UpdateEachResult } from './updateEach'
 export { createKeyedMutex, type KeyedMutex } from './mutex'
 export {
   createSessionManager,

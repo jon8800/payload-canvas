@@ -27,7 +27,7 @@ import { toRect, useRuntime, type DragData, type DragState, type Runtime } from 
 import { useEditor } from './store'
 import { elementRects, partElements } from './styles/partElements'
 import { styleTarget } from './styles/styleTarget'
-import './overlay.scss'
+import './overlay.css'
 import { Tooltips } from './tooltip/Tooltips'
 import { useValue, useValueSelector } from './valueStore'
 

@@ -32,8 +32,8 @@ import { hiddenPanels } from './layout/collapse'
 import { usePanels } from './layout/usePanels'
 import { DEFAULT_LAYOUT, layoutStyle, writeLayoutCookie, type EditorLayout } from './layout/layoutCookie'
 import { Splitter } from './layout/Splitter'
-import './layout/layout.scss'
-import './dnd/dnd.scss'
+import './layout/layout.css'
+import './dnd/dnd.css'
 import { SectionDialog } from './sections/SectionDialog'
 import { openBuilderPage } from './page'
 import { createRuntime, RuntimeContext, useRuntime, toCanvasPoint, type DragData, type DragState, type Runtime } from './runtime'
@@ -107,7 +107,7 @@ function EditorPanels({ fallback, children }: { fallback: ReactNode; children: R
 }
 
 /**
- * Phones: the builder needs room for its panels and the canvas. Below 768 px (editor.scss) this
+ * Phones: the builder needs room for its panels and the canvas. Below 768 px (editor.css) this
  * shows instead of the editor, with the document's fields in the admin as the way forward.
  */
 function NarrowScreen({ collection, id }: { collection: string; id: string | number }) {

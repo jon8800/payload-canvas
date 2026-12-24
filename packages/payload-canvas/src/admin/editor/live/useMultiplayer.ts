@@ -396,12 +396,10 @@ export function useMultiplayer(
       }
       const es = new EventSource(`${base}/events?${params.toString()}`)
       source = es
-      es.addEventListener('open', () => {
-        attempt = 0
-      })
       // A resume is not guaranteed: the server answers with replayed commits (then collaborators)
       // or with a fresh session. Only a first event that is not a session confirms the resume.
       const confirmResume = () => {
+        attempt = 0
         if (!resuming) return
         resuming = false
         engine.resumed()
@@ -415,6 +413,7 @@ export function useMultiplayer(
       es.addEventListener('session', (e) => {
         const data = parse<LiveSessionEvent & { sessionId?: string }>(e)
         if (!data) return
+        attempt = 0
         onSession(data)
         // Comment events are not replayed: (re)load the list with every session.
         void runtime.comments?.load()
@@ -467,8 +466,11 @@ export function useMultiplayer(
         const data = parse<LiveAwarenessEvent>(e)
         if (data && data.clientId !== engine.clientId) setAwareness(data.clientId, data.awareness)
       })
-      es.addEventListener('error', () => {
+      es.addEventListener('error', (e) => {
         if (disposed || source !== es) return
+        // An `error` event of the server says why it refused (a dropped connection has no data).
+        const refused = typeof (e as MessageEvent).data === 'string' ? parse<{ error?: string }>(e as MessageEvent) : null
+        if (refused?.error) publish({ lastError: refused.error })
         // Reconnect ourselves, so the URL carries the newest seq.
         reconnect(Math.min(MAX_BACKOFF_MS, 500 * 2 ** attempt) * (0.5 + Math.random() / 2))
         attempt += 1

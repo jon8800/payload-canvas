@@ -449,7 +449,7 @@ describe('write gate', () => {
         async () => {
           await hooks.beforeOperation({ args: { ...args, req }, operation: 'update', req } as never)
         },
-        (error: { status?: number; message?: string }) => error.status === 409 && /Update each document by ID\./.test(error.message ?? ''),
+        (error: { status?: number; message?: string }) => error.status === 409 && /update each document by ID\./.test(error.message ?? ''),
       )
     // REST sends `where` without an id; the Local API runs the bulk update unless `id` is truthy.
     await refused({ where: { id: { in: [1, 2] } } })

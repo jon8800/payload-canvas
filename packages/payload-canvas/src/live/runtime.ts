@@ -20,7 +20,8 @@ export const LIVE_RUNTIME_KEY = 'websiteBuilderLive'
 // v8: awareness carries the field the editor types in.
 // v9: the session's save holds the write gate, and a Payload blocks field has its codec.
 // v10: sessions read the document's other fields again after every committed save (`currentDoc`).
-const GLOBAL_KEY = Symbol.for('payload-canvas/live-runtime-v10')
+// v11: sessions hold a lease, so one server at a time has a document open.
+const GLOBAL_KEY = Symbol.for('payload-canvas/live-runtime-v11')
 
 const ACCESS_TTL_MS = 30_000
 
@@ -86,7 +87,7 @@ const SIGNALS = ['SIGINT', 'SIGTERM'] as const
 type ShutdownState = { sessions: SessionManager; timeoutMs: number; exits: number; flushing: boolean }
 
 /**
- * Saves unsaved session changes before the process ends: on SIGINT and SIGTERM, and on
+ * Saves unsaved session changes and gives the open documents free before the process ends: on SIGINT and SIGTERM, and on
  * `beforeExit`. Registers once per process (a dev hot reload only updates the session manager).
  *
  * Next's own signal handlers call `process.exit` at once. So while the flush runs (at most
@@ -109,7 +110,7 @@ export function installShutdownFlush(sessions: SessionManager, timeoutMs = 3000)
       timer = setTimeout(resolve, state.timeoutMs)
     })
     try {
-      await Promise.race([state.sessions.flushAll().catch(() => undefined), timeout])
+      await Promise.race([state.sessions.stop().catch(() => undefined), timeout])
     } finally {
       clearTimeout(timer)
     }
@@ -119,7 +120,7 @@ export function installShutdownFlush(sessions: SessionManager, timeoutMs = 3000)
     const onlyUs = process.listenerCount(signal) <= 1
     const code = signal === 'SIGINT' ? 130 : 143
     if (state.flushing) return
-    if (state.sessions.unsaved() === 0) {
+    if (state.sessions.unsaved() === 0 && state.sessions.leases() === 0) {
       // Our listener turned off Node's default exit on this signal. Restore it.
       if (onlyUs) process.exit(code)
       return
@@ -141,7 +142,7 @@ export function installShutdownFlush(sessions: SessionManager, timeoutMs = 3000)
   for (const signal of SIGNALS) process.prependListener(signal, onSignal)
   process.on('beforeExit', () => {
     // A save that keeps failing must not keep the process alive forever.
-    if (state.exits >= 3 || state.flushing || state.sessions.unsaved() === 0) return
+    if (state.exits >= 3 || state.flushing || (state.sessions.unsaved() === 0 && state.sessions.leases() === 0)) return
     state.exits += 1
     void flush()
   })

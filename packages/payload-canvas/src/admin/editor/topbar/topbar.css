@@ -1,0 +1,700 @@
+/* The full-screen builder's top bar. Payload CSS variables only, no Tailwind. Light and dark theme.
+   Uses the editor's variables (`--be-*`, set on `.builder-editor` in editor.css). */
+
+@layer payload-default {
+  .builder-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    height: 48px;
+    padding: 0 10px 0 8px;
+    border-bottom: 1px solid var(--be-border);
+    background: var(--theme-bg);
+  }
+
+  .builder-bar__start,
+  .builder-bar__center,
+  .builder-bar__end,
+  .builder-bar__group {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .builder-bar__start {
+    gap: 4px;
+  }
+
+  .builder-bar__center {
+    gap: 8px;
+  }
+
+  .builder-bar__group {
+    gap: 6px;
+  }
+
+  .builder-bar__end {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .builder-bar__divider {
+    flex: none;
+    width: 1px;
+    height: 20px;
+    margin: 0 2px;
+    background: var(--be-border);
+  }
+
+  /* Controls near the left edge open their tooltip to the right. */
+  .builder-bar__start [data-tooltip]:hover::after {
+    left: 0;
+    transform: none;
+  }
+
+  /* ---- Left: back, home, breadcrumb, status ------------------------------------------------ */
+
+  .builder-bar__home {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--be-radius);
+    color: var(--theme-text);
+
+    &:hover {
+      background: var(--be-hover);
+    }
+
+    svg,
+    img {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .builder-bar__crumbs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    margin-left: 4px;
+    font-size: var(--be-text-m);
+  }
+
+  .builder-bar__crumb {
+    flex: none;
+    padding: 4px 4px;
+    border-radius: var(--be-radius);
+    color: var(--be-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--theme-text);
+    }
+  }
+
+  /* A saved section's category after its name ("· Hero"): plain muted text, editable in place. */
+  .builder-bar__category {
+    min-width: 0;
+    max-width: 200px;
+    height: 26px;
+    margin: 0;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: var(--be-radius);
+    background: transparent;
+    color: var(--be-muted);
+    font: inherit;
+    font-size: var(--be-text-s);
+    field-sizing: content;
+
+    &::placeholder {
+      color: var(--be-subtle);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--be-border);
+    }
+
+    &:focus {
+      border-color: var(--be-accent);
+      outline: 0;
+      color: var(--theme-text);
+      background: var(--theme-input-bg, var(--theme-elevation-0));
+    }
+  }
+
+  .builder-bar__category--static {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* A saved section's info icon: its tooltip says that pages keep their own copy. The right
+     margin keeps it clear of Undo. */
+  .builder-bar__note {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: 0 4px 0 2px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--be-radius);
+    background: none;
+    color: var(--be-muted);
+    cursor: help;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--theme-text);
+    }
+  }
+
+  /* "Details" (dates, versions) of a document without a status, e.g. a saved section. */
+  .builder-bar__details {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    margin-left: 4px;
+  }
+
+  /* Always with its text: an icon alone does not say that it opens the dates. */
+  .builder-bar__details-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--be-border);
+    border-radius: var(--be-radius);
+    background: transparent;
+    color: var(--be-muted);
+    font: inherit;
+    font-size: var(--be-text-s);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded='true'] {
+      color: var(--theme-text);
+      background: var(--be-hover);
+    }
+  }
+
+  .builder-bar__crumb-sep {
+    flex: none;
+    color: var(--be-subtle);
+  }
+
+  .builder-bar__title {
+    /* Never shrinks away: "Home" stays readable on a narrow bar. */
+    min-width: 3.5em;
+    max-width: min(28vw, 420px);
+    height: 30px;
+    margin: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    border: 1px solid transparent;
+    border-radius: var(--be-radius);
+    background: transparent;
+    color: var(--theme-text);
+    font: inherit;
+    font-size: var(--be-text-l);
+    font-weight: var(--be-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  input.builder-bar__title {
+    field-sizing: content;
+
+    &:hover:not(:disabled) {
+      border-color: var(--be-border);
+    }
+
+    &:focus {
+      border-color: var(--be-accent);
+      outline: 0;
+      background: var(--theme-input-bg, var(--theme-elevation-0));
+      text-overflow: clip;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  .builder-bar__title--static {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* One status group (DocumentStatus): "● Changed · Saved 12:04" in one pill, tinted with the
+     published state's colour. The save state is the quieter second half. */
+  .builder-bar__status-group {
+    --status: var(--theme-elevation-400);
+
+    display: inline-flex;
+    /* The title gives way first (it ends in "…"): a long title must never push the save text out
+       of its pill and under the Undo button. Small laptops let the save text truncate too (below). */
+    flex: none;
+    align-items: center;
+    min-width: 0;
+    height: 24px;
+    margin-left: 4px;
+    padding-right: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--status) 14%, transparent);
+    font-size: var(--be-text-s);
+
+    &[data-status='published'] {
+      --status: var(--theme-success-500);
+    }
+
+    &[data-status='changed'] {
+      --status: var(--theme-warning-500, #f59e0b);
+    }
+
+    /* A document without a published state (a saved section): its Details button, then the save state. */
+    &:not([data-status]) {
+      padding-right: 0;
+      background: none;
+    }
+  }
+
+  .builder-bar__status {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding: 0 0 0 9px;
+    border-radius: 12px;
+    color: var(--theme-elevation-800);
+    font-weight: var(--be-weight-strong);
+    cursor: default;
+
+    &:focus-visible {
+      outline: 2px solid var(--be-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .builder-bar__status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--status);
+  }
+
+  .builder-bar__card {
+    position: absolute;
+    z-index: 110;
+    top: 100%;
+    left: 0;
+    width: 270px;
+    /* The padding bridges the gap, so the pointer can move into the card. */
+    padding-top: 8px;
+    color: var(--theme-text);
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-regular);
+    cursor: auto;
+    animation: builder-fade-in 140ms var(--be-ease);
+
+    dl {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 0;
+    }
+
+    dl > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    dt {
+      color: var(--be-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    a {
+      color: var(--theme-text);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+
+  .builder-bar__card-box {
+    padding: 12px 14px;
+    border: 1px solid var(--be-border);
+    border-radius: var(--be-radius-m);
+    background: var(--be-panel);
+    box-shadow: var(--be-shadow);
+  }
+
+  .builder-bar__card-title {
+    margin: 0 0 10px;
+    color: var(--theme-elevation-800);
+    font-weight: var(--be-weight-strong);
+  }
+
+  /* Looks like a link; opens the Versions drawer. */
+  .builder-bar__card-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--theme-text);
+    }
+  }
+
+  /* ---- Center: the screen size the canvas shows ---------------------------------------------- */
+
+  /* As wide as the longest name ("Large phone"), so the device buttons never move when it changes.
+     ---- Right: save state, buttons, publish --------------------------------------------------- */
+
+  .builder-bar__save-wrap {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 100%;
+  }
+
+  .builder-bar__save {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1 auto;
+    gap: 4px;
+    min-width: 0;
+    height: 100%;
+    max-width: 260px;
+    color: var(--theme-elevation-700);
+    font-size: var(--be-text-s);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    /* The separator after the published state. Not read out: the group reads as two statuses. */
+    &::before {
+      content: '·';
+      margin: 0 3px 0 6px;
+      color: var(--be-muted);
+      font-weight: var(--be-weight-strong);
+    }
+
+    svg {
+      flex: none;
+    }
+  }
+
+  /* After the Details button of a document without a published state: no separator. */
+  .builder-bar__status-group:not([data-status]) .builder-bar__save::before {
+    content: none;
+  }
+
+  .builder-bar__status-group:not([data-status]) .builder-bar__save {
+    padding-left: 8px;
+  }
+
+  /* Wide enough for "Saved 12:04 pm", so the pill does not change width while it saves.
+     Error texts are longer: the box grows, then truncates (the tooltip has the full text).
+     Small laptops drop the minimum (below), so the title keeps its room. */
+  .builder-bar__save-text {
+    min-width: 7.6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .builder-bar__save[data-state='offline'],
+  .builder-bar__save[data-state='reconnecting'] {
+    color: var(--theme-warning-600, #d97706);
+  }
+
+  .builder-bar__save[data-state='failed'] {
+    color: var(--theme-error-600, #dc2626);
+    font-weight: var(--be-weight-medium);
+  }
+
+  /* The reasons can be long: wrap the tooltip, and keep its line breaks. */
+  .builder-bar .builder-bar__save[data-state='failed'],
+  .builder-bar .builder-bar__save[data-state='offline'] {
+    &:hover::after {
+      width: max-content;
+      max-width: 320px;
+      white-space: pre-line;
+    }
+  }
+
+  .builder-bar__save-retry {
+    flex: none;
+    height: 20px;
+    padding: 0 8px;
+    border: 1px solid var(--theme-error-400, #f87171);
+    border-radius: var(--be-radius-m);
+    background: transparent;
+    color: var(--theme-error-600, #dc2626);
+    font: inherit;
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--theme-error-50, #fef2f2);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--theme-error-500, #ef4444);
+      outline-offset: 1px;
+    }
+  }
+
+  /* Small laptops (or a large text zoom): the collection name goes first; the back button names it. */
+  @media (max-width: 1180px) {
+    .builder-bar__crumbs > .builder-bar__crumb,
+    .builder-bar__crumbs > .builder-bar__crumb + .builder-bar__crumb-sep {
+      display: none;
+    }
+
+    .builder-bar__status-group {
+      flex: 0 1 auto;
+    }
+
+    .builder-bar__save-text {
+      min-width: 0;
+    }
+  }
+
+  /* Laptop screens. */
+  @media (max-width: 1700px) {
+    /* The avatars already say who is here; the "is editing" chip would push the save state. */
+    .builder-editor__live-activity {
+      display: none;
+    }
+  }
+
+  .builder-bar__publish {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-left: 2px;
+  }
+
+  /* Payload's primary button colors. */
+  .builder-bar__publish-main,
+  .builder-bar__publish-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    border: 0;
+    background: var(--theme-elevation-800);
+    color: var(--theme-elevation-0);
+    font: inherit;
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-medium);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+
+    &:hover:not(:disabled) {
+      background: var(--theme-elevation-1000);
+    }
+
+    /* Press feedback without a scale: the two halves of the split button stay joined. */
+    &:active:not(:disabled) {
+      background: var(--theme-elevation-700);
+    }
+
+    &:disabled {
+      background: var(--theme-elevation-200);
+      color: var(--theme-elevation-600);
+      cursor: default;
+    }
+  }
+
+  .builder-bar__publish-main {
+    min-width: 128px;
+    padding: 0 14px;
+    border-radius: var(--be-radius-m) 0 0 var(--be-radius-m);
+  }
+
+  .builder-bar__publish-more {
+    width: 28px;
+    border-left: 1px solid color-mix(in srgb, var(--theme-elevation-0) 30%, transparent);
+    border-radius: 0 var(--be-radius-m) var(--be-radius-m) 0;
+
+    &[aria-expanded='true'] {
+      background: var(--theme-elevation-1000);
+    }
+  }
+
+  /* Nothing to publish: both halves step back together. The menu still works. */
+  .builder-bar__publish[data-quiet] .builder-bar__publish-more {
+    border-left-color: var(--theme-elevation-0);
+    background: var(--theme-elevation-200);
+    color: var(--theme-elevation-800);
+
+    &:hover,
+    &[aria-expanded='true'] {
+      background: var(--theme-elevation-300);
+    }
+  }
+
+  /* ---- Publish problems --------------------------------------------------------------------------- */
+
+  .builder-bar__problems {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    margin-right: 6px;
+    padding: 0 8px;
+    border: 1px solid color-mix(in srgb, var(--theme-error-500) 45%, transparent);
+    border-radius: var(--be-radius-m);
+    background: color-mix(in srgb, var(--theme-error-500) 10%, transparent);
+    color: var(--theme-error-500);
+    font: inherit;
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-strong);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &:hover {
+      background: color-mix(in srgb, var(--theme-error-500) 16%, transparent);
+    }
+  }
+
+  .builder-styles__popover.builder-bar__problems-popover {
+    width: 340px;
+    padding: 6px;
+    border-color: var(--be-border);
+    box-shadow: var(--be-shadow);
+  }
+
+  .builder-bar__problems-title {
+    margin: 2px 6px 6px;
+    color: var(--theme-text);
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-strong);
+  }
+
+  .builder-bar__problems-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .builder-bar__problem {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--be-radius);
+    background: none;
+    color: var(--theme-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--be-hover);
+    }
+
+    &:hover .builder-bar__problem-action {
+      color: var(--theme-text);
+    }
+  }
+
+  .builder-bar__problem-icon {
+    display: inline-flex;
+    flex: none;
+    padding-top: 1px;
+    color: var(--theme-error-500);
+  }
+
+  .builder-bar__problem-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .builder-bar__problem-where {
+    overflow: hidden;
+    font-size: var(--be-text-m);
+    font-weight: var(--be-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .builder-bar__problem-message {
+    color: var(--theme-elevation-650, var(--theme-elevation-600));
+    font-size: var(--be-text-m);
+    line-height: 1.4;
+  }
+
+  .builder-bar__problem-action {
+    flex: none;
+    padding-top: 1px;
+    color: var(--be-muted);
+    font-size: var(--be-text-m);
+  }
+
+  /* ---- Loading skeleton below the bar ------------------------------------------------------------ */
+
+  .builder-editor__body--loading {
+    .builder-editor__left,
+    .builder-editor__right {
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .builder-editor__stage {
+      padding: 24px;
+      background: var(--theme-elevation-50);
+    }
+  }
+
+  /* Payload opens its lock dialogs ("Document locked", "taken over", "modified by another user")
+     with z-index var(--z-modal) = 30, but drawers get 100 + depth. Inside the settings drawer the
+     dialog would open hidden behind the drawer. Lift it above any drawer. */
+  .payload__modal-item.document-locked,
+  .payload__modal-item.document-take-over,
+  .payload__modal-item.document-stale-data {
+    z-index: 200;
+  }
+}

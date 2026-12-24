@@ -8,7 +8,7 @@ import type { Payload, SanitizedCollectionConfig, TypedUser, UIFieldServerProps 
 import { replyMailto, safePageUrl, submissionAnswers, submissionSummary, type SubmissionAnswer, type SubmissionDataRow } from '../../forms/summary'
 import { SUBMISSION_PAGE_FIELD, SUBMISSION_READ_FIELD, type SubmissionsAdminCustom } from '../../forms/submissionsAdmin'
 import { fileSize, formatDateTime, formOf, formsSlugOf, thumbnailOf, type MediaLike } from './submissionData'
-import './submissions.scss'
+import './submissions.css'
 
 type SubmissionDoc = Record<string, unknown> & {
   id: string | number

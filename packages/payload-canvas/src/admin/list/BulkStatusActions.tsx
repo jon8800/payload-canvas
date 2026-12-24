@@ -20,7 +20,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { changeStatus, offersStatusActions, statusWhere, type StatusAction, type StatusRequest } from './bulkStatus'
-import './bulkStatus.scss'
+import './bulkStatus.css'
 
 const ACTIONS: StatusAction[] = ['publish', 'unpublish']
 

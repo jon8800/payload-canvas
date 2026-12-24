@@ -17,6 +17,7 @@ import { indexLayout, normalizeLayout } from '../core/tree'
 import type { BlockDefinition, Layout, LocaleSettings, Operation } from '../core/types'
 import { validateLayout, type LayoutError } from '../core/validate'
 import { actorFromUser, payloadErrorMessage, resolveOperations, splitLayoutErrors, type LiveDocStore } from './apply'
+import { createSessionLeases } from './lease'
 import { createKeyedMutex } from './mutex'
 import { sameValue } from './fieldsGuard'
 import { JSON_CODEC, type LayoutCodec } from './storage'
@@ -251,6 +252,10 @@ export interface SessionManager {
   flush(collection: string, id: string | number): Promise<LiveFlushResponse>
   /** Saves every session with unsaved commits. */
   flushAll(): Promise<void>
+  /** Saves every session and gives its documents free for another server. The server stops. */
+  stop(): Promise<void>
+  /** Documents this server holds open (live/lease.ts). */
+  leases(): number
   /** Number of sessions with unsaved commits. */
   unsaved(): number
   /** Number of sessions in memory. For tests. */
@@ -556,6 +561,7 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
 
   const sessions = new Map<string, Session>()
   const loading = new Map<string, { promise: Promise<Session>; invalidate: () => void }>()
+  const leases = createSessionLeases({ timers, logger })
   const mutex = createKeyedMutex()
   const resetMutex = createKeyedMutex()
   const activeActions = new Map<string, Promise<void>>()
@@ -581,18 +587,25 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       const promise = (async () => {
         for (;;) {
           while (activeActions.has(key)) await activeActions.get(key)
+          // Before the read: another server that has the document open saved everything by then.
+          await leases.take(key, store)
           invalidated = false
           // The session state is shared by everyone, so it is read without one user's field access.
           // Each request checks its own document access before it connects or commits.
-          const doc = await store.findByID({
-            collection: target.collection,
-            id: target.id,
-            depth: 0,
-            draft: target.drafts,
-            overrideAccess: true,
-            // Every locale: the session holds the stored layout with its translations.
-            context: { [ALL_LOCALES_KEY]: true },
-          })
+          const doc = await store
+            .findByID({
+              collection: target.collection,
+              id: target.id,
+              depth: 0,
+              draft: target.drafts,
+              overrideAccess: true,
+              // Every locale: the session holds the stored layout with its translations.
+              context: { [ALL_LOCALES_KEY]: true },
+            })
+            .catch(async (error: unknown) => {
+              await leases.release(key)
+              throw error
+            })
           // An action may have started and finished while this read was in flight.
           if (invalidated) continue
           const layout = codecOfTarget(target).decode(doc[target.field])
@@ -700,7 +713,9 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
     session.evictTimer = timers.set(() => {
       session.evictTimer = null
       if (session.members.size > 0 || dirty(session) || session.persisting || activeActions.has(session.key)) return
-      if (sessions.get(session.key) === session) sessions.delete(session.key)
+      if (sessions.get(session.key) !== session) return
+      sessions.delete(session.key)
+      void leases.release(session.key)
     }, evictAfterMs)
   }
 
@@ -1576,6 +1591,13 @@ export function createSessionManager(options: SessionManagerOptions = {}): Sessi
       while (activeActions.size > 0) await Promise.all(activeActions.values())
       await Promise.all([...sessions.values()].map((s) => this.flush(s.target.collection, s.target.id)))
     },
+
+    async stop() {
+      await this.flushAll()
+      await leases.releaseAll()
+    },
+
+    leases: () => leases.size(),
 
     unsaved: () => [...sessions.values()].filter(dirty).length,
 

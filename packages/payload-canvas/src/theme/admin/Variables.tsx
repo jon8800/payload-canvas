@@ -13,7 +13,7 @@ import { VARIABLE_TYPES, type ThemeVariable, type ThemeVariableType } from '../v
 import { ThemeColorField } from './ColorField'
 import { FieldShell } from './FieldShell'
 import { ThemeFontField } from './FontField'
-import './fields.scss'
+import './fields.css'
 
 /** `variables.2.value` → `variables.2`. */
 const rowPath = (path: string) => path.slice(0, path.lastIndexOf('.'))
