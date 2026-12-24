@@ -333,11 +333,15 @@ const jsonLd = faqJsonLd(items)
 
 ### Popup
 
-`popup` is a button that opens a box over the page: a video, a large photo, a form. Its `trigger` slot is what the visitor clicks (a text, an icon, a small image). Its `content` slot is the box. The content stays in the HTML for search engines.
+`popup` is a box over the page: a video, a large photo, a form. It opens from a button, a link, or by itself. Its `trigger` slot is what the visitor clicks (a text, an icon, a small image). Its `content` slot is the box. The content stays in the HTML for search engines.
 
 - The box is a native modal `<dialog>`. It keeps the focus inside and makes the page inert. Escape, the close button and a click beside the box close it, and the page does not scroll while it is open.
 - The trigger renders inside a `<button>`, so its slot refuses links, buttons, other controls, popups and tabs.
 - Props: `label` (the box's name for screen readers; empty: the first heading in the content) and `anchor`. With `anchor: 'newsletter'`, every link to `#newsletter` on the page opens the popup, and so does a page address that ends in `#newsletter`. With an anchor the trigger may stay empty: the site then renders no button.
+- **A popup that opens by itself** (0.8.0): **Open by itself** in the Content tab, after some time (`openWhen: 'delay'`, `openSeconds`), after scrolling down (`'scroll'`, `openPercent`), or when the visitor is about to leave (`'leave'`: the pointer goes out at the top of the window; on a phone, a quick scroll back up).
+  - **Show it again** (`openRepeat`): after some days (`openDays`, 7), on the next visit, on every page view, or never. After a visitor sends a form in the popup, it does not open by itself again. The browser remembers this (local storage); the server stores nothing.
+  - **Only on these pages** (`openPages`): one address per line, `*` stands for anything, `!` leaves a page out. For a popup on the whole site, put it in the footer or another part every page shows.
+  - It never opens over another box or while the visitor types. The code for this loads only on pages with such a popup, and pages stay static.
 - Parts: the `trigger` and `content` slots, `panel` (the dialog box; `backdrop:` classes colour the backdrop, for example `backdrop:bg-black/60`) and `close` (the close button, placed absolutely in the panel). A new popup starts with a centred panel that fades and grows in (150 ms, `starting:opacity-0 starting:scale-95`; not with reduced motion) and a round close button.
 - **A photo that opens large.** Put a small image in the trigger and the large image in the content. Give the panel `max-w-5xl p-0` and the content `gap-0`.
 - On the canvas the box shows as on the site: centred over the page, with its backdrop. It opens when you click the trigger, or when you select the popup or a block inside it (on the canvas or in **Layers**). It is not modal: you select and edit the blocks in it as anywhere else, and a click on the box's padding selects the popup. Escape, the close button, a click on the backdrop and selecting a block outside it close it.

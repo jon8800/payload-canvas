@@ -40,6 +40,8 @@ describe('conditionFromFunction', () => {
 describe('conditionMet', () => {
   it('compares with equals, notEquals and truthy', () => {
     assert.equal(conditionMet({ field: 'type', equals: 'a' }, { type: 'a' }), true)
+    assert.equal(conditionMet({ all: [{ field: 'type', equals: 'a' }, { field: 'on', truthy: true }] }, { type: 'a', on: true }), true)
+    assert.equal(conditionMet({ all: [{ field: 'type', equals: 'a' }, { field: 'on', truthy: true }] }, { type: 'a' }), false)
     assert.equal(conditionMet({ field: 'type', equals: ['a', 'b'] }, { type: 'b' }), true)
     assert.equal(conditionMet({ field: 'type', notEquals: 'a' }, { type: 'a' }), false)
     assert.equal(conditionMet({ field: 'text', truthy: true }, { text: '' }), false)
