@@ -161,9 +161,10 @@ export type CanvasToAdmin =
   /**
    * Pointer position in iframe viewport coordinates. `control`: the pointer is over a canvas
    * control (`data-builder-control`, a carousel's arrow), which acts as on the site: the editor
-   * shows no hover outline and no "+" there. A click on a control sends no `click`.
+   * shows no hover outline and no "+" there. A click on a control sends no `click`. `add`: a click
+   * with Shift, Ctrl or ⌘, which adds the block to the selection or takes it out.
    */
-  | { type: 'pointer'; kind: PointerKind; x: number; y: number; control?: boolean }
+  | { type: 'pointer'; kind: PointerKind; x: number; y: number; control?: boolean; add?: boolean }
   | { type: 'key'; key: KeyAction }
   /** A press anywhere in the canvas. The editor closes its open menus and popovers. */
   | { type: 'pointerDown' }

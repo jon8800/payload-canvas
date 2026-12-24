@@ -24,6 +24,7 @@ import { normalizeClasses, parseStyles, setStylesOps, stylesText, type CopiedSty
 import type { Runtime } from './runtime'
 import { countText } from './counts'
 import { blockName } from './names'
+import { allSelected, moveGroupOps, selectedBlocks, shiftOps, unwrapOps, wrapOps } from './selection'
 import { addedSectionText, clipName, deletedText, descendantCount } from './notify'
 import { showUndo } from './notifyToast'
 
@@ -225,6 +226,136 @@ export function removeBlock(runtime: Runtime, id: string) {
   showUndo(runtime.store, deletedText(nameOf(runtime, block), descendantCount(block)))
 }
 
+// ---------------------------------------------------------------------------
+// Several selected blocks: each action is one undo step
+// ---------------------------------------------------------------------------
+
+/** The blocks the editor's actions work on: every selected block, without the ones inside another selected block. */
+export function selectionOf(runtime: Runtime): Block[] {
+  const state = runtime.store.getState()
+  return selectedBlocks(state.layout, allSelected(state))
+}
+
+/** "3 blocks", or the block's name when there is one. */
+function selectionName(runtime: Runtime, blocks: readonly Block[]): string {
+  return blocks.length === 1 ? nameOf(runtime, blocks[0]!) : countText(blocks.length, { one: 'block', many: 'blocks' })
+}
+
+/** Deletes every selected block. */
+export function removeSelection(runtime: Runtime) {
+  const blocks = selectionOf(runtime)
+  if (blocks.length < 2) {
+    if (blocks[0]) removeBlock(runtime, blocks[0].id)
+    return
+  }
+  const { layout } = runtime.store.getState()
+  const parents = new Set(blocks.map((b) => findLocation(layout, b.id)?.parentId ?? null))
+  // Their common parent stays selected, as after deleting one block.
+  const select = parents.size === 1 ? [...parents][0]! : null
+  if (!runtime.store.apply(blocks.map((b) => ({ type: 'remove', id: b.id })), { select })) return
+  showUndo(runtime.store, `Deleted ${selectionName(runtime, blocks)}`)
+}
+
+/** Copies every selected block. The copies go after the last selected block of their list and become the selection. */
+export function duplicateSelection(runtime: Runtime) {
+  const blocks = selectionOf(runtime)
+  if (blocks.length < 2) {
+    if (blocks[0]) duplicateBlock(runtime, blocks[0].id)
+    return
+  }
+  const { layout } = runtime.store.getState()
+  const lists = new Map<string, { to: Position; blocks: Block[] }>()
+  for (const block of blocks) {
+    const at = findLocation(layout, block.id)
+    if (!at) continue
+    const key = `${at.parentId ?? ''}/${at.slot}`
+    const list = lists.get(key)
+    lists.set(key, { to: { parentId: at.parentId, slot: at.slot, index: at.index + 1 }, blocks: [...(list?.blocks ?? []), block] })
+  }
+  const copies: Block[] = []
+  const ops: Operation[] = [...lists.values()].flatMap(({ to, blocks: originals }) =>
+    freshCopies(runtime, originals, to.parentId).map((block, i): Operation => {
+      copies.push(block)
+      return { type: 'insert', block, to: { ...to, index: to.index + i } }
+    }),
+  )
+  if (runtime.store.apply(ops, { select: copies.map((b) => b.id) })) showUndo(runtime.store, `Duplicated ${selectionName(runtime, blocks)}`)
+}
+
+/** Moves every selected block one place in its list. */
+export function moveSelectionBy(runtime: Runtime, delta: -1 | 1) {
+  const blocks = selectionOf(runtime)
+  const ops = shiftOps(runtime.store.getState().layout, blocks.map((b) => b.id), delta)
+  if (ops.length > 0) runtime.store.apply(ops)
+}
+
+/** Hides every selected block on the site, or shows them all again when all are hidden. */
+export function toggleSelectionHidden(runtime: Runtime) {
+  const blocks = selectionOf(runtime)
+  if (blocks.length < 2 || !storesBuilderData(runtime)) {
+    if (blocks[0]) toggleHidden(runtime, blocks[0].id)
+    return
+  }
+  const hidden = !blocks.every((b) => b.hidden)
+  runtime.store.apply(blocks.filter((b) => Boolean(b.hidden) !== hidden).map((b) => ({ type: 'update', id: b.id, hidden })))
+}
+
+/**
+ * A drop of a dragged block: with several blocks selected and one of them dragged, all of them
+ * move as a group. False when the edit is refused.
+ */
+export function dropBlock(runtime: Runtime, id: string, to: Position): boolean {
+  const state = runtime.store.getState()
+  const blocks = selectionOf(runtime)
+  if (blocks.length < 2 || !blocks.some((b) => b.id === id)) return runtime.store.apply({ type: 'move', id, to }, { select: id })
+  const moved = moveGroupOps(state.layout, runtime.config.blocks, blocks.map((b) => b.id), id, to)
+  if (!moved.ok) {
+    runtime.warn(`Not moved: ${moved.error}.`)
+    return false
+  }
+  return runtime.store.apply(moved.ops)
+}
+
+/** The block type "Group" wraps blocks in: the first container of plain boxes the site has. */
+function groupType(runtime: Runtime): { type: string; slot: string } | null {
+  const def = getBlockDefinition(runtime.config.blocks, 'stack')
+  const slot = slotNames(def)[0]
+  return def && slot ? { type: def.type, slot } : null
+}
+
+/** True when the page can hold a Stack around the selected blocks. */
+export const canGroup = (runtime: Runtime): boolean => storesBuilderData(runtime) && groupType(runtime) !== null
+
+/** Puts the selected blocks in a new Stack, in the place of the first one. */
+export function groupSelection(runtime: Runtime) {
+  const blocks = selectionOf(runtime)
+  const group = canGroup(runtime) ? groupType(runtime) : null
+  if (!group || blocks.length === 0) return
+  const { layout } = runtime.store.getState()
+  const wrapper = runtime.createBlock(group.type, { parentId: findLocation(layout, blocks[0]!.id)?.parentId ?? null })
+  if (!wrapper) return
+  const wrapped = wrapOps(layout, runtime.config.blocks, blocks.map((b) => b.id), wrapper, group.slot)
+  if (!wrapped.ok) {
+    runtime.warn(`Not grouped: ${wrapped.error}.`)
+    return
+  }
+  if (runtime.store.apply(wrapped.ops, { select: wrapper.id })) showUndo(runtime.store, `Grouped ${selectionName(runtime, blocks)}`)
+}
+
+/** Removes a container and keeps the blocks in it. */
+export function ungroupBlock(runtime: Runtime, id: string) {
+  const { layout } = runtime.store.getState()
+  const block = findBlock(layout, id)
+  if (!block) return
+  const children = Object.values(block.slots ?? {}).flatMap((list) => list.map((b) => b.id))
+  const result = unwrapOps(layout, runtime.config.blocks, id)
+  if (!result.ok) {
+    runtime.warn(`Not ungrouped: ${result.error}.`)
+    return
+  }
+  if (runtime.store.apply(result.ops, { select: children })) showUndo(runtime.store, `Ungrouped ${nameOf(runtime, block)}`)
+}
+
 export function toggleHidden(runtime: Runtime, id: string) {
   // A Payload blocks field has no "hidden" for a block: the change would not survive a reload.
   if (!storesBuilderData(runtime)) {
@@ -316,11 +447,8 @@ export function parseClipboard(text: string | null | undefined): Block[] | null 
   }
 }
 
-/** The block as clipboard text, or null when it is not on the page. */
-function blockClipboardText(runtime: Runtime, id: string | null): string | null {
-  const block = id ? findBlock(runtime.store.getState().layout, id) : null
-  if (!block) return null
-  const payload: ClipboardPayload = { marker: CLIPBOARD_MARKER, blocks: [block] }
+function clipboardText(blocks: Block[]): string {
+  const payload: ClipboardPayload = { marker: CLIPBOARD_MARKER, blocks }
   return JSON.stringify(payload)
 }
 
@@ -342,20 +470,23 @@ export function storedClipboard(): string | null {
 
 /** Copies the block to the system clipboard (into `data` when given) and to local storage. */
 export function copyBlock(runtime: Runtime, id: string, data?: DataTransfer | null): boolean {
-  const text = blockClipboardText(runtime, id)
   const block = findBlock(runtime.store.getState().layout, id)
-  if (!text || !block) return false
+  return block ? copyBlocks(runtime, [block], data) : false
+}
+
+function copyBlocks(runtime: Runtime, blocks: Block[], data?: DataTransfer | null): boolean {
+  if (blocks.length === 0) return false
+  const text = clipboardText(blocks)
   rememberClipboard(text)
   if (data) data.setData('text/plain', text)
   else void navigator.clipboard?.writeText(text).catch(() => undefined)
-  runtime.notify(`Copied ${runtime.blockLabel(block.type)}`)
+  runtime.notify(`Copied ${blocks.length === 1 ? runtime.blockLabel(blocks[0]!.type) : countText(blocks.length, { one: 'block', many: 'blocks' })}`)
   return true
 }
 
-/** Copies the selected block. See `copyBlock`. */
+/** Copies every selected block. See `copyBlock`. */
 export function copySelection(runtime: Runtime, data?: DataTransfer | null): boolean {
-  const { selectedId } = runtime.store.getState()
-  return selectedId ? copyBlock(runtime, selectedId, data) : false
+  return copyBlocks(runtime, selectionOf(runtime), data)
 }
 
 /** Pastes the blocks in the clipboard copy in local storage, or says there is nothing to paste. */

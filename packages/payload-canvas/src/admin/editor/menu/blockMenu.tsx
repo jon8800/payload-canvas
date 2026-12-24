@@ -8,27 +8,37 @@ import { memo, useCallback } from 'react'
 import { SECTION_REF_BLOCK, sectionRefId } from '../../../blocks/builtins/sectionRef'
 import { findBlock, findLocation } from '../../../core'
 import {
+  canGroup,
   copyBlock,
+  copySelection,
   copyStyles,
   detachSection,
   duplicateBlock,
+  duplicateSelection,
+  groupSelection,
   inRow,
   moveBy,
+  moveSelectionBy,
   parseClipboard,
   pasteStoredBlocks,
   pasteStyles,
   removeBlock,
+  removeSelection,
   resetStyles,
+  selectionOf,
   siblingCount,
   storedClipboard,
   storedStyles,
   storesBuilderData,
   storesClasses,
   toggleHidden,
+  toggleSelectionHidden,
+  ungroupBlock,
 } from '../actions'
 import { contentModeAllows } from '../contentMode'
 import type { IconName } from '../icons'
 import { useRuntime, type Runtime } from '../runtime'
+import { allSelected, isMulti, shiftOps } from '../selection'
 import { requestSaveSection } from '../sections/SectionDialog'
 import { useEditor } from '../store'
 import { useValue } from '../valueStore'
@@ -54,14 +64,43 @@ const ERASER = <StrokeIcon d="m9.5 3 3.5 3.5-6 6H4l-1.5-1.5a1 1 0 0 1 0-1.4zM6 6
 
 const keys = (name: keyof typeof BLOCK_KEYS) => keyText(BLOCK_KEYS[name])
 
+/** The actions for several selected blocks. Each one is one undo step. */
+function selectionMenuEntries(runtime: Runtime): MenuEntry[] {
+  const blocks = selectionOf(runtime)
+  const { layout } = runtime.store.getState()
+  const ids = blocks.map((b) => b.id)
+  const all = allSelected(runtime.store.getState())
+  const styled = blocks.some((b) => storesClasses(runtime, b.type) && hasStyles(runtime.config.blocks, b.type))
+  const hidden = blocks.every((b) => b.hidden)
+  const row = inRow(layout, runtime.measurement.get(), ids[0] ?? '')
+  return [
+    ...(canGroup(runtime) ? [{ icon: 'stack' as const, label: 'Group in a Stack', keys: keys('group'), run: () => groupSelection(runtime) }, 'separator' as const] : []),
+    { icon: row ? 'left' : 'up', label: row ? 'Move left' : 'Move up', keys: keys('moveUp'), disabled: shiftOps(layout, ids, -1).length === 0, run: () => moveSelectionBy(runtime, -1) },
+    { icon: row ? 'right' : 'down', label: row ? 'Move right' : 'Move down', keys: keys('moveDown'), disabled: shiftOps(layout, ids, 1).length === 0, run: () => moveSelectionBy(runtime, 1) },
+    'separator',
+    { icon: 'duplicate', label: 'Duplicate', keys: keys('duplicate'), run: () => duplicateSelection(runtime) },
+    { icon: 'copy', label: 'Copy', keys: keys('copy'), run: () => copySelection(runtime) },
+    'separator',
+    { icon: BRUSH_PASTE, label: 'Paste styles', keys: keys('pasteStyles'), disabled: !styled || storedStyles() === null, run: () => pasteStyles(runtime, all) },
+    { icon: ERASER, label: 'Reset styles', disabled: !styled || blocks.every((b) => normalizeClasses(b.className) === ''), run: () => resetStyles(runtime, all) },
+    'separator',
+    ...(storesBuilderData(runtime)
+      ? [{ icon: (hidden ? 'eye' : 'eyeOff') as IconName, label: hidden ? 'Show on the site' : 'Hide on the site', keys: keys('hide'), run: () => toggleSelectionHidden(runtime) }, 'separator' as const]
+      : []),
+    { icon: 'delete', label: 'Delete', keys: keys('delete'), danger: true, run: () => removeSelection(runtime) },
+  ]
+}
+
 /**
  * The actions for one block. `origin` is where the menu opened: "Rename" edits the name in the
  * outline row when it opened there, else in the inspector header.
  */
 export function blockMenuEntries(runtime: Runtime, id: string, origin: MenuOrigin): MenuEntry[] {
-  const { layout } = runtime.store.getState()
+  const state = runtime.store.getState()
+  const { layout } = state
   const block = findBlock(layout, id)
   if (!block) return []
+  if (isMulti(state) && allSelected(state).includes(id)) return selectionMenuEntries(runtime)
   const location = findLocation(layout, id)
   const parentId = location?.parentId ?? null
   const siblings = location ? siblingCount(layout, location.parentId, location.slot) : 0
@@ -108,6 +147,11 @@ export function blockMenuEntries(runtime: Runtime, id: string, origin: MenuOrigi
       disabled: parseClipboard(storedClipboard()) === null,
       run: () => pasteStoredBlocks(runtime),
     },
+    'separator',
+    ...(canGroup(runtime) ? [{ icon: 'stack' as const, label: 'Group in a Stack', keys: keys('group'), run: () => groupSelection(runtime) }] : []),
+    ...(canGroup(runtime) && block.type === 'stack' && Object.values(block.slots ?? {}).some((list) => list.length > 0)
+      ? [{ icon: 'parent' as const, label: 'Remove the box, keep its blocks', keys: keys('ungroup'), run: () => ungroupBlock(runtime, id) }]
+      : []),
     'separator',
     { icon: BRUSH, label: 'Copy styles', keys: keys('copyStyles'), disabled: !styled, run: () => copyStyles(runtime, id) },
     {

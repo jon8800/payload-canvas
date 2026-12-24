@@ -26,6 +26,8 @@ import { InputError } from './fields/CheckedInputs'
 import { BlockContentFields } from './renderField'
 import { useRuntime, type InspectorTab, type Runtime } from './runtime'
 import { storesBuilderData, storesClasses } from './actions'
+import { isMulti } from './selection'
+import { SelectionPane } from './SelectionPane'
 import type { ShortcutId } from './shortcuts'
 import { ShortcutTips } from './ShortcutList'
 import { useEditor } from './store'
@@ -139,6 +141,7 @@ function BlockPane() {
   // Edits to the shown block stay synchronous, so a controlled input never lags behind typing.
   const selectedId = useEditor(runtime.store, (s) => s.selectedId)
   const shownId = useDeferredValue(selectedId)
+  const several = useDeferredValue(useEditor(runtime.store, isMulti))
   // The block in the editor's locale: the inspector shows and edits that locale's values.
   const block = useEditor(runtime.store, (s) => (shownId ? findBlock(s.view, shownId) : null))
   // The user's tab stays chosen across visits: per block type, and the last pick for the rest
@@ -191,6 +194,8 @@ function BlockPane() {
     const shownRegion = region ?? runtime.regions?.config.find((r) => r.panel)?.name ?? null
     return shownRegion && runtime.regions ? <RegionPane key={shownRegion} regions={runtime.regions} name={shownRegion} /> : <EmptyState />
   }
+
+  if (several && !contentMode) return <SelectionPane />
 
   return (
     // `key` remounts the inputs per block, so input state (loaded documents) never leaks between blocks.

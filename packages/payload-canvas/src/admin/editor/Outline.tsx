@@ -27,6 +27,7 @@ import { blockPreview, blockSummary, componentMark, customLabel, typeName } from
 import { useContentMode } from './contentMode'
 import { allCollapsed, brokenBindingIds, sameTree, searchLayers, topSectionsCollapsed, visibleRows, type OutlineRowData } from './outlineRows'
 import { OUTLINE_INDENT, useRuntime, type DragData, type Runtime } from './runtime'
+import { isMulti, rangeIds } from './selection'
 import { RegionRows } from './regions/RegionRows'
 import { useEditor } from './store'
 import { visibilityRows } from './templates/visibilityRows'
@@ -157,20 +158,57 @@ export function Outline() {
     }
   }, [runtime, store, outlineRef])
 
+  // Where a range starts (Shift and a click or an arrow): the last row picked on its own.
+  const anchor = useRef<string | null>(null)
+  /** Selects the rows from the anchor to `id`. */
+  const selectRange = useCallback(
+    (id: string) => {
+      const { selectedId } = store.getState()
+      if (!isMulti(store.getState()) || anchor.current === null) anchor.current = selectedId
+      store.selectMany(rangeIds(rowOrder.current, anchor.current, id))
+    },
+    [store],
+  )
+  const rowOrder = useRef<string[]>([])
+  useEffect(() => {
+    rowOrder.current = rows.map((r) => r.block.id)
+  }, [rows])
+  /** A click on a row. Shift: a range. Ctrl or ⌘: this row too. Content mode selects one block. */
+  const onPick = useCallback(
+    (id: string, e: ReactMouseEvent) => {
+      const several = !runtime.contentMode.get()
+      if (several && e.shiftKey) return selectRange(id)
+      if (several && (e.ctrlKey || e.metaKey)) store.toggleSelected(id)
+      else store.select(id)
+      anchor.current = id
+    },
+    [runtime, store, selectRange],
+  )
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!(e.target as HTMLElement).dataset.outlineRow) return
     const { selectedId } = store.getState()
     const focusId = selectedId && rowIds.has(selectedId) ? selectedId : firstId
     const index = rows.findIndex((r) => r.block.id === focusId)
     const row = rows[index]
+    /** Shift and an arrow: the selection grows or shrinks by one row. */
+    const extend = (step: number): boolean => {
+      const next = rows[index + step]
+      if (!e.shiftKey || !selectedId || !next || runtime.contentMode.get()) return false
+      selectRange(next.block.id)
+      focusRow(runtime, next.block.id)
+      return true
+    }
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault()
+        if (extend(1)) return
         // Nothing selected yet: the first press selects the focused row.
         selectRow(runtime, selectedId ? rows[index + 1] : row)
         return
       case 'ArrowUp':
         e.preventDefault()
+        if (extend(-1)) return
         selectRow(runtime, selectedId ? rows[Math.max(0, index - 1)] : row)
         return
       case 'Home':
@@ -290,7 +328,7 @@ export function Outline() {
         </div>
       ) : (
         // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard navigation for the tree rows
-        <div ref={outlineRef} className="builder-editor__outline" role="tree" aria-label="Layers" tabIndex={-1} onKeyDown={onKeyDown}>
+        <div ref={outlineRef} className="builder-editor__outline" role="tree" aria-label="Layers" aria-multiselectable="true" tabIndex={-1} onKeyDown={onKeyDown}>
           {rows.map((row) => (
             <OutlineRow
               key={row.block.id}
@@ -309,6 +347,7 @@ export function Outline() {
               focusable={noSelectedRow && row.block.id === firstId}
               renaming={renaming === row.block.id}
               onRename={onRename}
+              onPick={onPick}
             />
           ))}
         </div>
@@ -342,6 +381,7 @@ type OutlineRowProps = Row & {
   renaming: boolean
   /** Starts (an id) or ends (null) renaming. */
   onRename: (id: string | null) => void
+  onPick: (id: string, e: ReactMouseEvent) => void
 }
 
 /**
@@ -382,9 +422,11 @@ const OutlineRowBody = memo(function OutlineRowBody({
   focusable,
   renaming,
   onRename,
+  onPick,
 }: OutlineRowBodyProps) {
   const runtime = useRuntime()
-  const selected = useEditor(runtime.store, (s) => s.selectedId === block.id)
+  const shown = useEditor(runtime.store, (s) => s.selectedId === block.id)
+  const selected = useEditor(runtime.store, (s) => s.selectedId === block.id || s.alsoSelected.includes(block.id))
   const hovered = useEditor(runtime.store, (s) => s.hoveredId === block.id)
   // A boolean, so rows do not render on every pointer move of a drag.
   const dragging = useValueSelector(runtime.drag, (drag) => drag?.source.kind === 'block' && drag.source.id === block.id)
@@ -441,7 +483,7 @@ const OutlineRowBody = memo(function OutlineRowBody({
       data-depth={depth}
       {...componentMark(block)}
       className={className}
-      onClick={() => runtime.store.select(block.id)}
+      onClick={(e) => onPick(block.id, e)}
       onDoubleClick={() => !contentMode && onRename(block.id)}
       onContextMenu={(e) => openRowMenu(runtime, block.id, e)}
       // Not while dragging: the row actions would mount and unmount under the pointer.
@@ -466,7 +508,7 @@ const OutlineRowBody = memo(function OutlineRowBody({
       aria-selected={selected}
       aria-expanded={container && childCount > 0 ? open : undefined}
       aria-roledescription="block"
-      tabIndex={selected || focusable ? 0 : -1}
+      tabIndex={shown || focusable ? 0 : -1}
       data-tooltip={`${typeLabel}${tag}${label || contentMode ? '' : ' · double-click to rename'}`}
       data-tooltip-side="right"
     >

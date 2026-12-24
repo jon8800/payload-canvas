@@ -23,6 +23,8 @@ export function keyText(keys: readonly string[], mac = isMac()): string {
 export const BLOCK_KEYS = {
   parent: ['shift', 'Enter'],
   rename: ['F2'],
+  group: ['mod', 'G'],
+  ungroup: ['mod', 'shift', 'G'],
   moveUp: ['alt', '↑'],
   moveDown: ['alt', '↓'],
   duplicate: ['mod', 'D'],

@@ -2,7 +2,10 @@
 
 import { createContext, use } from 'react'
 
-import { findBlock, partClassNameOf, setStyleValue, type Breakpoint, type StyleTokens, type Variant } from '../../../core'
+import { findBlock, getBlockDefinition, partClassNameOf, setStyleValue, type Breakpoint, type StyleTokens, type Variant } from '../../../core'
+import type { Operation } from '../../../core/types'
+import { storesClasses } from '../actions'
+import { allSelected, isMulti, sameClassChange } from '../selection'
 import type { BuilderClass } from '../../../classes/shared'
 import type { ClassesController } from '../classes/controller'
 import type { ValueStore } from '../valueStore'
@@ -68,16 +71,46 @@ export function writeClassName(runtime: Runtime, target: StyleTarget, next: stri
   // One space between classes: double spaces from typing never reach the stored value.
   const normalized = next.trim().replace(/\s+/g, ' ')
   if (normalized === currentClassName(runtime, target)) return
-  const { blockId, part } = target
-  const op = part
-    ? ({ type: 'update', id: blockId, partClassName: { [part]: normalized || null } } as const)
-    : ({ type: 'update', id: blockId, className: normalized || null } as const)
-  runtime.store.apply(op, { mergeKey })
+  const change = sameClassChange(currentClassName(runtime, target), normalized)
+  applyClassNames(runtime, target, normalized, change, mergeKey)
 }
+
+/**
+ * Stores the target's new classes, and with several blocks selected, `change` on each of the
+ * others: a style set in the panel goes to the whole selection, and their other classes stay.
+ */
+function applyClassNames(runtime: Runtime, target: StyleTarget, next: string, change: (className: string) => string, mergeKey?: string) {
+  const ops = [classNameOp(target, next)]
+  const state = runtime.store.getState()
+  const selected = allSelected(state)
+  if (selected.length > 1 && selected.includes(target.blockId)) {
+    const type = findBlock(state.layout, target.blockId)?.type
+    for (const id of selected) {
+      if (id === target.blockId) continue
+      const block = findBlock(state.layout, id)
+      if (!block || !storesClasses(runtime, block.type) || !takesClasses(runtime, block.type)) continue
+      // An inner part (a card's title) exists on blocks of the same type only.
+      if (target.part && block.type !== type) continue
+      const other = { blockId: id, part: target.part }
+      const before = currentClassName(runtime, other)
+      const after = change(before).trim().replace(/\s+/g, ' ')
+      if (after !== before) ops.push(classNameOp(other, after))
+    }
+  }
+  runtime.store.apply(ops, { mergeKey })
+}
+
+const takesClasses = (runtime: Runtime, type: string) => getBlockDefinition(runtime.config.blocks, type)?.styles !== false
+
+const classNameOp = ({ blockId, part }: StyleTarget, className: string): Operation =>
+  part
+    ? { type: 'update', id: blockId, partClassName: { [part]: className || null } }
+    : { type: 'update', id: blockId, className: className || null }
 
 /** Applies `change` to the latest classes of the block or part, as one undo step per `mergeKey`. */
 export function updateClassName(runtime: Runtime, target: StyleTarget, change: (className: string) => string, mergeKey: string) {
-  writeClassName(runtime, target, change(currentClassName(runtime, target)), mergeKey)
+  const next = change(currentClassName(runtime, target)).trim().replace(/\s+/g, ' ')
+  if (next !== currentClassName(runtime, target)) applyClassNames(runtime, target, next, change, mergeKey)
 }
 
 /** Applies `change` to an editable class's styles, like `updateClassName` does for a block. */
@@ -98,15 +131,17 @@ export function writeStyle(
   options?: { negative?: boolean },
 ): string | null {
   const before = currentClassName(runtime, target)
+  const change = (className: string) => setStyleValue(className, property, variant, value, { ...options, tokens })
   let next: string
   try {
-    next = setStyleValue(before, property, variant, value, { ...options, tokens })
+    next = change(before)
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
   }
-  if (next === before) return null
+  // With several blocks selected, another one may still miss the value.
+  if (next === before && !isMulti(runtime.store.getState())) return null
   // Edits to one property at one variant within a second become one undo step (sliders, typing).
-  writeClassName(runtime, target, next, `style:${target.blockId}:${target.part ?? ''}:${property}:${variantKey(variant)}`)
+  applyClassNames(runtime, target, next, change, `style:${target.blockId}:${target.part ?? ''}:${property}:${variantKey(variant)}`)
   return null
 }
 

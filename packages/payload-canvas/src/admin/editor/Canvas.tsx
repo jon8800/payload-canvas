@@ -43,6 +43,7 @@ import { CommentLayer } from './comments/CommentLayer'
 import { useRuntime, type Runtime } from './runtime'
 import { editedFormIds } from './sharedForm'
 import { bindShortcuts } from './shortcuts'
+import { blockToAdd } from './selection'
 import { useEditor } from './store'
 import { postContext, templateContext } from './templates/state'
 import { BREAKPOINT_NAMES, breakpointAt, breakpointWidths, useStyleTokens, withFallback } from './styles/tokens'
@@ -193,6 +194,11 @@ export function Canvas() {
         const button = INSERT_BUTTON / (runtime.frame.get().zoom || 1)
         // The hit test above is the one the spot needs: it is not run twice.
         setSpot(inline.get() ? null : insertSpotAt(layout, runtime.config.blocks, m, message, { band, selected, button, hit }))
+      }
+      // Several blocks: a click with Shift, Ctrl or ⌘. Over no block it keeps the selection.
+      if (message.kind === 'click' && message.add && !runtime.contentMode.get()) {
+        if (hit) store.toggleSelected(blockToAdd(layout, store.getState().selectedId, hit))
+        return
       }
       if (message.kind === 'click') {
         runtime.frameParts.selected.set(part)

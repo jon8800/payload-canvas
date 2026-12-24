@@ -310,6 +310,8 @@ export type AiChatRequest = {
   layout: Layout
   /** The selected block, so "make this bigger" has a target. */
   selectedId?: string | null
+  /** Every selected block when there are several ("make these three match"). */
+  selectedIds?: string[]
   /** Template mode: the sample document, so the assistant can bind and see real values. */
   context?: TemplateContext | null
   /** Canvas width in px, so the assistant knows which breakpoint the user is looking at. */

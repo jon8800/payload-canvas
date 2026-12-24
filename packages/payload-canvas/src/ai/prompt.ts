@@ -200,6 +200,8 @@ export type ContextInput = {
   title?: string
   layout: Layout
   selectedId?: string | null
+  /** Every selected block when there are several. */
+  selectedIds?: readonly string[]
   /** Ids from the root to the selected block, with types, e.g. ["section b_1", "heading b_2"]. */
   selectedPath?: string[]
   canvasWidth?: number | null
@@ -314,6 +316,7 @@ export function contextText(input: ContextInput): string {
   if (input.selectedId) {
     const path = input.selectedPath?.length ? ` Path from the page root: ${input.selectedPath.join(' > ')}.` : ' (not found in the layout)'
     lines.push(`Selected block: ${input.selectedId}.${path}`)
+    if (input.selectedIds && input.selectedIds.length > 1) lines.push(`${input.selectedIds.length} blocks are selected: ${input.selectedIds.join(', ')}. "These" or "them" means all of them.`)
   } else {
     lines.push('Selected block: none.')
   }

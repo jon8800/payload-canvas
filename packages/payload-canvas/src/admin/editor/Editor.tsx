@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import type { BuilderClientConfig } from '../../core/types'
 import type { BuilderDocMeta } from '../../live/types'
 import { editViewPath, listViewPath } from '../../plugin/links'
-import { insertBlocks } from './actions'
+import { dropBlock, insertBlocks } from './actions'
 import { Icon } from './icons'
 import { Canvas } from './Canvas'
 import { DragLayer } from './DragLayer'
@@ -277,7 +277,7 @@ export function Editor({ config, meta, icon, locale, canEditDesign, layout = DEF
         ? () => {
             const { source } = state
             if (section) return insertBlocks(runtime, section, target.to)
-            if (source.kind === 'block') return runtime.store.apply({ type: 'move', id: source.id, to: target.to }, { select: source.id })
+            if (source.kind === 'block') return dropBlock(runtime, source.id, target.to)
             const block = runtime.createBlock(source.blockType, target.to)
             if (!block || !runtime.store.apply({ type: 'insert', block, to: target.to }, { select: block.id, newContent: true })) return false
             runtime.focusRequest.set(block.id)

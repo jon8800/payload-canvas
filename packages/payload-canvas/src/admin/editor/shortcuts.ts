@@ -10,14 +10,17 @@ import { contentModeAllows } from './contentMode'
 import {
   copySelection,
   copyStyles,
-  duplicateBlock,
-  moveBy,
+  duplicateSelection,
+  groupSelection,
+  moveSelectionBy,
   parseClipboard,
   pasteBlocks,
   pasteStyles,
-  removeBlock,
+  removeSelection,
+  selectionOf,
   storedClipboard,
-  toggleHidden,
+  toggleSelectionHidden,
+  ungroupBlock,
 } from './actions'
 import { startInlineEditing, startRegionEditing } from './inline'
 import { leftTabForDigit, selectLeftTab, type LeftTab } from './layout/leftTabs'
@@ -25,6 +28,7 @@ import { panelsKeyCaps } from './layout/collapse'
 import { BLOCK_KEYS, isMac, keyCaps } from './menu/keys'
 import { openSelectionMenu, requestRename } from './menu/requests'
 import type { Runtime } from './runtime'
+import { allSelected, siblingIds } from './selection'
 import { publishState } from './topbar/document'
 
 export type EditorAction =
@@ -46,6 +50,11 @@ export type EditorAction =
   /** Opens the selected block's menu: the ContextMenu key or Shift+F10. */
   | 'menu'
   | 'rename'
+  /** Ctrl/⌘+A: every block next to the selected one, else the page's sections. */
+  | 'selectAll'
+  /** Ctrl/⌘+G: the selected blocks go into a new Stack. With Shift: the container goes, its blocks stay. */
+  | 'group'
+  | 'ungroup'
   /** C: comment mode on or off. */
   | 'comments'
   /** Alt+1, Alt+2, Alt+3: the left panel's Layers, Blocks or Sections tab. */
@@ -88,8 +97,11 @@ export function editorAction(e: KeyboardEvent): EditorAction | null {
     if (letter === 'v') return 'paste'
     if (letter === 'd') return 'duplicate'
     if (letter === 'i') return 'assistant'
+    if (letter === 'a') return 'selectAll'
+    if (letter === 'g') return 'group'
   }
   if (mod && e.shiftKey && !e.altKey && letter === 'h') return 'hide'
+  if (mod && e.shiftKey && !e.altKey && letter === 'g') return 'ungroup'
   if (e.altKey && !mod && !e.shiftKey) {
     if (e.key === 'ArrowUp') return 'moveUp'
     if (e.key === 'ArrowDown') return 'moveDown'
@@ -139,6 +151,11 @@ export type ShortcutId =
   | 'publish'
   | 'help'
   | 'comments'
+  | 'selectMore'
+  | 'selectRange'
+  | 'selectAll'
+  | 'group'
+  | 'ungroup'
 
 export type Shortcut = {
   id: ShortcutId
@@ -173,6 +190,9 @@ export function shortcutGroups({ ai = false, publish = false, comments = false }
         { id: 'select', keys: ['↑', '↓'], label: 'Previous or next block in Layers' },
         { id: 'expand', keys: ['←', '→'], label: 'Collapse or expand in Layers' },
         { id: 'parent', keys: ['Shift', 'Enter'], label: 'Select the parent block' },
+        { id: 'selectMore', keys: ['Shift', 'Click'], label: 'Add a block to the selection, or take it out' },
+        { id: 'selectRange', keys: ['Shift', '↑', '↓'], label: 'Select more blocks in Layers' },
+        { id: 'selectAll', keys: [mod, 'A'], label: 'Select every block at this level' },
         { id: 'clear', keys: ['Esc'], label: 'Clear the selection' },
       ],
     },
@@ -183,6 +203,8 @@ export function shortcutGroups({ ai = false, publish = false, comments = false }
         { id: 'editText', keys: ['Enter'], label: 'Edit the text (or double-click the block)' },
         { id: 'rename', keys: ['F2'], label: 'Rename block' },
         { id: 'move', keys: [alt, '↑', '↓'], label: 'Move block up or down' },
+        { id: 'group', keys: keyCaps(BLOCK_KEYS.group), label: 'Group the selected blocks in a Stack' },
+        { id: 'ungroup', keys: keyCaps(BLOCK_KEYS.ungroup), label: 'Remove the box, keep its blocks' },
         { id: 'hide', keys: [mod, 'Shift', 'H'], label: 'Hide or show on the site' },
         { id: 'menu', keys: ['Shift', 'F10'], label: 'Block menu (or right-click the block)' },
         { id: 'delete', keys: ['Delete'], label: 'Delete block' },
@@ -222,7 +244,7 @@ export function shortcutList(options: ShortcutOptions = {}): Shortcut[] {
 }
 
 /** Keys that act on the selected block. Without a selection they keep their normal meaning. */
-const NEEDS_SELECTION = new Set<EditorAction>(['moveUp', 'moveDown', 'parent', 'hide', 'copyStyles', 'pasteStyles', 'menu', 'rename'])
+const NEEDS_SELECTION = new Set<EditorAction>(['moveUp', 'moveDown', 'parent', 'hide', 'copyStyles', 'pasteStyles', 'menu', 'rename', 'group', 'ungroup'])
 
 /** Panel keys also work in text fields (the search fields of the panels); they type nothing there. */
 const PANEL_KEYS_EXCLUDED = '[role="dialog"], .drawer, .payload__modal-item'
@@ -278,17 +300,17 @@ export function bindShortcuts(runtime: Runtime, doc: Document, { forwarded }: { 
         }, 60)
         return
       case 'duplicate':
-        if (selectedId) duplicateBlock(runtime, selectedId)
+        duplicateSelection(runtime)
         return
       case 'cut':
-        if (selectedId && copySelection(runtime)) removeBlock(runtime, selectedId)
+        if (selectedId && copySelection(runtime)) removeSelection(runtime)
         return
       case 'hide':
-        if (selectedId) toggleHidden(runtime, selectedId)
+        toggleSelectionHidden(runtime)
         return
       case 'moveUp':
       case 'moveDown':
-        if (selectedId) moveBy(runtime, selectedId, action === 'moveUp' ? -1 : 1)
+        moveSelectionBy(runtime, action === 'moveUp' ? -1 : 1)
         return
       case 'parent': {
         const parentId = selectedId ? findLocation(runtime.store.getState().layout, selectedId)?.parentId : null
@@ -315,8 +337,19 @@ export function bindShortcuts(runtime: Runtime, doc: Document, { forwarded }: { 
         if (selectedId) copyStyles(runtime, selectedId)
         return
       case 'pasteStyles':
-        if (selectedId) pasteStyles(runtime, [selectedId])
+        pasteStyles(runtime, allSelected(runtime.store.getState()))
         return
+      case 'selectAll':
+        runtime.store.selectMany(selectedId ? siblingIds(layout, selectedId) : layout.blocks.map((b) => b.id))
+        return
+      case 'group':
+        groupSelection(runtime)
+        return
+      case 'ungroup': {
+        const [only, more] = selectionOf(runtime)
+        if (only && !more) ungroupBlock(runtime, only.id)
+        return
+      }
       case 'menu':
         menuKeyAt = performance.now()
         openSelectionMenu(runtime)

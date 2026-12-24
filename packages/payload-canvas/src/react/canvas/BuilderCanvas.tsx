@@ -924,8 +924,9 @@ function EditorCanvas({ blocks, components, plugins, resolveLink, server: appSer
       if (isControl(e.target, e.clientX, e.clientY) && !isEditing(e.target)) return
       e.preventDefault()
       e.stopPropagation()
-      toggleSummary(e)
-      sendPointer('click', e.clientX, e.clientY)
+      const add = e.shiftKey || e.ctrlKey || e.metaKey
+      if (!add) toggleSummary(e)
+      send({ type: 'pointer', kind: 'click', x: e.clientX, y: e.clientY, ...(add ? { add } : {}) })
     }
     const block = (e: Event) => e.preventDefault()
     // While an editing start waits for its block (a new list item), letters are kept for it, and

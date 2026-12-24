@@ -66,7 +66,7 @@ function statusOf(error: unknown): number {
 /** Checks the body. Returns the request or an error message. */
 export function parseChatRequest(body: unknown): AiChatRequest | string {
   if (!isPlainObject(body)) return 'The body must be a JSON object'
-  const { collection, id, messages, layout, selectedId, context, canvasWidth, locale } = body
+  const { collection, id, messages, layout, selectedId, selectedIds, context, canvasWidth, locale } = body
   if (typeof collection !== 'string' || !collection) return '`collection` must be a string'
   if (!(typeof id === 'string' && id) && typeof id !== 'number') return '`id` must be a string or a number'
   if (!Array.isArray(messages) || messages.length === 0) return '`messages` must be a non-empty array'
@@ -85,6 +85,7 @@ export function parseChatRequest(body: unknown): AiChatRequest | string {
   if (last.role !== 'user' || last.kind) return 'The last message must be the new user message'
   if (!isPlainObject(layout)) return '`layout` must be an object'
   if (selectedId !== undefined && selectedId !== null && typeof selectedId !== 'string') return '`selectedId` must be a string or null'
+  if (selectedIds !== undefined && (!Array.isArray(selectedIds) || !selectedIds.every((s) => typeof s === 'string'))) return '`selectedIds` must be a list of strings'
   if (context !== undefined && context !== null) {
     if (!isPlainObject(context) || typeof context.collection !== 'string' || !isPlainObject(context.doc)) {
       return '`context` must be { collection, doc } or null'
@@ -105,6 +106,7 @@ export function parseChatRequest(body: unknown): AiChatRequest | string {
     }),
     layout: layout as Layout,
     selectedId: (selectedId as string | null | undefined) ?? null,
+    ...(Array.isArray(selectedIds) && selectedIds.length > 1 ? { selectedIds: (selectedIds as string[]).slice(0, 100) } : {}),
     context: (context as TemplateContext | null | undefined) ?? null,
     canvasWidth: (canvasWidth as number | null | undefined) ?? null,
     locale: typeof locale === 'string' && locale ? locale : null,
@@ -329,6 +331,7 @@ export function aiEndpoints(options: AiEndpointOptions): Endpoint[] {
               layout: workspace.view,
               locale: localization && locale ? { settings: localization, locale, untranslated: workspace.untranslatedCount() } : null,
               selectedId: body.selectedId,
+              selectedIds: body.selectedIds?.filter((s) => indexLayout(layout).has(s)),
               selectedPath: selectedId ? pathOf(layout, selectedId) : undefined,
               canvasWidth: body.canvasWidth,
               breakpoints,
